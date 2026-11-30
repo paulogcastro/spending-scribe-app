@@ -1,5 +1,5 @@
 import type { BudgetGroup, CyclePlanning, CyclePlanningState, ExtraIncome } from '../types/finance';
-import { adjacentCycle, createFinancialCycle } from './financialCycles';
+import { adjacentCycle, createFinancialCycle, cycleDayFromId } from './financialCycles';
 
 export const PLANNING_STORAGE_KEY = 'spending-scribe-cycle-planning-v1';
 export const BUDGET_GROUPS: BudgetGroup[] = ['carro', 'casa', 'fixos', 'parcelados'];
@@ -205,6 +205,7 @@ export function removeExtraIncome(plan: CyclePlanning, id: string): CyclePlannin
 // Cópia permitida: salário planejado, meta-base e percentuais.
 // Nunca copia: salário recebido, rendas extras ou qualquer realização.
 export function copyConfigFrom(previous: CyclePlanning, cycleId: string): CyclePlanning {
+  createFinancialCycle(cycleId, cycleDayFromId(previous.cycleId));
   return {
     ...createEmptyPlanning(cycleId),
     plannedSalary: previous.plannedSalary,

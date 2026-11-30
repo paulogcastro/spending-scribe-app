@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowUp, HelpCircle, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, CalendarRange, HelpCircle, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,9 +19,16 @@ import {
   type ExpenseNature,
   type PaymentMethod,
 } from '@/lib/expenseDomain';
+import { MAX_CYCLE_START_DAY, MIN_CYCLE_START_DAY, getFinancialCycle } from '@/lib/financialCycles';
+import { financialPeriods } from '@/lib/financialPeriods';
 import type { FinanceBackup } from '@/lib/backup';
 import { BackupControls } from '@/components/BackupControls';
 import { getGroupColorStyles, getGroupIcon, groupColorOptions, groupIconOptions } from '@/components/budgetGroupStyles';
+
+const CYCLE_DAY_OPTIONS = Array.from(
+  { length: MAX_CYCLE_START_DAY - MIN_CYCLE_START_DAY + 1 },
+  (_, index) => MIN_CYCLE_START_DAY + index
+);
 
 const paymentTypes: Record<NonNullable<PaymentMethod['type']>, string> = {
   cartao_credito: 'Cartão de crédito',
@@ -39,17 +46,30 @@ const natureLabels = {
 export function SettingsSection({
   domain,
   planningPlans,
+  cycleStartDay,
+  onChangeCycleStartDay,
   exportBackup,
   restoreBackup,
   onOpenOnboarding,
 }: {
   domain: ReturnType<typeof useExpenseDomain>;
   planningPlans: Record<string, { distribution: Record<string, number> }>;
+  cycleStartDay: number;
+  onChangeCycleStartDay: (day: number) => void;
   exportBackup: () => FinanceBackup;
   restoreBackup: (backup: FinanceBackup) => { legacy: boolean };
   onOpenOnboarding?: () => void;
 }) {
   const [subTab, setSubTab] = useState<'groups' | 'categories' | 'paymentMethods' | 'backup'>('groups');
+  const [cycleDayDraft, setCycleDayDraft] = useState(cycleStartDay);
+
+  useEffect(() => {
+    setCycleDayDraft(cycleStartDay);
+  }, [cycleStartDay]);
+
+  const cyclePreviewLabel = financialPeriods(getFinancialCycle(new Date(), cycleDayDraft).id).cycle.label;
+  const cycleDayDirty = cycleDayDraft !== cycleStartDay;
+
   const [groupDraft, setGroupDraft] = useState<{
     id?: string;
     name: string;
@@ -103,6 +123,58 @@ export function SettingsSection({
           Não foi possível recuperar as despesas. Os dados originais foram preservados; alterações estão suspensas.
         </div>
       )}
+
+      {/* Card: Dia de abertura do ciclo financeiro */}
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+              <CalendarRange className="h-4 w-4 text-primary" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-bold">Ciclo financeiro</h3>
+              <p className="text-xs text-muted-foreground">
+                Escolha o dia de abertura do seu ciclo (1 a 28). Prévia atual:{' '}
+                <strong className="text-foreground">{cyclePreviewLabel}</strong>
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Ao alterar o dia, os ciclos já cadastrados são ajustados automaticamente sem perder lançamentos.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <Select
+              value={String(cycleDayDraft)}
+              onValueChange={val => setCycleDayDraft(Number(val))}
+              disabled={domain.readOnly}
+            >
+              <SelectTrigger aria-label="Dia de abertura do ciclo" className="h-9 w-28 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CYCLE_DAY_OPTIONS.map(day => (
+                  <SelectItem key={day} value={String(day)}>
+                    Dia {day}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button
+              type="button"
+              size="sm"
+              variant={cycleDayDirty ? 'default' : 'outline'}
+              disabled={domain.readOnly || !cycleDayDirty}
+              onClick={() => onChangeCycleStartDay(cycleDayDraft)}
+              className="h-9 gap-1.5"
+            >
+              <Save className="h-3.5 w-3.5" />
+              Salvar dia
+            </Button>
+          </div>
+        </div>
+      </div>
 
       <Tabs
         value={subTab}

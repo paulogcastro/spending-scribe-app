@@ -222,6 +222,7 @@ export interface FinancialCycle {
 
 export interface FinancialCycleState {
   version: 1;
+  startDay?: number; // Dia civil de abertura do ciclo (1..28; padrão 4)
   selectedCycleId: string;
   cycles: Record<string, FinancialCycle>;
 }

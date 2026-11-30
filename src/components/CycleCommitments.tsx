@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { useExpenseDomain } from '@/hooks/useExpenseDomain';
 import { addCommitment, anticipateInstallment, reviseCommitment, definitionAtCycle, commitmentStatus, futureChangeCycle, futureCommitmentCycles, installmentProgress, getBudgetGroupsMap, getOrderedBudgetGroups, isExpenseNatureCompatible, type CommitmentKind, type CommitmentInput, type CommitmentStatus, type CommitmentDefinition } from '@/lib/expenseDomain';
 import { roundMoney } from '@/lib/cyclePlanning';
-import { getFinancialCycle, cycleStartDate } from '@/lib/financialCycles';
+import { cycleDayFromId, cycleIdForMonth, getFinancialCycle, cycleStartDate } from '@/lib/financialCycles';
 import { formatCurrency } from '@/lib/format';
 
 const statusLabels = { ativa: 'Ativa', suspensa: 'Suspensa', concluida: 'Concluída' };
@@ -32,7 +32,8 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
   const [pending, setPending] = useState<Pending | null>(null);
   const [anticipation, setAnticipation] = useState<AnticipationState | null>(null);
   const [filter, setFilter] = useState('todas');
-  const today = getFinancialCycle().id;
+  const startDay = cycleDayFromId(cycleId);
+  const today = getFinancialCycle(new Date(), startDay).id;
   const effective = futureChangeCycle(cycleId, today);
   const groupsMap = getBudgetGroupsMap(domain.state);
   const orderedGroups = getOrderedBudgetGroups(domain.state);
@@ -73,7 +74,7 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
       <div><Label htmlFor="commitment-group">Grupo</Label><Select value={editor.input.group} onValueChange={group => change({ group: group as CommitmentInput['group'] })}><SelectTrigger id="commitment-group"><SelectValue /></SelectTrigger><SelectContent>{orderedGroups.filter(g => isExpenseNatureCompatible(g.id, editor.kind, groupsMap) || g.id === editor.input.group).map(group => <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="commitment-category">Categoria</Label><Select value={editor.input.categoryId} onValueChange={categoryId => change({ categoryId })}><SelectTrigger id="commitment-category"><SelectValue placeholder="Selecionar categoria" /></SelectTrigger><SelectContent>{Object.values(domain.state.categories).filter(value => value.active || value.id === editor.oldCategory).map(value => <SelectItem key={value.id} value={value.id}>{value.name}{value.active ? '' : ' (inativa)'}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="commitment-payment">Forma de pagamento</Label><Select value={editor.input.paymentMethodId} onValueChange={paymentMethodId => change({ paymentMethodId })}><SelectTrigger id="commitment-payment"><SelectValue placeholder="Selecionar pagamento" /></SelectTrigger><SelectContent>{Object.values(domain.state.paymentMethods).filter(value => value.active || value.id === editor.oldPayment).map(value => <SelectItem key={value.id} value={value.id}>{value.name}{value.active ? '' : ' (inativa)'}</SelectItem>)}</SelectContent></Select></div>
-      {(!editor.id || editor.kind === 'parcelado') && <div><Label htmlFor="commitment-start">{editor.id ? 'Ciclo da próxima parcela' : editor.kind === 'parcelado' ? 'Ciclo da primeira parcela' : 'Primeiro ciclo'}</Label><Input id="commitment-start" type="month" required min={editor.id ? effective.slice(0, 7) : undefined} value={editor.input.startCycleId.slice(0, 7)} onChange={event => change({ startCycleId: `${event.target.value}-04` })} /></div>}
+      {(!editor.id || editor.kind === 'parcelado') && <div><Label htmlFor="commitment-start">{editor.id ? 'Ciclo da próxima parcela' : editor.kind === 'parcelado' ? 'Ciclo da primeira parcela' : 'Primeiro ciclo'}</Label><Input id="commitment-start" type="month" required min={editor.id ? effective.slice(0, 7) : undefined} value={editor.input.startCycleId.slice(0, 7)} onChange={event => change({ startCycleId: cycleIdForMonth(event.target.value, startDay) })} /></div>}
       <div><Label htmlFor="commitment-count">{editor.kind === 'recorrente' ? 'Dia do vencimento' : 'Quantidade total de parcelas'}</Label><Input id="commitment-count" type="number" min={1} max={editor.kind === 'recorrente' ? 31 : undefined} required value={editor.kind === 'recorrente' ? editor.input.dayOfMonth : editor.input.totalInstallments} onChange={event => change(editor.kind === 'recorrente' ? { dayOfMonth: Number(event.target.value) } : { totalInstallments: Number(event.target.value) })} /></div>
       <div className="form-wide"><Label htmlFor="commitment-note">Observação (opcional)</Label><Input id="commitment-note" value={editor.input.note ?? ''} onChange={event => change({ note: event.target.value })} /></div>
       <DialogFooter className="form-actions"><Button type="button" variant="outline" onClick={() => setEditor(null)}>Cancelar</Button><Button type="submit" disabled={domain.readOnly}>Salvar</Button></DialogFooter>
@@ -156,7 +157,7 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
                 type="month"
                 required
                 value={anticipation.targetCycleId.slice(0, 7)}
-                onChange={event => setAnticipation({ ...anticipation, targetCycleId: `${event.target.value}-04` })}
+                onChange={event => setAnticipation({ ...anticipation, targetCycleId: cycleIdForMonth(event.target.value, startDay) })}
               />
             </div>
 

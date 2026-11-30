@@ -20,7 +20,7 @@ test('recorrências aceitam Carro, Casa e Fixos; parcelas aceitam Carro, Casa e 
   }
 });
 test('cadastro valida valor positivo, descrição, ciclo, quantidade e dia de referência', () => {
-  for (const update of [{ amount: 0 }, { description: ' ' }, { startCycleId: '2026-11-05' }, { categoryId: 'missing' }, { paymentMethodId: '' }, { dayOfMonth: 32 }]) assert.throws(() => addCommitment(createExpenseDomainState(), 'recorrente', { ...input, ...update }));
+  for (const update of [{ amount: 0 }, { description: ' ' }, { startCycleId: '2026-11-29' }, { categoryId: 'missing' }, { paymentMethodId: '' }, { dayOfMonth: 32 }]) assert.throws(() => addCommitment(createExpenseDomainState(), 'recorrente', { ...input, ...update }));
   for (const totalInstallments of [0, 1.5, -1]) assert.throws(() => addCommitment(createExpenseDomainState(), 'parcelado', { ...input, totalInstallments }));
 });
 for (const group of ['carro', 'casa'] as const) {
