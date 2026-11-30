@@ -6,7 +6,6 @@ import { CurrencyInput } from '@/components/ui/currency-input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { useExpenseDomain } from '@/hooks/useExpenseDomain';
-import { formatCurrency } from '@/lib/format';
 import { cycleDayFromId, cycleIdForMonth } from '@/lib/financialCycles';
 import {
   addCommitment,
@@ -22,6 +21,11 @@ export interface CycleExpenseEditor {
   group: ManualExpenseGroup; id?: string; input: ManualExpenseInput;
   nature?: 'avulso' | CommitmentKind;
   schedule?: { startCycleId: string; dayOfMonth: number; totalInstallments: number };
+}
+
+function toCents(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.round(amount * 100);
 }
 
 export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodLabel, domain }: {
@@ -42,21 +46,52 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
   const numericCount = nature === 'recorrente' ? schedule.dayOfMonth : schedule.totalInstallments;
   const [countText, setCountText] = useState(String(numericCount));
   const [countFocused, setCountFocused] = useState(false);
-  const [installmentAmountMode, setInstallmentAmountMode] = useState<'total' | 'installment'>('total');
+
+  // Sincronização bidirecional entre Valor total da compra e Valor da parcela
+  const [totalAmount, setTotalAmount] = useState(0);
+  const [lastEditedAmount, setLastEditedAmount] = useState<'total' | 'installment'>('total');
 
   useEffect(() => {
     if (!countFocused) setCountText(String(numericCount));
   }, [numericCount, countFocused, editor]);
 
+  useEffect(() => {
+    if (!editor) {
+      setTotalAmount(0);
+      setLastEditedAmount('total');
+      return;
+    }
+    if (nature === 'parcelado' && editor.input.amount === 0) {
+      setTotalAmount(0);
+    }
+  }, [editor, nature]);
+
   const effectiveInstallments = Math.max(1, schedule.totalInstallments || 1);
-  const computedInstallmentAmount =
-    nature === 'parcelado' && installmentAmountMode === 'total'
-      ? Math.round(((editor?.input.amount ?? 0) * 100) / effectiveInstallments) / 100
-      : (editor?.input.amount ?? 0);
-  const computedTotalAmount =
-    nature === 'parcelado' && installmentAmountMode === 'installment'
-      ? Math.round((editor?.input.amount ?? 0) * effectiveInstallments * 100) / 100
-      : (editor?.input.amount ?? 0);
+
+  const handleTotalAmountChange = (nextTotal: number) => {
+    setLastEditedAmount('total');
+    setTotalAmount(nextTotal);
+    const perInstallment = Math.round(toCents(nextTotal) / effectiveInstallments) / 100;
+    change({ amount: perInstallment });
+  };
+
+  const handleInstallmentAmountChange = (nextInstallment: number) => {
+    setLastEditedAmount('installment');
+    change({ amount: nextInstallment });
+    const nextTotal = Math.round(toCents(nextInstallment) * effectiveInstallments) / 100;
+    setTotalAmount(nextTotal);
+  };
+
+  const handleInstallmentsCountUpdate = (nextCount: number) => {
+    changeSchedule({ totalInstallments: nextCount });
+    if (lastEditedAmount === 'total') {
+      const perInstallment = Math.round(toCents(totalAmount) / nextCount) / 100;
+      change({ amount: perInstallment });
+    } else {
+      const nextTotal = Math.round(toCents(editor?.input.amount ?? 0) * nextCount) / 100;
+      setTotalAmount(nextTotal);
+    }
+  };
 
   return (
     <Dialog open={editor !== null} onOpenChange={open => { if (!open) onClose(); }}>
@@ -78,7 +113,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 if (nature === 'avulso') return addManualExpense(state, cycleId, group, input);
                 return addCommitment(state, nature, {
                   description: input.description,
-                  amount: nature === 'parcelado' ? computedInstallmentAmount : input.amount,
+                  amount: input.amount,
                   categoryId: input.categoryId,
                   paymentMethodId: input.paymentMethodId,
                   note: input.note,
@@ -88,10 +123,21 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
               })) onClose();
             }}
           >
+            {/* 1. O que é */}
             <div className="form-wide">
               <Label htmlFor="cycle-expense-description">Descrição</Label>
-              <Input className="h-11" id="cycle-expense-description" required value={editor.input.description} onChange={event => change({ description: event.target.value })} autoFocus />
+              <Input
+                className="h-11"
+                id="cycle-expense-description"
+                required
+                placeholder="Ex.: Supermercado, Notebook, Internet"
+                value={editor.input.description}
+                onChange={event => change({ description: event.target.value })}
+                autoFocus
+              />
             </div>
+
+            {/* 2. Onde entra (Grupo + Tipo) */}
             <div className={!editor.id && allowedNatures.length > 1 ? 'space-y-2' : 'form-wide space-y-2'}>
               <Label htmlFor="cycle-expense-group">Grupo</Label>
               <Select
@@ -112,6 +158,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 </SelectContent>
               </Select>
             </div>
+
             {!editor.id && allowedNatures.length > 1 && (
               <div className="space-y-2">
                 <Label htmlFor="cycle-expense-nature">Tipo de despesa</Label>
@@ -132,88 +179,9 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 </Select>
               </div>
             )}
+
+            {/* 3. Classificação (Categoria + Forma de pagamento) */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="cycle-expense-amount">
-                  {nature === 'parcelado'
-                    ? installmentAmountMode === 'total'
-                      ? 'Valor total da compra'
-                      : 'Valor de cada parcela'
-                    : nature === 'recorrente'
-                      ? 'Valor por ciclo'
-                      : 'Valor'}
-                </Label>
-                {nature === 'parcelado' && (
-                  <button
-                    type="button"
-                    onClick={() => setInstallmentAmountMode(mode => (mode === 'total' ? 'installment' : 'total'))}
-                    className="whitespace-nowrap text-[11px] font-semibold text-primary hover:underline"
-                  >
-                    {installmentAmountMode === 'total' ? 'Informar por parcela' : 'Informar valor total'}
-                  </button>
-                )}
-              </div>
-              <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} required />
-              {nature === 'parcelado' && editor.input.amount > 0 && (
-                <p className="text-[11px] text-muted-foreground tabular-nums">
-                  {installmentAmountMode === 'total'
-                    ? `${effectiveInstallments}x de ${formatCurrency(computedInstallmentAmount)}`
-                    : `Total da compra: ${formatCurrency(computedTotalAmount)}`}
-                </p>
-              )}
-            </div>
-            {nature === 'avulso' ? (
-              <div className="space-y-2">
-                <Label htmlFor="cycle-expense-date">Data</Label>
-                <Input className="h-11" id="cycle-expense-date" type="date" required value={editor.input.date} onChange={event => change({ date: event.target.value })} />
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <Label htmlFor="cycle-expense-start">{nature === 'parcelado' ? 'Ciclo da primeira parcela' : 'Primeiro ciclo'}</Label>
-                <Input className="h-11" id="cycle-expense-start" type="month" required value={schedule.startCycleId.slice(0, 7)} onChange={event => changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) })} />
-              </div>
-            )}
-            {nature !== 'avulso' && (
-              <div className="form-wide space-y-2">
-                <Label htmlFor="cycle-expense-count">{nature === 'recorrente' ? 'Dia do vencimento' : 'Quantidade total de parcelas'}</Label>
-                <Input
-                  className="h-11"
-                  id="cycle-expense-count"
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={countText}
-                  onFocus={event => {
-                    setCountFocused(true);
-                    event.currentTarget.select();
-                  }}
-                  onChange={event => {
-                    const digits = event.target.value.replace(/\D/g, '');
-                    setCountText(digits);
-                    if (!digits) return;
-                    const parsed = Number(digits);
-                    if (Number.isInteger(parsed) && parsed >= 1) {
-                      const clamped = nature === 'recorrente' ? Math.min(31, parsed) : parsed;
-                      changeSchedule(nature === 'recorrente' ? { dayOfMonth: clamped } : { totalInstallments: clamped });
-                    }
-                  }}
-                  onBlur={() => {
-                    setCountFocused(false);
-                    const parsed = Number(countText);
-                    if (!countText || !Number.isInteger(parsed) || parsed < 1) {
-                      const fallback = nature === 'recorrente' ? 5 : 2;
-                      setCountText(String(fallback));
-                      changeSchedule(nature === 'recorrente' ? { dayOfMonth: fallback } : { totalInstallments: fallback });
-                      return;
-                    }
-                    const clamped = nature === 'recorrente' ? Math.min(31, parsed) : parsed;
-                    setCountText(String(clamped));
-                    changeSchedule(nature === 'recorrente' ? { dayOfMonth: clamped } : { totalInstallments: clamped });
-                  }}
-                />
-              </div>
-            )}
-            <div className="space-y-1.5">
               <Label htmlFor="cycle-expense-category">Categoria</Label>
               <Select value={editor.input.categoryId} onValueChange={categoryId => change({ categoryId })}>
                 <SelectTrigger className="h-11" id="cycle-expense-category"><SelectValue placeholder="Selecionar categoria" /></SelectTrigger>
@@ -226,7 +194,8 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
+
+            <div className="space-y-2">
               <Label htmlFor="cycle-expense-payment">Forma de pagamento</Label>
               <Select value={editor.input.paymentMethodId} onValueChange={paymentMethodId => change({ paymentMethodId })}>
                 <SelectTrigger className="h-11" id="cycle-expense-payment"><SelectValue placeholder="Selecionar pagamento" /></SelectTrigger>
@@ -239,10 +208,153 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 </SelectContent>
               </Select>
             </div>
+
+            {/* 4. Valores e prazo conforme a natureza */}
+            {nature === 'avulso' && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-amount">Valor</Label>
+                  <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-date">Data</Label>
+                  <Input className="h-11" id="cycle-expense-date" type="date" required value={editor.input.date} onChange={event => change({ date: event.target.value })} />
+                </div>
+              </>
+            )}
+
+            {nature === 'recorrente' && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-amount">Valor por ciclo</Label>
+                  <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-count">Dia do vencimento</Label>
+                  <Input
+                    className="h-11"
+                    id="cycle-expense-count"
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={countText}
+                    onFocus={event => {
+                      setCountFocused(true);
+                      event.currentTarget.select();
+                    }}
+                    onChange={event => {
+                      const digits = event.target.value.replace(/\D/g, '');
+                      setCountText(digits);
+                      if (!digits) return;
+                      const parsed = Number(digits);
+                      if (Number.isInteger(parsed) && parsed >= 1) {
+                        changeSchedule({ dayOfMonth: Math.min(31, parsed) });
+                      }
+                    }}
+                    onBlur={() => {
+                      setCountFocused(false);
+                      const parsed = Number(countText);
+                      if (!countText || !Number.isInteger(parsed) || parsed < 1) {
+                        setCountText('5');
+                        changeSchedule({ dayOfMonth: 5 });
+                        return;
+                      }
+                      const clamped = Math.min(31, parsed);
+                      setCountText(String(clamped));
+                      changeSchedule({ dayOfMonth: clamped });
+                    }}
+                  />
+                </div>
+                <div className="form-wide space-y-2">
+                  <Label htmlFor="cycle-expense-start">Primeiro ciclo</Label>
+                  <Input
+                    className="h-11"
+                    id="cycle-expense-start"
+                    type="month"
+                    required
+                    value={schedule.startCycleId.slice(0, 7)}
+                    onChange={event => changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) })}
+                  />
+                </div>
+              </>
+            )}
+
+            {nature === 'parcelado' && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-count">Quantidade de parcelas</Label>
+                  <Input
+                    className="h-11"
+                    id="cycle-expense-count"
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={countText}
+                    onFocus={event => {
+                      setCountFocused(true);
+                      event.currentTarget.select();
+                    }}
+                    onChange={event => {
+                      const digits = event.target.value.replace(/\D/g, '');
+                      setCountText(digits);
+                      if (!digits) return;
+                      const parsed = Number(digits);
+                      if (Number.isInteger(parsed) && parsed >= 1) {
+                        handleInstallmentsCountUpdate(parsed);
+                      }
+                    }}
+                    onBlur={() => {
+                      setCountFocused(false);
+                      const parsed = Number(countText);
+                      if (!countText || !Number.isInteger(parsed) || parsed < 1) {
+                        setCountText('2');
+                        handleInstallmentsCountUpdate(2);
+                        return;
+                      }
+                      setCountText(String(parsed));
+                      handleInstallmentsCountUpdate(parsed);
+                    }}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-start">Ciclo da primeira parcela</Label>
+                  <Input
+                    className="h-11"
+                    id="cycle-expense-start"
+                    type="month"
+                    required
+                    value={schedule.startCycleId.slice(0, 7)}
+                    onChange={event => changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-total-amount">Valor total da compra</Label>
+                  <CurrencyInput
+                    className="h-11"
+                    id="cycle-expense-total-amount"
+                    value={totalAmount}
+                    onChange={handleTotalAmountChange}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cycle-expense-amount">Valor da parcela</Label>
+                  <CurrencyInput
+                    className="h-11"
+                    id="cycle-expense-amount"
+                    value={editor.input.amount}
+                    onChange={handleInstallmentAmountChange}
+                    required
+                  />
+                </div>
+              </>
+            )}
+
+            {/* 5. Complemento */}
             <div className="form-wide">
               <Label htmlFor="cycle-expense-note">Observação (opcional)</Label>
               <Input className="h-11" id="cycle-expense-note" value={editor.input.note ?? ''} onChange={event => change({ note: event.target.value })} />
             </div>
+
             <DialogFooter className="form-actions">
               <Button className="h-11" type="button" variant="outline" onClick={onClose}>Cancelar</Button>
               <Button className="h-11" type="submit" disabled={domain.readOnly}>Salvar despesa</Button>
