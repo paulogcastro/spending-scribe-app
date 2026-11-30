@@ -6,6 +6,7 @@ import { CurrencyInput } from '@/components/ui/currency-input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { useExpenseDomain } from '@/hooks/useExpenseDomain';
+import { formatCurrency } from '@/lib/format';
 import { cycleDayFromId, cycleIdForMonth } from '@/lib/financialCycles';
 import {
   addCommitment,
@@ -41,10 +42,21 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
   const numericCount = nature === 'recorrente' ? schedule.dayOfMonth : schedule.totalInstallments;
   const [countText, setCountText] = useState(String(numericCount));
   const [countFocused, setCountFocused] = useState(false);
+  const [installmentAmountMode, setInstallmentAmountMode] = useState<'total' | 'installment'>('total');
 
   useEffect(() => {
     if (!countFocused) setCountText(String(numericCount));
   }, [numericCount, countFocused, editor]);
+
+  const effectiveInstallments = Math.max(1, schedule.totalInstallments || 1);
+  const computedInstallmentAmount =
+    nature === 'parcelado' && installmentAmountMode === 'total'
+      ? Math.round(((editor?.input.amount ?? 0) * 100) / effectiveInstallments) / 100
+      : (editor?.input.amount ?? 0);
+  const computedTotalAmount =
+    nature === 'parcelado' && installmentAmountMode === 'installment'
+      ? Math.round((editor?.input.amount ?? 0) * effectiveInstallments * 100) / 100
+      : (editor?.input.amount ?? 0);
 
   return (
     <Dialog open={editor !== null} onOpenChange={open => { if (!open) onClose(); }}>
@@ -65,8 +77,13 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 if (id) return updateManualExpense(state, cycleId, id, input);
                 if (nature === 'avulso') return addManualExpense(state, cycleId, group, input);
                 return addCommitment(state, nature, {
-                  description: input.description, amount: input.amount, categoryId: input.categoryId,
-                  paymentMethodId: input.paymentMethodId, note: input.note, group, ...schedule,
+                  description: input.description,
+                  amount: nature === 'parcelado' ? computedInstallmentAmount : input.amount,
+                  categoryId: input.categoryId,
+                  paymentMethodId: input.paymentMethodId,
+                  note: input.note,
+                  group,
+                  ...schedule,
                 });
               })) onClose();
             }}
@@ -116,10 +133,34 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="cycle-expense-amount">
-                {nature === 'parcelado' ? 'Valor de cada parcela' : nature === 'recorrente' ? 'Valor por ciclo' : 'Valor'}
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="cycle-expense-amount">
+                  {nature === 'parcelado'
+                    ? installmentAmountMode === 'total'
+                      ? 'Valor total da compra'
+                      : 'Valor de cada parcela'
+                    : nature === 'recorrente'
+                      ? 'Valor por ciclo'
+                      : 'Valor'}
+                </Label>
+                {nature === 'parcelado' && (
+                  <button
+                    type="button"
+                    onClick={() => setInstallmentAmountMode(mode => (mode === 'total' ? 'installment' : 'total'))}
+                    className="whitespace-nowrap text-[11px] font-semibold text-primary hover:underline"
+                  >
+                    {installmentAmountMode === 'total' ? 'Informar por parcela' : 'Informar valor total'}
+                  </button>
+                )}
+              </div>
               <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} required />
+              {nature === 'parcelado' && editor.input.amount > 0 && (
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  {installmentAmountMode === 'total'
+                    ? `${effectiveInstallments}x de ${formatCurrency(computedInstallmentAmount)}`
+                    : `Total da compra: ${formatCurrency(computedTotalAmount)}`}
+                </p>
+              )}
             </div>
             {nature === 'avulso' ? (
               <div className="space-y-2">
