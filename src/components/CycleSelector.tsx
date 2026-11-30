@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { cycleStartDate, getFinancialCycle } from '@/lib/financialCycles';
+import { cycleDayFromId, cycleStartDate, getFinancialCycle } from '@/lib/financialCycles';
 import type { FinancialCycle } from '@/types/finance';
 
 function cycleMonthLabel(cycleId: string): string {
@@ -12,7 +12,7 @@ function cycleMonthLabel(cycleId: string): string {
 }
 
 export function CycleSelector({ cycle, onNavigate }: { cycle: FinancialCycle; onNavigate: (direction: -1 | 1) => void }) {
-  const isCurrent = cycle.id === getFinancialCycle().id;
+  const isCurrent = cycle.id === getFinancialCycle(new Date(), cycleDayFromId(cycle.id)).id;
   return (
     <nav aria-label="Ciclos financeiros" className="flex w-full items-center justify-between gap-1 rounded-full border border-border bg-card p-1 shadow-card sm:inline-flex sm:w-auto sm:gap-2">
       <Button

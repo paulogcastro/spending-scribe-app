@@ -58,10 +58,21 @@ test('cycles and selection persist independently while legacy data is untouched'
 });
 
 test('invalid metadata cannot be loaded as valid cycles', () => {
-  assert.throws(() => createFinancialCycle('2026-11-09'));
+  assert.throws(() => createFinancialCycle('2026-11-09', 4));
+  assert.throws(() => createFinancialCycle('2026-11-29'));
+  assert.throws(() => createFinancialCycle('2026-11-00'));
   assert.throws(() => getFinancialCycle(new Date(NaN)));
+  assert.throws(() => getFinancialCycle(new Date(2026, 10, 20), 29));
   assert.throws(() => parseCycleState('{}'));
   assert.throws(() => parseCycleState(JSON.stringify({ version: 1, selectedCycleId: '2026-11-04', cycles: { '2026-11-04': { id: '2026-11-04', startDate: '2026-11-04', endDate: '2026-12-05' } } })));
+});
+
+test('custom startDay (day 16) defines exact 16-to-15 boundaries across months and year rollover', () => {
+  assert.equal(getFinancialCycle(new Date(2026, 10, 15), 16).id, '2026-10-16');
+  assert.equal(getFinancialCycle(new Date(2026, 10, 16), 16).id, '2026-11-16');
+  assert.equal(cycleDisplayEndDate('2026-11-16'), '2026-12-15');
+  assert.equal(adjacentCycle('2026-12-16', 1).id, '2027-01-16');
+  assert.equal(cycleDisplayEndDate('2026-12-16'), '2027-01-15');
 });
 
 test('the displayed end date is the last effective day, one before the exclusive limit', () => {

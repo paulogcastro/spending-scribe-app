@@ -5,6 +5,7 @@ import { CurrencyInput } from '@/components/ui/currency-input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { useExpenseDomain } from '@/hooks/useExpenseDomain';
+import { cycleDayFromId, cycleIdForMonth } from '@/lib/financialCycles';
 import {
   addCommitment,
   addManualExpense,
@@ -119,7 +120,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
             ) : (
               <div className="space-y-2">
                 <Label htmlFor="cycle-expense-start">{nature === 'parcelado' ? 'Ciclo da primeira parcela' : 'Primeiro ciclo'}</Label>
-                <Input className="h-11" id="cycle-expense-start" type="month" required value={schedule.startCycleId.slice(0, 7)} onChange={event => changeSchedule({ startCycleId: `${event.target.value}-04` })} />
+                <Input className="h-11" id="cycle-expense-start" type="month" required value={schedule.startCycleId.slice(0, 7)} onChange={event => changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) })} />
               </div>
             )}
             {nature !== 'avulso' && (

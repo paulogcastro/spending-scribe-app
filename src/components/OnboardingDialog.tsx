@@ -1,18 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarRange, PiggyBank, Settings2, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BrandLogo } from '@/components/BrandLogo';
+import { CYCLE_START_DAY, MAX_CYCLE_START_DAY, MIN_CYCLE_START_DAY, getFinancialCycle } from '@/lib/financialCycles';
+import { financialPeriods } from '@/lib/financialPeriods';
 
 export const ONBOARDING_STORAGE_KEY = 'dindin-onboarding-done-v1';
+
+const DAY_OPTIONS = Array.from(
+  { length: MAX_CYCLE_START_DAY - MIN_CYCLE_START_DAY + 1 },
+  (_, index) => MIN_CYCLE_START_DAY + index
+);
 
 const steps = [
   {
     icon: CalendarRange,
-    title: 'Orçamento por ciclos, não extrato bancário',
+    title: 'Orçamento por ciclos do seu jeito',
     description:
-      'O DinDin Flow organiza sua vida financeira em ciclos mensais (a partir do dia 4). Em vez de tentar reproduzir o saldo do banco, você planeja sua renda e acompanha o quanto ainda pode gastar no ciclo.',
-    tip: 'Comece na guia Planejamento informando sua renda e meta de investimento.',
+      'O DinDin Flow organiza sua vida financeira em ciclos mensais personalizados. Escolha abaixo o dia em que seu ciclo abre (por exemplo, o dia do salário ou do fechamento da fatura).',
+    tip: 'Você pode alterar o dia de abertura quando quiser em Configurações.',
   },
   {
     icon: Target,
@@ -32,22 +41,38 @@ const steps = [
 
 export function OnboardingDialog({
   open,
+  cycleStartDay = CYCLE_START_DAY,
+  onSaveCycleStartDay,
   onClose,
   onStartPlanning,
 }: {
   open: boolean;
+  cycleStartDay?: number;
+  onSaveCycleStartDay?: (day: number) => void;
   onClose: () => void;
   onStartPlanning?: () => void;
 }) {
   const [step, setStep] = useState(0);
+  const [selectedStartDay, setSelectedStartDay] = useState(cycleStartDay);
+
+  useEffect(() => {
+    if (open) setSelectedStartDay(cycleStartDay);
+  }, [open, cycleStartDay]);
+
   const current = steps[step];
   const Icon = current.icon;
   const isLast = step === steps.length - 1;
+  const previewCycle = getFinancialCycle(new Date(), selectedStartDay);
+  const previewLabel = financialPeriods(previewCycle.id).cycle.label;
 
   const finish = (goToPlanning = false) => {
     localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
     setStep(0);
     onClose();
+    if (selectedStartDay !== cycleStartDay && onSaveCycleStartDay) {
+      onSaveCycleStartDay(selectedStartDay);
+      return;
+    }
     if (goToPlanning && onStartPlanning) onStartPlanning();
   };
 
@@ -74,6 +99,34 @@ export function OnboardingDialog({
             </div>
             <h3 className="text-sm font-bold text-foreground">{current.title}</h3>
             <p className="text-xs leading-relaxed text-muted-foreground">{current.description}</p>
+
+            {step === 0 && onSaveCycleStartDay && (
+              <div className="w-full space-y-2 rounded-xl border border-border bg-card p-3 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="onboarding-cycle-day" className="text-xs font-semibold">
+                    Dia de abertura do ciclo
+                  </Label>
+                  <Select
+                    value={String(selectedStartDay)}
+                    onValueChange={val => setSelectedStartDay(Number(val))}
+                  >
+                    <SelectTrigger id="onboarding-cycle-day" className="h-9 w-28 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DAY_OPTIONS.map(day => (
+                        <SelectItem key={day} value={String(day)}>
+                          Dia {day}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Prévia: <strong className="text-foreground">{previewLabel}</strong>
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs text-foreground">

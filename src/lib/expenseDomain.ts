@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adjacentCycle, createFinancialCycle, getFinancialCycle, cycleStartDate } from './financialCycles';
+import { adjacentCycle, createFinancialCycle, cycleDayFromId, getFinancialCycle, cycleStartDate } from './financialCycles';
 
 export const EXPENSE_DOMAIN_STORAGE_KEY = 'spending-scribe-expense-domain-v1';
 const id = z.string().min(1).refine(value => value.trim() === value && !['__proto__', 'constructor', 'prototype'].includes(value));
@@ -404,20 +404,22 @@ export function cycleDistance(from: string, to: string): number {
   const a = cycleStartDate(from); const b = cycleStartDate(to);
   return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
 }
-function startCycle(definition: CommitmentDefinition): string {
+function startCycle(definition: CommitmentDefinition, startDay?: number): string {
   const [year, month, day] = definition.startDate.split('-').map(Number);
   const civil = new Date(0); civil.setFullYear(year, month - 1, day); civil.setHours(12, 0, 0, 0);
-  return getFinancialCycle(civil).id;
+  const effectiveDay = startDay ?? (day >= 1 && day <= 28 ? day : undefined);
+  return getFinancialCycle(civil, effectiveDay).id;
 }
 function installmentNumber(definition: InstallmentDefinition, selected: string): number {
-  return cycleDistance(startCycle(definition), selected) + (definition.firstInstallment ?? 1);
+  return cycleDistance(startCycle(definition, cycleDayFromId(selected)), selected) + (definition.firstInstallment ?? 1);
 }
 export function installmentProgress(definition: InstallmentDefinition, selected: string): { remaining: number; finalCycleId: string } {
+  const day = cycleDayFromId(selected);
   const value = definitionAtCycle(definition, selected);
   const first = value.firstInstallment ?? 1;
-  const civil = cycleStartDate(startCycle(value));
+  const civil = cycleStartDate(startCycle(value, day), day);
   civil.setMonth(civil.getMonth() + value.totalInstallments - first);
-  return { remaining: commitmentStatus(definition, selected) === 'concluida' ? 0 : Math.max(0, value.totalInstallments - Math.max(first, installmentNumber(value, selected)) + 1), finalCycleId: getFinancialCycle(civil).id };
+  return { remaining: commitmentStatus(definition, selected) === 'concluida' ? 0 : Math.max(0, value.totalInstallments - Math.max(first, installmentNumber(value, selected)) + 1), finalCycleId: getFinancialCycle(civil, day).id };
 }
 export function commitmentStatus(definition: CommitmentDefinition, selected: string): CommitmentStatus {
   const value = definitionAtCycle(definition, selected);
@@ -426,19 +428,21 @@ export function commitmentStatus(definition: CommitmentDefinition, selected: str
   return value.status ?? (value.active ? 'ativa' : 'suspensa');
 }
 function referenceDate(selected: string, day: number): string {
-  const civil = cycleStartDate(selected);
-  if (day < 4) civil.setMonth(civil.getMonth() + 1);
+  const startDay = cycleDayFromId(selected);
+  const civil = cycleStartDate(selected, startDay);
+  if (day < startDay) civil.setMonth(civil.getMonth() + 1);
   const last = new Date(civil); last.setMonth(last.getMonth() + 1, 0);
   civil.setDate(Math.min(day, last.getDate()));
   return localExpenseDate(civil);
 }
 export function plannedCommitments(state: ExpenseDomainState, selected: string): ExpenseOccurrence[] {
-  createFinancialCycle(selected);
+  const startDay = cycleDayFromId(selected);
+  createFinancialCycle(selected, startDay);
   const skipped = new Set(state.skippedCommitments?.[selected] ?? []);
   return [...Object.values(state.recurringDefinitions), ...Object.values(state.installmentDefinitions)].flatMap(original => {
     if (skipped.has(original.id)) return [];
     const value = definitionAtCycle(original, selected);
-    if (commitmentStatus(original, selected) !== 'ativa' || selected < startCycle(value)) return [];
+    if (commitmentStatus(original, selected) !== 'ativa' || selected < startCycle(value, startDay)) return [];
     const isInstallment = 'totalInstallments' in value;
     const number = isInstallment ? installmentNumber(value, selected) : 0;
     if (isInstallment && (number < 1 || number > value.totalInstallments)) return [];
@@ -453,7 +457,7 @@ export function plannedCommitments(state: ExpenseDomainState, selected: string):
     return [occurrence];
   });
 }
-export function generateCycleCommitments(state: ExpenseDomainState, selected: string, todayCycle = getFinancialCycle().id): ExpenseDomainState {
+export function generateCycleCommitments(state: ExpenseDomainState, selected: string, todayCycle = getFinancialCycle(new Date(), cycleDayFromId(selected)).id): ExpenseDomainState {
   createFinancialCycle(todayCycle);
   const planned = plannedCommitments(state, selected);
   if (selected > todayCycle) return state; // Future projections never become realized expenses through navigation.
@@ -466,9 +470,10 @@ export function generateCycleCommitments(state: ExpenseDomainState, selected: st
 export function materializePendingCommitments(
   state: ExpenseDomainState,
   selected: string,
-  todayCycle = getFinancialCycle().id
+  todayCycle = getFinancialCycle(new Date(), cycleDayFromId(selected)).id
 ): ExpenseDomainState {
-  createFinancialCycle(selected);
+  const startDay = cycleDayFromId(selected);
+  createFinancialCycle(selected, startDay);
   createFinancialCycle(todayCycle);
   const target = selected <= todayCycle ? selected : todayCycle;
   const definitions = [...Object.values(state.recurringDefinitions), ...Object.values(state.installmentDefinitions)];
@@ -476,7 +481,7 @@ export function materializePendingCommitments(
 
   let earliest = target;
   for (const def of definitions) {
-    const start = startCycle(def);
+    const start = startCycle(def, startDay);
     if (start < earliest) earliest = start;
   }
 
@@ -504,7 +509,7 @@ export function futureCommitmentCycles(state: ExpenseDomainState, after: string,
   }
   return result;
 }
-export function futureChangeCycle(selected: string, todayCycle = getFinancialCycle().id): string {
+export function futureChangeCycle(selected: string, todayCycle = getFinancialCycle(new Date(), cycleDayFromId(selected)).id): string {
   return adjacentCycle(selected > todayCycle ? selected : todayCycle, 1).id;
 }
 export function addCommitment(state: ExpenseDomainState, kind: CommitmentKind, input: CommitmentInput): ExpenseDomainState {
@@ -521,7 +526,7 @@ export function addCommitment(state: ExpenseDomainState, kind: CommitmentKind, i
   const catalog = kind === 'recorrente' ? 'recurringDefinitions' : 'installmentDefinitions';
   return parseExpenseDomainState(JSON.stringify({ ...state, [catalog]: { ...state[catalog], [recordId]: record } }));
 }
-export function reviseCommitment(state: ExpenseDomainState, kind: CommitmentKind, recordId: string, effective: string, input?: CommitmentInput, nextStatus?: CommitmentStatus, todayCycle = getFinancialCycle().id): ExpenseDomainState {
+export function reviseCommitment(state: ExpenseDomainState, kind: CommitmentKind, recordId: string, effective: string, input?: CommitmentInput, nextStatus?: CommitmentStatus, todayCycle = getFinancialCycle(new Date(), cycleDayFromId(effective)).id): ExpenseDomainState {
   createFinancialCycle(effective); createFinancialCycle(todayCycle);
   if (effective <= todayCycle) throw new Error('Alterações da definição devem começar em um ciclo futuro.');
   const catalog = kind === 'recorrente' ? 'recurringDefinitions' : 'installmentDefinitions';
@@ -759,7 +764,7 @@ export function anticipateInstallment(
 ): ExpenseDomainState {
   createFinancialCycle(input.selectedCycleId);
   createFinancialCycle(input.targetCycleId);
-  const todayCycle = input.todayCycle ?? getFinancialCycle().id;
+  const todayCycle = input.todayCycle ?? getFinancialCycle(new Date(), cycleDayFromId(input.selectedCycleId)).id;
   createFinancialCycle(todayCycle);
 
   const original = state.installmentDefinitions[input.definitionId];

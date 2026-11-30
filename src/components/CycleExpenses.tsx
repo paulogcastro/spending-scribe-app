@@ -25,7 +25,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import { CycleCommitments } from '@/components/CycleCommitments';
 import { CycleCategoryReportDialog } from '@/components/CycleCategoryReportDialog';
 import { getGroupColorStyles, getGroupIcon } from '@/components/budgetGroupStyles';
-import { getFinancialCycle } from '@/lib/financialCycles';
+import { cycleDayFromId, getFinancialCycle } from '@/lib/financialCycles';
 
 interface CommitmentEditState {
   item: ExpenseOccurrence;
@@ -59,7 +59,7 @@ export function CycleExpenses({
   const [chartOpen, setChartOpen] = useState(false);
   const [commitmentsOpen, setCommitmentsOpen] = useState(false);
 
-  const todayCycle = getFinancialCycle().id;
+  const todayCycle = getFinancialCycle(new Date(), cycleDayFromId(cycleId)).id;
   const realized = domain.state.cycles[cycleId] ?? [];
   const projected = cycleId > todayCycle
     ? plannedCommitments(domain.state, cycleId).filter(item => !realized.some(value => value.definitionId === item.definitionId))

@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { adjacentCycle, getFinancialCycle, loadCycleState, saveCycleState, selectFinancialCycle } from '@/lib/financialCycles';
+import {
+  adjacentCycle,
+  getCycleStartDay,
+  getFinancialCycle,
+  loadCycleState,
+  saveCycleState,
+  selectFinancialCycle,
+} from '@/lib/financialCycles';
+import { applyCycleStartDayChange } from '@/lib/cycleStartDayMigration';
 
 export function useFinancialCycles() {
   const [initial] = useState(() => {
@@ -12,6 +20,7 @@ export function useFinancialCycles() {
     }
   });
   const [state, setState] = useState(initial.state);
+  const startDay = getCycleStartDay(state);
 
   useEffect(() => {
     if (initial.error) {
@@ -34,5 +43,24 @@ export function useFinancialCycles() {
     } catch { toast.error('Não foi possível salvar o ciclo. A seleção anterior foi mantida.'); }
   };
 
-  return { cycle: state.cycles[state.selectedCycleId], navigate };
+  const changeStartDay = (newStartDay: number): boolean => {
+    if (initial.error) {
+      toast.error('Não é possível alterar o dia do ciclo enquanto houver erro de leitura nos dados.');
+      return false;
+    }
+    if (newStartDay === startDay) return true;
+    try {
+      applyCycleStartDayChange(localStorage, newStartDay);
+      toast.success(`Ciclo ajustado para iniciar todo dia ${newStartDay}.`);
+      // Recarrega imediatamente sem alterar o state em memória antes,
+      // evitando que hooks ainda com chaves antigas sobrescrevam o localStorage migrado.
+      window.location.reload();
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível alterar o dia do ciclo.');
+      return false;
+    }
+  };
+
+  return { cycle: state.cycles[state.selectedCycleId], startDay, navigate, changeStartDay };
 }

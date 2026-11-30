@@ -54,17 +54,17 @@ const Index = () => {
       return false;
     }
   });
-  const { cycle, navigate } = useFinancialCycles();
+  const { cycle, startDay, navigate, changeStartDay } = useFinancialCycles();
   const periods = financialPeriods(cycle.id);
   const cyclePlanning = useCyclePlanning(cycle.id);
   const domain = useExpenseDomain();
   const { mutate: mutateDomain } = domain;
   const syncTriggerKey = useMemo(
-    () => JSON.stringify([cycle.id, cyclePlanning.plans, domain.state]),
-    [cycle.id, cyclePlanning.plans, domain.state]
+    () => JSON.stringify([cycle.id, startDay, cyclePlanning.plans, domain.state]),
+    [cycle.id, startDay, cyclePlanning.plans, domain.state]
   );
   const cloudAuth = useCloudAuth(syncTriggerKey);
-  const todayCycle = getFinancialCycle().id;
+  const todayCycle = getFinancialCycle(new Date(), startDay).id;
   useEffect(() => { mutateDomain(state => materializePendingCommitments(state, cycle.id, todayCycle)); }, [mutateDomain, cycle.id, todayCycle, domain.state]);
 
   const navigateCycle = (direction: -1 | 1) => { setExpenseEditor(null); navigate(direction); };
@@ -203,6 +203,8 @@ const Index = () => {
           <SettingsSection
             domain={domain}
             planningPlans={cyclePlanning.plans}
+            cycleStartDay={startDay}
+            onChangeCycleStartDay={changeStartDay}
             exportBackup={exportBackup}
             restoreBackup={restoreBackup}
             onOpenOnboarding={() => setOnboardingOpen(true)}
@@ -248,6 +250,8 @@ const Index = () => {
 
       <OnboardingDialog
         open={onboardingOpen && !cloudAuth.pendingMigration}
+        cycleStartDay={startDay}
+        onSaveCycleStartDay={changeStartDay}
         onClose={() => {
           setOnboardingOpen(false);
           localStorage.setItem(TOUR_STORAGE_KEY, '1');
