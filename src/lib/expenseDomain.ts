@@ -683,7 +683,11 @@ export function updateCommitmentFromCycle(
   const totalPatch = nextTotalInstallments !== undefined ? { totalInstallments: nextTotalInstallments } : {};
 
   let updatedDef: CommitmentDefinition;
-  if (fromCycleId <= startCycle(original)) {
+  const startDay = cycleDayFromId(fromCycleId);
+  const hasEarlierOccurrence = Object.entries(state.cycles).some(
+    ([key, items]) => key < fromCycleId && items.some(item => item.definitionId === definitionId)
+  );
+  if (fromCycleId <= startCycle(original, startDay) && !hasEarlierOccurrence) {
     const nextRevisions = (original.revisions ?? [])
       .filter(rev => {
         if (nextTotalInstallments === undefined || !('totalInstallments' in rev)) return true;
@@ -728,14 +732,15 @@ export function updateCommitmentFromCycle(
       nextCycles[key] = items;
       continue;
     }
+    const defAtKey = definitionAtCycle(updatedDef, key);
     nextCycles[key] = items.flatMap(item => {
       if (item.definitionId !== definitionId) return [item];
-      if (kind === 'parcelado' && nextTotalInstallments !== undefined && item.installment) {
-        if (item.installment.number > nextTotalInstallments) return [];
+      if (kind === 'parcelado' && 'totalInstallments' in defAtKey && item.installment) {
+        if (item.installment.number > defAtKey.totalInstallments) return [];
         return [{
           ...item,
           ...patchedFields,
-          installment: { number: item.installment.number, total: nextTotalInstallments },
+          installment: { number: item.installment.number, total: defAtKey.totalInstallments },
         }];
       }
       return [{ ...item, ...patchedFields }];
