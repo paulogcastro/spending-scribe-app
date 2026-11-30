@@ -35,6 +35,7 @@ interface CommitmentEditState {
   categoryId: string;
   paymentMethodId: string;
   note: string;
+  totalInstallments: number;
 }
 
 export function CycleExpenses({
@@ -81,6 +82,7 @@ export function CycleExpenses({
       categoryId: item.categoryId,
       paymentMethodId: item.paymentMethodId,
       note: item.note ?? '',
+      totalInstallments: item.installment?.total ?? 1,
     });
   };
 
@@ -328,10 +330,18 @@ export function CycleExpenses({
               className="space-y-4"
               onSubmit={event => {
                 event.preventDefault();
-                const { item, scope, description, amount, categoryId, paymentMethodId, note } = commitmentEdit;
-                const updates = { description, amount, categoryId, paymentMethodId, note: note || undefined };
+                const { item, scope, description, amount, categoryId, paymentMethodId, note, totalInstallments } = commitmentEdit;
+                const totalChanged = item.nature === 'parcelado' && item.installment && totalInstallments !== item.installment.total;
+                const updates = {
+                  description,
+                  amount,
+                  categoryId,
+                  paymentMethodId,
+                  note: note || undefined,
+                  ...(totalChanged ? { totalInstallments } : {}),
+                };
                 const ok = domain.mutate(state => {
-                  if (scope === 'single' || !item.definitionId) {
+                  if ((scope === 'single' && !totalChanged) || !item.definitionId) {
                     return updateCommitmentOccurrenceInCycle(state, cycleId, item.id, updates);
                   }
                   const kind = item.nature === 'parcelado' ? 'parcelado' : 'recorrente';
@@ -345,7 +355,13 @@ export function CycleExpenses({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
-                    onClick={() => setCommitmentEdit({ ...commitmentEdit, scope: 'single' })}
+                    onClick={() =>
+                      setCommitmentEdit({
+                        ...commitmentEdit,
+                        scope: 'single',
+                        totalInstallments: commitmentEdit.item.installment?.total ?? commitmentEdit.totalInstallments,
+                      })
+                    }
                     className={`rounded-xl border p-3 text-left text-xs transition ${
                       commitmentEdit.scope === 'single'
                         ? 'border-primary bg-primary/10 font-semibold text-primary'
@@ -380,14 +396,46 @@ export function CycleExpenses({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-comm-amount">Valor</Label>
-                <CurrencyInput
-                  id="edit-comm-amount"
-                  value={commitmentEdit.amount}
-                  onChange={amount => setCommitmentEdit({ ...commitmentEdit, amount })}
-                  required
-                />
+              <div className={commitmentEdit.item.nature === 'parcelado' && commitmentEdit.item.definitionId ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : ''}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-comm-amount">
+                    {commitmentEdit.item.nature === 'parcelado' ? 'Valor da parcela' : 'Valor'}
+                  </Label>
+                  <CurrencyInput
+                    id="edit-comm-amount"
+                    value={commitmentEdit.amount}
+                    onChange={amount => setCommitmentEdit({ ...commitmentEdit, amount })}
+                    required
+                  />
+                </div>
+
+                {commitmentEdit.item.nature === 'parcelado' && commitmentEdit.item.definitionId && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-comm-total">Total de parcelas</Label>
+                    <Input
+                      id="edit-comm-total"
+                      type="number"
+                      min={commitmentEdit.item.installment?.number ?? 1}
+                      step={1}
+                      required
+                      value={commitmentEdit.totalInstallments}
+                      onChange={e => {
+                        const nextTotal = Math.max(
+                          commitmentEdit.item.installment?.number ?? 1,
+                          Number(e.target.value) || (commitmentEdit.item.installment?.number ?? 1)
+                        );
+                        setCommitmentEdit({
+                          ...commitmentEdit,
+                          totalInstallments: nextTotal,
+                          scope: 'future',
+                        });
+                      }}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Parcela atual: {commitmentEdit.item.installment?.number ?? 1}/{commitmentEdit.totalInstallments} · Alterar o total ajusta esta e as próximas.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -435,7 +483,7 @@ export function CycleExpenses({
                 />
               </div>
 
-              <DialogFooter>
+              <DialogFooter className="gap-2 sm:space-x-0">
                 <Button type="button" variant="outline" onClick={() => setCommitmentEdit(null)}>Cancelar</Button>
                 <Button type="submit" disabled={domain.readOnly}>Salvar alteração</Button>
               </DialogFooter>

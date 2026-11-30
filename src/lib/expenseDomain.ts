@@ -611,6 +611,7 @@ export interface CommitmentOccurrenceUpdate {
   categoryId: string;
   paymentMethodId: string;
   note?: string;
+  totalInstallments?: number;
 }
 
 export function updateCommitmentOccurrenceInCycle(
@@ -653,6 +654,18 @@ export function updateCommitmentFromCycle(
     { ...updates, date: fromCycleId },
     { categoryId: current.categoryId, paymentMethodId: current.paymentMethodId } as ExpenseOccurrence
   );
+
+  let nextTotalInstallments: number | undefined;
+  let currentInstallmentNumber: number | undefined;
+  if (kind === 'parcelado' && updates.totalInstallments !== undefined) {
+    const instDef = current as InstallmentDefinition;
+    currentInstallmentNumber = Math.max(instDef.firstInstallment ?? 1, installmentNumber(instDef, fromCycleId));
+    if (!Number.isInteger(updates.totalInstallments) || updates.totalInstallments < currentInstallmentNumber) {
+      throw new Error(`A quantidade total de parcelas deve ser pelo menos ${currentInstallmentNumber}.`);
+    }
+    nextTotalInstallments = updates.totalInstallments;
+  }
+
   const { revisions: ignored, ...snapshot } = current;
   void ignored;
   const patchedFields = {
@@ -662,18 +675,39 @@ export function updateCommitmentFromCycle(
     paymentMethodId: updates.paymentMethodId,
     note: updates.note,
   };
+  const totalPatch = nextTotalInstallments !== undefined ? { totalInstallments: nextTotalInstallments } : {};
+
   let updatedDef: CommitmentDefinition;
   if (fromCycleId <= startCycle(original)) {
+    const nextRevisions = (original.revisions ?? [])
+      .filter(rev => {
+        if (nextTotalInstallments === undefined || !('totalInstallments' in rev)) return true;
+        return (rev.firstInstallment ?? 1) <= nextTotalInstallments;
+      })
+      .map(rev => ({ ...rev, ...patchedFields, ...totalPatch }));
     updatedDef = {
       ...original,
       ...patchedFields,
-      revisions: (original.revisions ?? []).map(rev => ({ ...rev, ...patchedFields })) as never,
+      ...totalPatch,
+      revisions: nextRevisions as never,
     };
   } else {
-    const revision = { ...snapshot, ...patchedFields, effectiveCycleId: fromCycleId };
+    const revision = {
+      ...snapshot,
+      ...patchedFields,
+      ...totalPatch,
+      ...(nextTotalInstallments !== undefined && currentInstallmentNumber !== undefined
+        ? { startDate: fromCycleId, firstInstallment: currentInstallmentNumber }
+        : {}),
+      effectiveCycleId: fromCycleId,
+    };
     const laterRevisions = (original.revisions ?? [])
       .filter(r => r.effectiveCycleId > fromCycleId)
-      .map(r => ({ ...r, ...patchedFields }));
+      .filter(r => {
+        if (nextTotalInstallments === undefined || !('totalInstallments' in r)) return true;
+        return (r.firstInstallment ?? 1) <= nextTotalInstallments;
+      })
+      .map(r => ({ ...r, ...patchedFields, ...totalPatch }));
     updatedDef = {
       ...original,
       revisions: [
@@ -685,9 +719,22 @@ export function updateCommitmentFromCycle(
   }
   const nextCycles: ExpenseDomainState['cycles'] = {};
   for (const [key, items] of Object.entries(state.cycles)) {
-    nextCycles[key] = key >= fromCycleId
-      ? items.map(item => (item.definitionId === definitionId ? { ...item, ...patchedFields } : item))
-      : items;
+    if (key < fromCycleId) {
+      nextCycles[key] = items;
+      continue;
+    }
+    nextCycles[key] = items.flatMap(item => {
+      if (item.definitionId !== definitionId) return [item];
+      if (kind === 'parcelado' && nextTotalInstallments !== undefined && item.installment) {
+        if (item.installment.number > nextTotalInstallments) return [];
+        return [{
+          ...item,
+          ...patchedFields,
+          installment: { number: item.installment.number, total: nextTotalInstallments },
+        }];
+      }
+      return [{ ...item, ...patchedFields }];
+    });
   }
   return parseExpenseDomainState(JSON.stringify({
     ...state,

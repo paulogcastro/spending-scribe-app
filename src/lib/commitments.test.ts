@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addCommitment, anticipateInstallment, commitmentStatus, correctCommitmentOccurrence, createExpenseDomainState, definitionAtCycle, EXPENSE_DOMAIN_STORAGE_KEY, futureChangeCycle, futureCommitmentCycles, generateCycleCommitments, installmentProgress, loadExpenseDomainState, parseExpenseDomainState, plannedCommitments, reviseCommitment, saveBudgetGroup, saveExpenseDomainState, type CommitmentInput } from './expenseDomain';
+import { addCommitment, anticipateInstallment, commitmentStatus, correctCommitmentOccurrence, createExpenseDomainState, definitionAtCycle, EXPENSE_DOMAIN_STORAGE_KEY, futureChangeCycle, futureCommitmentCycles, generateCycleCommitments, installmentProgress, loadExpenseDomainState, parseExpenseDomainState, plannedCommitments, reviseCommitment, saveBudgetGroup, saveExpenseDomainState, updateCommitmentFromCycle, type CommitmentInput } from './expenseDomain';
 import { applyBackup, buildBackup, parseBackup } from './backup';
 import { CYCLE_STORAGE_KEY, createFinancialCycle } from './financialCycles';
 
@@ -255,5 +255,72 @@ test('saveBudgetGroup permite configurar tipos de gasto aceitos e protege tipos 
         allowedNatures: ['avulso'],
       }),
     /Não é possível desmarcar/
+  );
+});
+
+test('updateCommitmentFromCycle permite corrigir total de parcelas no ciclo atual ou futuro preservando histórico passado', () => {
+  const base = addCommitment(createExpenseDomainState(), 'parcelado', {
+    ...input,
+    description: 'Celular',
+    group: 'parcelados',
+    amount: 300,
+    totalInstallments: 3,
+  });
+  const [defId] = Object.keys(base.installmentDefinitions);
+  let state = generateCycleCommitments(base, nov, nov);
+  assert.deepEqual(state.cycles[nov][0].installment, { number: 1, total: 3 });
+
+  // Corrigir de 3 para 5 parcelas direto no primeiro ciclo (nov)
+  state = updateCommitmentFromCycle(state, 'parcelado', defId, nov, {
+    description: 'Celular',
+    amount: 300,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    totalInstallments: 5,
+  });
+  assert.deepEqual(state.cycles[nov][0].installment, { number: 1, total: 5 });
+  assert.equal(plannedCommitments(state, '2027-03-04')[0].installment?.number, 5);
+  assert.equal(plannedCommitments(state, '2027-03-04')[0].installment?.total, 5);
+
+  // Materializar dez (2/5) e jan (3/5) e depois reduzir total para 2 a partir de nov -> jan é removido
+  state = generateCycleCommitments(state, dec, dec);
+  state = generateCycleCommitments(state, jan, jan);
+  assert.equal(state.cycles[jan].length, 1);
+
+  state = updateCommitmentFromCycle(state, 'parcelado', defId, nov, {
+    description: 'Celular',
+    amount: 300,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    totalInstallments: 2,
+  });
+  assert.deepEqual(state.cycles[nov][0].installment, { number: 1, total: 2 });
+  assert.deepEqual(state.cycles[dec][0].installment, { number: 2, total: 2 });
+  assert.equal(state.cycles[jan].length, 0);
+
+  // A partir do ciclo 2 (dec), alterar para 4 parcelas preserva nov (1/2) intacto
+  state = updateCommitmentFromCycle(state, 'parcelado', defId, dec, {
+    description: 'Celular',
+    amount: 300,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    totalInstallments: 4,
+  });
+  assert.deepEqual(state.cycles[nov][0].installment, { number: 1, total: 2 });
+  assert.deepEqual(state.cycles[dec][0].installment, { number: 2, total: 4 });
+  assert.equal(plannedCommitments(state, jan)[0].installment?.number, 3);
+  assert.equal(plannedCommitments(state, jan)[0].installment?.total, 4);
+
+  // Rejeita total menor que a parcela atual (em dec é parcela 2 -> 1 é inválido)
+  assert.throws(
+    () =>
+      updateCommitmentFromCycle(state, 'parcelado', defId, dec, {
+        description: 'Celular',
+        amount: 300,
+        categoryId: input.categoryId,
+        paymentMethodId: input.paymentMethodId,
+        totalInstallments: 1,
+      }),
+    /pelo menos 2/
   );
 });
