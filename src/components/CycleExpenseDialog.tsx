@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,6 +37,14 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
   const schedule = editor?.schedule ?? { startCycleId: cycleId, dayOfMonth: 5, totalInstallments: 2 };
   const changeSchedule = (updates: Partial<typeof schedule>) => { if (editor) onChange({ ...editor, schedule: { ...schedule, ...updates } }); };
   const editingItem = editor?.id ? domain.state.cycles[cycleId]?.find(item => item.id === editor.id) : undefined;
+
+  const numericCount = nature === 'recorrente' ? schedule.dayOfMonth : schedule.totalInstallments;
+  const [countText, setCountText] = useState(String(numericCount));
+  const [countFocused, setCountFocused] = useState(false);
+
+  useEffect(() => {
+    if (!countFocused) setCountText(String(numericCount));
+  }, [numericCount, countFocused, editor]);
 
   return (
     <Dialog open={editor !== null} onOpenChange={open => { if (!open) onClose(); }}>
@@ -129,13 +138,37 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 <Input
                   className="h-11"
                   id="cycle-expense-count"
-                  type="number"
-                  min={1}
-                  max={nature === 'recorrente' ? 31 : undefined}
-                  step={1}
+                  type="text"
+                  inputMode="numeric"
                   required
-                  value={nature === 'recorrente' ? schedule.dayOfMonth : schedule.totalInstallments}
-                  onChange={event => changeSchedule(nature === 'recorrente' ? { dayOfMonth: Number(event.target.value) } : { totalInstallments: Number(event.target.value) })}
+                  value={countText}
+                  onFocus={event => {
+                    setCountFocused(true);
+                    event.currentTarget.select();
+                  }}
+                  onChange={event => {
+                    const digits = event.target.value.replace(/\D/g, '');
+                    setCountText(digits);
+                    if (!digits) return;
+                    const parsed = Number(digits);
+                    if (Number.isInteger(parsed) && parsed >= 1) {
+                      const clamped = nature === 'recorrente' ? Math.min(31, parsed) : parsed;
+                      changeSchedule(nature === 'recorrente' ? { dayOfMonth: clamped } : { totalInstallments: clamped });
+                    }
+                  }}
+                  onBlur={() => {
+                    setCountFocused(false);
+                    const parsed = Number(countText);
+                    if (!countText || !Number.isInteger(parsed) || parsed < 1) {
+                      const fallback = nature === 'recorrente' ? 5 : 2;
+                      setCountText(String(fallback));
+                      changeSchedule(nature === 'recorrente' ? { dayOfMonth: fallback } : { totalInstallments: fallback });
+                      return;
+                    }
+                    const clamped = nature === 'recorrente' ? Math.min(31, parsed) : parsed;
+                    setCountText(String(clamped));
+                    changeSchedule(nature === 'recorrente' ? { dayOfMonth: clamped } : { totalInstallments: clamped });
+                  }}
                 />
               </div>
             )}

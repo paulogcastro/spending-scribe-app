@@ -35,7 +35,7 @@ interface CommitmentEditState {
   categoryId: string;
   paymentMethodId: string;
   note: string;
-  totalInstallments: number;
+  totalInstallmentsText: string;
 }
 
 export function CycleExpenses({
@@ -82,7 +82,7 @@ export function CycleExpenses({
       categoryId: item.categoryId,
       paymentMethodId: item.paymentMethodId,
       note: item.note ?? '',
-      totalInstallments: item.installment?.total ?? 1,
+      totalInstallmentsText: String(item.installment?.total ?? 1),
     });
   };
 
@@ -330,15 +330,16 @@ export function CycleExpenses({
               className="space-y-4"
               onSubmit={event => {
                 event.preventDefault();
-                const { item, scope, description, amount, categoryId, paymentMethodId, note, totalInstallments } = commitmentEdit;
-                const totalChanged = item.nature === 'parcelado' && item.installment && totalInstallments !== item.installment.total;
+                const { item, scope, description, amount, categoryId, paymentMethodId, note, totalInstallmentsText } = commitmentEdit;
+                const parsedTotal = Number(totalInstallmentsText);
+                const totalChanged = item.nature === 'parcelado' && item.installment && parsedTotal !== item.installment.total;
                 const updates = {
                   description,
                   amount,
                   categoryId,
                   paymentMethodId,
                   note: note || undefined,
-                  ...(totalChanged ? { totalInstallments } : {}),
+                  ...(totalChanged ? { totalInstallments: parsedTotal } : {}),
                 };
                 const ok = domain.mutate(state => {
                   if ((scope === 'single' && !totalChanged) || !item.definitionId) {
@@ -359,7 +360,7 @@ export function CycleExpenses({
                       setCommitmentEdit({
                         ...commitmentEdit,
                         scope: 'single',
-                        totalInstallments: commitmentEdit.item.installment?.total ?? commitmentEdit.totalInstallments,
+                        totalInstallmentsText: String(commitmentEdit.item.installment?.total ?? 1),
                       })
                     }
                     className={`rounded-xl border p-3 text-left text-xs transition ${
@@ -414,25 +415,22 @@ export function CycleExpenses({
                     <Label htmlFor="edit-comm-total">Total de parcelas</Label>
                     <Input
                       id="edit-comm-total"
-                      type="number"
-                      min={commitmentEdit.item.installment?.number ?? 1}
-                      step={1}
+                      type="text"
+                      inputMode="numeric"
                       required
-                      value={commitmentEdit.totalInstallments}
+                      value={commitmentEdit.totalInstallmentsText}
+                      onFocus={e => e.currentTarget.select()}
                       onChange={e => {
-                        const nextTotal = Math.max(
-                          commitmentEdit.item.installment?.number ?? 1,
-                          Number(e.target.value) || (commitmentEdit.item.installment?.number ?? 1)
-                        );
+                        const digits = e.target.value.replace(/\D/g, '');
                         setCommitmentEdit({
                           ...commitmentEdit,
-                          totalInstallments: nextTotal,
+                          totalInstallmentsText: digits,
                           scope: 'future',
                         });
                       }}
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      Parcela atual: {commitmentEdit.item.installment?.number ?? 1}/{commitmentEdit.totalInstallments} · Alterar o total ajusta esta e as próximas.
+                      Parcela atual: {commitmentEdit.item.installment?.number ?? 1}/{commitmentEdit.totalInstallmentsText || '?'} · Alterar o total ajusta esta e as próximas.
                     </p>
                   </div>
                 )}
