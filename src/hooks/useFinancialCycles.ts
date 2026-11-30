@@ -50,10 +50,11 @@ export function useFinancialCycles() {
     }
     if (newStartDay === startDay) return true;
     try {
-      const migrated = applyCycleStartDayChange(localStorage, newStartDay);
-      setState(migrated.cycleState);
+      applyCycleStartDayChange(localStorage, newStartDay);
       toast.success(`Ciclo ajustado para iniciar todo dia ${newStartDay}.`);
-      window.setTimeout(() => window.location.reload(), 350);
+      // Recarrega imediatamente sem alterar o state em memória antes,
+      // evitando que hooks ainda com chaves antigas sobrescrevam o localStorage migrado.
+      window.location.reload();
       return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível alterar o dia do ciclo.');

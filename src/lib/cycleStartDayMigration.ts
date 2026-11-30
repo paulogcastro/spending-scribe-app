@@ -11,6 +11,7 @@ import {
 } from './financialCycles';
 import {
   PLANNING_STORAGE_KEY,
+  copyConfigFrom,
   loadPlanningState,
   parsePlanningState,
 } from './cyclePlanning';
@@ -121,6 +122,9 @@ export function migrateCycleStartDay(
   for (const [oldId, plan] of Object.entries(planningState.plans)) {
     const newId = remapCycleId(oldId, day);
     nextPlans[newId] = { ...plan, cycleId: newId };
+  }
+  if (!nextPlans[nextSelectedId] && nextPlans[remappedSelected]) {
+    nextPlans[nextSelectedId] = copyConfigFrom(nextPlans[remappedSelected], nextSelectedId);
   }
   const nextPlanningState = parsePlanningState(
     JSON.stringify({

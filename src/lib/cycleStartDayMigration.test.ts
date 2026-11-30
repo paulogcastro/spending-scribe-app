@@ -216,3 +216,27 @@ test('Cenário 2: usuário existente no dia 4 migra para dia 16 preservando hist
   assert.equal(storage.getItem(CYCLE_STORAGE_KEY), beforeCycleRaw);
   assert.equal(storage.getItem(PLANNING_STORAGE_KEY), beforePlanRaw);
 });
+
+test('migração preserva salário e metas quando o novo dia ainda não chegou no mês atual (ex.: dia 10 mudando de 4 para 16)', () => {
+  const storage = memoryStorage();
+  const todayDay10 = new Date(2026, 10, 10, 12, 0, 0); // 10/11/2026
+
+  const cycles = loadCycleState(storage, todayDay10); // 2026-11-04
+  saveCycleState(storage, cycles);
+
+  let plan = createEmptyPlanning('2026-11-04');
+  plan = setPlannedSalary(plan, 6000);
+  plan = setInvestmentBaseGoal(plan, 1200);
+  plan = setDistributionPercent(plan, 'casa', 30);
+  savePlanningState(storage, upsertPlanning({ version: 1, plans: {} }, plan));
+  saveExpenseDomainState(storage, createExpenseDomainState());
+
+  const migrated = applyCycleStartDayChange(storage, 16, todayDay10);
+  assert.equal(migrated.cycleState.selectedCycleId, '2026-10-16');
+
+  const loadedPlanning = loadPlanningState(storage);
+  assert.equal(loadedPlanning.plans['2026-10-16'].plannedSalary, 6000);
+  assert.equal(loadedPlanning.plans['2026-10-16'].investmentBaseGoal, 1200);
+  assert.equal(loadedPlanning.plans['2026-10-16'].distribution.casa, 30);
+  assert.equal(loadedPlanning.plans['2026-11-16'].plannedSalary, 6000);
+});
