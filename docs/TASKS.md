@@ -67,7 +67,7 @@
 
 ### `TASK-FE-008` — Tela/Modal de Importação CSV e Revisão/De-Para (`DEC-012`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(2ª prioridade — iniciar após merge de `TASK-BE-003` em `main`)*
+- **Status:** `Concluída` *(aguardando aprovação do usuário para commit/PR)*
 - **Dependências:** `TASK-BE-003`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-006`, `DEC-012` + regras de UX/tokens semânticos em `AGENTS.md`
@@ -94,8 +94,8 @@
   - Fluxo completo validado em `1440×900`, `390×844` e `320×568` (claro e escuro), usando exclusivamente tokens semânticos e alvos `>= 44px` no mobile.
   - Teste prático funcional no navegador com arquivo CSV simulando Fatura e Extrato do Inter (duplicatas desmarcadas, ignorados visíveis no toggle, parcelado `X/Y` opcional, bloqueio sem categoria e gravação atômica).
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-008)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-008 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/csv-statement-import-ui` *(PR pendente de aprovação do usuário)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (133/133), `npm run build` OK (`853.87 kB`) e verificação visual/funcional no navegador com CSV simulado de fatura e extrato do Banco Inter (`1440×900`, `390×844` e `320×568`, claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 

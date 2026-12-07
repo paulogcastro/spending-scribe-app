@@ -23,6 +23,24 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-008`: tela/modal de importação CSV e revisão/de-para (`DEC-012`)
+- **O que foi alterado:**
+  - **Ponto de entrada em `src/components/CycleExpenses.tsx`:** adicionado o botão **Importar CSV** na barra de ações ao lado de *Relatório* e *Compromissos*, com altura mínima `44px` no mobile (`h-11`), sem truncamento a partir de `320px` e desabilitado quando `domain.readOnly`.
+  - **Modal `src/components/CycleCsvImportDialog.tsx`:** estruturado sobre o contrato desacoplado de `ImportCandidateItem` / `ImportExpenseBatchItem` da `TASK-BE-003` (`decodeCsvBytes`, `parseBankCsvStatement`, `buildImportCandidates`, `importExpensesBatch`), sem duplicar lógica de parsing/deduplicação e sem novas dependências:
+    - Seleção de `.csv` até 5 MB via `file.arrayBuffer()`, validação de arquivo vazio/inválido e alternador **Fatura de cartão / Extrato bancário** pré-selecionado pela detecção automática do parser.
+    - Cabeçalho de lote com **Ciclo de destino** via `CycleMonthSelect` (atualizando a detecção de duplicatas ao trocar o ciclo sem alterar o ciclo pela data da compra), **Forma de pagamento padrão do arquivo** com sobrescrita individual por item, resumo vivo de selecionadas/duplicatas/sem categoria/ignorados e toggle **Mostrar ignorados (W)** com motivos legíveis (`Pagamento de fatura`, `Estorno`, `Entrada / crédito`, `Valor zerado`).
+    - Lista de revisão e de-para com checkbox (possíveis duplicatas desmarcadas por padrão com badge **`Possível duplicata`** + dica do lançamento existente), descrição editável, badge **`Do histórico`** quando sugerida pelo histórico ativo, seletores acessíveis (`aria-label`) respeitando `allowedNatures` (`DEC-006`), atalho **"Aplicar à(s) X igual(is)"** por descrição normalizada e controle **`Só este ciclo (Avulsa)`** *(padrão)* vs **`Parcelado (X/Y)`** ajustando automaticamente para grupo compatível.
+    - Confirmação atômica via `domain.mutate(state => importExpensesBatch(...))` com bloqueio explícito enquanto houver itens selecionados sem grupo, categoria ou pagamento.
+  - **Acessibilidade modal mobile em `src/components/ui/dialog.tsx`:** botão de fechar (`X`) elevado para `44×44px` no mobile (`h-11 w-11 sm:h-9 sm:w-9`) e uso de altura máxima relativa ao viewport fixo no modal CSV para garantir rodapé e cabeçalho visíveis sem overflow horizontal em `320×568`.
+- **Arquivos envolvidos:** `src/components/CycleCsvImportDialog.tsx` (novo), `src/components/CycleExpenses.tsx`, `src/components/ui/dialog.tsx`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (133/133).
+  - `npm run build` → passou (`dist/assets/index-DNVVQpZn.js`, 853.87 kB).
+  - Verificação visual e funcional no navegador (`http://localhost:4180/`) com CSV simulado de **Fatura** e **Extrato** do Banco Inter em `1440×900`, `390×844` e `320×568` (modos claro e escuro): duplicatas desmarcadas por padrão, `Mostrar ignorados`, parcelado `3/10` com projeção `4/10`, atalho `Aplicar à 1 igual`, bloqueio sem classificação, gravação atômica, zero erros de console, zero overflow horizontal e alvos de toque mobile `>= 44px`.
+- **Pendências / Observações:** Alterações prontas na branch `feat/csv-statement-import-ui` (ainda não commitadas), aguardando aprovação do usuário para commit e abertura de PR.
+
 ### 2026-12-07 — [Conversa: Backend] — `TASK-BE-003`: motor puro de importação CSV (Banco Inter + padrão BR), de-para, deduplicação e lote atômico (`DEC-012`)
 - **O que foi alterado:**
   - Criado `src/lib/csvStatementImport.ts` (zero novas dependências, zero chaves novas em `localStorage`):
