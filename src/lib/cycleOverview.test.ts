@@ -2,7 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeCycleOverview, computeCycleReport, getCyclePace } from './cycleOverview';
 import { createEmptyPlanning } from './cyclePlanning';
-import { createExpenseDomainState, type ExpenseOccurrence } from './expenseDomain';
+import {
+  createExpenseDomainState,
+  deleteUnusedCatalogRecord,
+  getOrderedBudgetGroups,
+  saveBudgetGroup,
+  type ExpenseOccurrence,
+} from './expenseDomain';
 
 const local = (year: number, month: number, day: number) => new Date(year, month - 1, day, 22, 30);
 test('04–03 inclui hoje e exclui o limite dia 04; semanal é limitado aos dias restantes', () => {
@@ -125,4 +131,56 @@ test('computeCycleOverview usa salário planejado no saldo quando salário receb
   assert.equal(summary.income, 5300);
   assert.equal(summary.balanceAfterReserve, 3500);
   assert.equal(summary.availableToInvest, 4500);
+});
+
+test('D7: excluir grupo padrão não usado e criar grupo customizado preserva submetas e residual sem distorção', () => {
+  let domain = createExpenseDomainState();
+  const plan = {
+    ...createEmptyPlanning('2026-11-04'),
+    plannedSalary: 4000,
+    receivedSalary: 4000,
+    investmentBaseGoal: 1000,
+    distribution: { carro: 0, casa: 20, fixos: 10, parcelados: 0 },
+  };
+
+  domain = deleteUnusedCatalogRecord(domain, 'budgetGroups', 'carro', { [plan.cycleId]: plan });
+  domain = saveBudgetGroup(domain, {
+    name: 'Pet',
+    icon: 'paw',
+    color: 'cyan',
+    active: true,
+    allowedNatures: ['avulso', 'recorrente'],
+  });
+  const petGroup = getOrderedBudgetGroups(domain).find(g => g.name === 'Pet');
+  assert.ok(petGroup);
+  assert.equal(getOrderedBudgetGroups(domain).some(g => g.id === 'carro'), false);
+
+  const planWithPet = {
+    ...plan,
+    distribution: { ...plan.distribution, [petGroup.id]: 15 },
+  };
+  domain.cycles['2026-11-04'] = [
+    {
+      id: 'exp-pet',
+      cycleId: '2026-11-04',
+      description: 'Ração',
+      amount: 150,
+      group: petGroup.id,
+      nature: 'avulso',
+      origin: 'manual',
+      date: '2026-11-10',
+      categoryId: 'category-outros',
+      paymentMethodId: 'payment-pix',
+    },
+  ];
+
+  const summary = computeCycleOverview(planWithPet, domain, local(2026, 11, 15));
+  assert.equal(summary.mainExpenseGoal, 3000);
+  assert.equal(summary.subgoals[petGroup.id].percent, 15);
+  assert.equal(summary.subgoals[petGroup.id].amount, 450);
+  // 100% - (casa 20% + fixos 10% + pet 15%) = 55% residual em diárias
+  assert.equal(summary.subgoals.diarias.percent, 55);
+  assert.equal(summary.subgoals.diarias.amount, 1650);
+  assert.equal(summary.groupTotals[petGroup.id], 150);
+  assert.equal(summary.expenses, 150);
 });

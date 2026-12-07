@@ -1,0 +1,90 @@
+# DinDin Flow — Changelog de Agentes e Coordenação
+
+> **Regra de uso:** toda conversa (Arquitetura, Frontend, Backend) deve acrescentar uma entrada no topo da seção **Registro de Entregas** ao concluir uma tarefa.
+> Para solicitar alteração de regra de negócio, contrato ou persistência, abra um item em **Pedidos de Decisão Pendentes** para a conversa **DinDinFlow — Arquitetura** avaliar.
+
+## Modelo de Entrada
+
+```markdown
+### YYYY-MM-DD — [Conversa: Arquitetura | Frontend | Backend] — Título curto
+- **O que foi alterado:** resumo objetivo.
+- **Arquivos envolvidos:** lista de caminhos relativos.
+- **Validações executadas:** comandos rodados e resultado.
+- **Pendências / Observações:** itens em aberto ou impactos para outras conversas.
+```
+
+---
+
+## Pedidos de Decisão Pendentes
+
+*(Nenhum pedido em aberto no momento.)*
+
+---
+
+## Registro de Entregas
+
+### 2026-12-07 — [Conversa: Arquitetura] — Criação da fila oficial `docs/TASKS.md` e governança com skills (`DEC-007`)
+- **O que foi alterado:**
+  - Criado `docs/TASKS.md` com as 10 regras de operação + ajustes de governança (sem duplicação com changelog, permissão de escrita restrita e branch base explícita por tarefa) e fila inicial (`TASK-BE-001`, `TASK-FE-001`, `TASK-BE-002`, `TASK-FE-002`, `TASK-ARQ-001`).
+  - Registrada `DEC-007` em `docs/DECISIONS.md`.
+  - Atualizado `AGENTS.md` com ponteiro para `docs/TASKS.md`, uso das skills **Impeccable** (Frontend) e **Ponytail** (Backend), e validação via `npx tsc -p tsconfig.app.json --noEmit`.
+  - Atualizado `README.md` com link para `docs/TASKS.md`.
+- **Arquivos envolvidos:** `docs/TASKS.md` (criado), `docs/DECISIONS.md`, `docs/CHANGELOG-AGENTES.md`, `AGENTS.md`, `README.md`.
+- **Validações executadas:** consolidadas na branch `fix/offline-sync-and-type-hardening` (`npx tsc -p tsconfig.app.json --noEmit` 0 erros, `npm test` 123/123, `npm run build` ok).
+- **Pendências / Observações:**
+  - Consolidada na branch `fix/offline-sync-and-type-hardening` para abertura de novo PR único sobre `main` (pós-merge do PR #22).
+
+### 2026-12-07 — [Conversa: Arquitetura] — Blindagem offline (`DEC-003`), correção de tipagem (`tsconfig.app.json`) e verificação de `D7`
+- **O que foi alterado:**
+  - Implementada persistência de pendência offline (`dindin-cloud-dirty-v1`) e cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) em `src/lib/cloudSync.ts`, além de type guards `isCloudConflict` / `isCloudSaveSuccess`.
+  - Atualizado `src/hooks/useCloudAuth.ts` para priorizar o envio de alterações offline pendentes na reabertura/foco/evento `online` antes de hidratar da nuvem, preservando o `baseUpdatedAt` original e limpando a pendência em logout/troca de conta.
+  - Exportado `ExpenseNature` em `src/lib/expenseDomain.ts`, zerando junto com os type guards todos os 10 erros de `npx tsc -p tsconfig.app.json --noEmit`.
+  - Confirmado que a hipótese `D7` (grupos fixos em `cycleOverview.ts` / `cyclePlanning.ts`) não causa distorção nem vazamento na UI, adicionando teste unitário em `src/lib/cycleOverview.test.ts`.
+  - Atualizados `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` e `roadmap.md`.
+- **Arquivos envolvidos:**
+  - `src/lib/cloudSync.ts`, `src/lib/cloudSync.test.ts`
+  - `src/hooks/useCloudAuth.ts`
+  - `src/lib/expenseDomain.ts`
+  - `src/lib/cycleOverview.test.ts`
+  - `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`
+- **Validações executadas:**
+  - `npx tsc --noEmit` → passou (0 erros).
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (**0 erros**).
+  - `npx eslint src/lib/cloudSync.ts src/lib/cloudSync.test.ts src/hooks/useCloudAuth.ts src/lib/expenseDomain.ts src/lib/cycleOverview.test.ts` → passou (0 erros, 0 avisos).
+  - `npm test` → passou (**123/123 testes**).
+  - `npm run build` → passou (`dist/assets/index-BMcVuABz.js`, 805.15 kB).
+- **Pendências / Observações:**
+  - Consolidada na branch `fix/offline-sync-and-type-hardening` junto com `docs/` e `docs/TASKS.md` para abertura do novo PR sobre `main`.
+  - Permanecem na fila: `TASK-BE-002` (lint em `tailwind.config.ts`) e `TASK-FE-002` (code-splitting do bundle ~805 kB).
+
+### 2026-12-06 — [Conversa: Arquitetura] — Auditoria diagnóstica e criação da estrutura `docs/`
+- **O que foi alterado:**
+  - Criada a documentação base compartilhada em `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` (`DEC-001` a `DEC-006`) e `docs/CHANGELOG-AGENTES.md`.
+  - Atualizado `AGENTS.md` com ponteiro para `docs/`, protocolo de governança entre conversas, remoção de arquivos legados inexistentes da lista de lint e uso de `npm test`.
+  - Atualizado `roadmap.md` com a nova ordem de prioridades (`DEC-002`) e entregas recentes (`847b791`, `9ef885d`).
+  - Reescrito `README.md` em pt-BR refletindo o DinDin Flow atual.
+  - Adicionado aviso de documento histórico/obsoleto no topo do relatório mensal legado em `.lovable/plan/`.
+- **Arquivos envolvidos:**
+  - `docs/ARCHITECTURE.md` (criado)
+  - `docs/DECISIONS.md` (criado)
+  - `docs/CHANGELOG-AGENTES.md` (criado)
+  - `AGENTS.md` (atualizado)
+  - `roadmap.md` (atualizado)
+  - `README.md` (atualizado)
+  - `.lovable/plan/relatório-de-auditoria-funcional-somente-diagnóstico-nenhuma-2026-11-15.md` (atualizado)
+- **Validações executadas:**
+  - `npx tsc --noEmit` → passou (0 erros).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (120/120 testes).
+  - `npm run build` → passou (bundle ~802 kB).
+  - Nenhum arquivo de código-fonte foi modificado nesta entrega.
+- **Pendências / Observações:**
+  - **Próxima frente liberada para Frontend (`DEC-002`):** pacote restante de UX P1 da tela *Despesas* (F3, F6, F7, F8, F9 complementar, F24 complementar, F25, F1 conforme `DEC-004`, sem defaults automáticos em F4 conforme `DEC-005`).
+  - **Risco em aberto (`DEC-003`):** sincronização offline (`useCloudAuth.ts`) agendada logo após o pacote UX P1.
+
+### 2026-12-06 — [Registro retroativo via `git log`] — Commits `847b791` e `9ef885d` (Tela Despesas + `npm test`)
+- **O que foi alterado:**
+  - `847b791`: lançamento rápido em `CycleExpenseDialog.tsx` com valor (avulsa) e descrição no topo, seletor de tipo sempre visível com troca automática para grupo compatível (`F5`, validado em `DEC-006`), validação inline (`F2`), `aria-label` nos selects do modal (`F24` parcial) e `toast.success` ao salvar/editar (`F9` parcial).
+  - `9ef885d`: desativação de foco automático ao abrir o modal no mobile e adição de `tsx` em `devDependencies` + script `npm test` no `package.json`.
+- **Arquivos envolvidos:** `src/components/CycleExpenseDialog.tsx`, `package.json`, `package-lock.json`.
+- **Validações executadas:** verificadas na auditoria de 2026-12-06 (`npx tsc --noEmit`, `npm test`, `npm run build`).
+- **Pendências / Observações:** entrada adicionada retroativamente pela Arquitetura para manter continuidade histórica desde a criação do changelog.

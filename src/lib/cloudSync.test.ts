@@ -2,11 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  CLOUD_CONFLICT_BACKUP_KEY,
+  CLOUD_DIRTY_KEY,
   applyCloudSnapshotToLocalStorage,
+  clearLocalCloudDirty,
   clearLocalFinanceSession,
   hasMeaningfulLocalData,
+  isCloudConflict,
+  isCloudSaveSuccess,
   isNewerTimestamp,
+  markLocalCloudDirty,
+  readLocalCloudDirty,
   readLocalFinanceSnapshot,
+  saveCloudConflictBackup,
   saveCloudFinanceData,
   type CloudFinanceSnapshot,
 } from './cloudSync';
@@ -142,6 +150,46 @@ test('saveCloudFinanceData faz upsert quando não há expectedUpdatedAt (primeir
   } as unknown as SupabaseClient;
 
   const result = await saveCloudFinanceData('user-1', sampleSnapshot(), null, mockClient);
-  assert.equal(result.conflict, false);
-  if (!result.conflict) assert.equal(result.updatedAt, serverTimestamp);
+  assert.equal(isCloudSaveSuccess(result), true);
+  assert.equal(isCloudConflict(result), false);
+  if (isCloudSaveSuccess(result)) assert.equal(result.updatedAt, serverTimestamp);
+});
+
+test('pendência offline (dirty) preserva baseUpdatedAt original, isola por usuário e limpa no logout', () => {
+  const store = installMemoryLocalStorage();
+
+  assert.equal(readLocalCloudDirty('user-1'), null);
+
+  markLocalCloudDirty('user-1', '2026-12-06T21:00:00Z');
+  // Segunda falha offline do mesmo usuário não sobrescreve o baseUpdatedAt original.
+  markLocalCloudDirty('user-1', '2026-12-06T22:00:00Z');
+
+  const dirty = readLocalCloudDirty('user-1');
+  assert.ok(dirty);
+  assert.equal(dirty.userId, 'user-1');
+  assert.equal(dirty.baseUpdatedAt, '2026-12-06T21:00:00Z');
+  assert.equal(readLocalCloudDirty('user-2'), null);
+
+  // Logout / troca de conta limpa a pendência offline.
+  clearLocalFinanceSession();
+  assert.equal(store.get(CLOUD_DIRTY_KEY), undefined);
+  assert.equal(readLocalCloudDirty('user-1'), null);
+
+  // clearLocalCloudDirty limpa explicitamente após sync bem-sucedido.
+  markLocalCloudDirty('user-1', null);
+  assert.ok(readLocalCloudDirty('user-1'));
+  clearLocalCloudDirty();
+  assert.equal(readLocalCloudDirty('user-1'), null);
+});
+
+test('saveCloudConflictBackup guarda cópia de contingência em caso de conflito offline', () => {
+  const store = installMemoryLocalStorage();
+  const snapshot = sampleSnapshot();
+
+  saveCloudConflictBackup(snapshot);
+  const raw = store.get(CLOUD_CONFLICT_BACKUP_KEY);
+  assert.ok(raw);
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.snapshot.cycleState.selectedCycleId, '2026-11-04');
+  assert.equal(parsed.snapshot.cyclePlanning.plans['2026-11-04'].plannedSalary, 5000);
 });

@@ -6,6 +6,14 @@ import { EXPENSE_DOMAIN_STORAGE_KEY, parseExpenseDomainState, type ExpenseDomain
 import type { CyclePlanningState, FinancialCycleState } from '@/types/finance';
 
 export const CLOUD_FORCE_PUSH_KEY = 'dindin-cloud-force-push-v1';
+export const CLOUD_DIRTY_KEY = 'dindin-cloud-dirty-v1';
+export const CLOUD_CONFLICT_BACKUP_KEY = 'dindin-cloud-conflict-backup-v1';
+
+export interface PendingCloudSync {
+  userId: string;
+  baseUpdatedAt: string | null;
+  markedAt: string;
+}
 
 export interface CloudFinanceSnapshot {
   cycleState: FinancialCycleState | null;
@@ -17,6 +25,54 @@ export interface CloudFinanceSnapshot {
 export function markCloudPushPending(): void {
   if (typeof sessionStorage !== 'undefined') {
     sessionStorage.setItem(CLOUD_FORCE_PUSH_KEY, '1');
+  }
+}
+
+export function markLocalCloudDirty(userId: string, baseUpdatedAt: string | null): void {
+  if (typeof localStorage === 'undefined' || !userId) return;
+  // Preserva o baseUpdatedAt original se já houver pendência para o mesmo usuário.
+  const existing = readLocalCloudDirty(userId);
+  const payload: PendingCloudSync = {
+    userId,
+    baseUpdatedAt: existing ? existing.baseUpdatedAt : baseUpdatedAt,
+    markedAt: new Date().toISOString(),
+  };
+  localStorage.setItem(CLOUD_DIRTY_KEY, JSON.stringify(payload));
+}
+
+export function readLocalCloudDirty(userId?: string): PendingCloudSync | null {
+  if (typeof localStorage === 'undefined') return null;
+  const raw = localStorage.getItem(CLOUD_DIRTY_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PendingCloudSync>;
+    if (typeof parsed.userId !== 'string' || !parsed.userId) return null;
+    if (userId && parsed.userId !== userId) return null;
+    return {
+      userId: parsed.userId,
+      baseUpdatedAt: typeof parsed.baseUpdatedAt === 'string' ? parsed.baseUpdatedAt : null,
+      markedAt: typeof parsed.markedAt === 'string' ? parsed.markedAt : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearLocalCloudDirty(): void {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(CLOUD_DIRTY_KEY);
+  }
+}
+
+export function saveCloudConflictBackup(snapshot: CloudFinanceSnapshot): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(
+      CLOUD_CONFLICT_BACKUP_KEY,
+      JSON.stringify({ savedAt: new Date().toISOString(), snapshot })
+    );
+  } catch {
+    // Não bloquear a recuperação de conflito se o armazenamento estiver cheio.
   }
 }
 
@@ -54,6 +110,7 @@ export function clearLocalFinanceSession(): void {
   localStorage.removeItem(CYCLE_STORAGE_KEY);
   localStorage.removeItem(PLANNING_STORAGE_KEY);
   localStorage.removeItem(EXPENSE_DOMAIN_STORAGE_KEY);
+  localStorage.removeItem(CLOUD_DIRTY_KEY);
   localStorage.removeItem('dindin-onboarding-done-v1');
   localStorage.removeItem('dindin-tour-done-v1');
 }
@@ -113,6 +170,18 @@ export async function fetchCloudUpdatedAt(
 export type SaveCloudResult =
   | { conflict: false; updatedAt: string }
   | { conflict: true; latest: CloudFinanceSnapshot };
+
+export function isCloudConflict(
+  result: SaveCloudResult
+): result is { conflict: true; latest: CloudFinanceSnapshot } {
+  return result.conflict === true;
+}
+
+export function isCloudSaveSuccess(
+  result: SaveCloudResult
+): result is { conflict: false; updatedAt: string } {
+  return result.conflict === false;
+}
 
 export async function saveCloudFinanceData(
   userId: string,

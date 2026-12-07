@@ -2,9 +2,13 @@
 
 ## Comunicação e Fluxo de Trabalho
 - **Idioma:** toda comunicação com o usuário, textos de interface, mensagens de erro e documentação devem ser em **português (pt-BR)**, explicados de forma clara para visão de produto (PO / Analista de Requisitos).
-- **Alinhamento antes de PRs:** conversar e alinhar decisões de regra de negócio/UX com o usuário antes de abrir novos Pull Requests, salvo quando o usuário pedir explicitamente para subir o PR.
-- **Validação obrigatória:** antes de commitar/abrir PR, executar `npx tsc --noEmit`, `npx eslint` nos arquivos alterados/criados, os testes unitários relevantes (`npx tsx --test src/lib/*.test.ts`) e `npm run build`.
-- **Linter preexistente:** existem erros/avisos preexistentes de ESLint em arquivos gerados pelo shadcn/legado (`src/components/ui/command.tsx`, `src/components/ui/textarea.tsx`, `tailwind.config.ts`, `src/components/SummaryPanel.tsx`). Sempre escopar `npx eslint` aos arquivos modificados.
+- **Documentação compartilhada (`docs/`):** antes de iniciar qualquer tarefa, consultar `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md` e `docs/CHANGELOG-AGENTES.md`.
+  - `docs/ARCHITECTURE.md` e `docs/DECISIONS.md` são mantidos exclusivamente pela conversa **DinDinFlow — Arquitetura**.
+  - `docs/TASKS.md` é a fila oficial de coordenação (`DEC-007`): a **Arquitetura** define objetivo, escopo, responsável, branch base, dependências e critérios de aceitação; executores atualizam apenas `Status`, `Branch/PR` e resumo curto de `Validação`, e detalham a entrega em `docs/CHANGELOG-AGENTES.md` (abrindo nele um **Pedido de decisão** sempre que precisarem alterar regras de negócio, contratos ou persistência).
+  - **Skills por responsabilidade:** tarefas de **Frontend** devem ser executadas usando a skill **Impeccable**; tarefas de **Backend** devem ser executadas usando a skill **Ponytail**.
+- **Alinhamento antes de PRs:** conversar e alinhar decisões de regra de negócio/UX com o usuário antes de abrir novos Pull Requests, salvo quando o usuário pedir explicitamente para subir o PR. A aprovação para iniciar qualquer implementação é sempre do usuário.
+- **Validação obrigatória:** antes de commitar/abrir PR, executar `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados/criados, os testes unitários (`npm test`, que executa `tsx --test src/lib/*.test.ts`) e `npm run build`.
+- **Linter preexistente:** existe 1 erro preexistente de ESLint em `tailwind.config.ts` (`@typescript-eslint/no-require-imports`) e 3 avisos de `react-refresh/only-export-components` em `src/components/ui/{badge,button,sonner}.tsx`. Sempre escopar `npx eslint` aos arquivos modificados.
 
 ## Regras de Produto e Domínio Financeiro
 - **Propósito do app:** o DinDin Flow é uma ferramenta de **planejamento e acompanhamento de orçamento por ciclos**, não um sistema de conciliação bancária. O pagamento da fatura do cartão não deve duplicar compras já registradas.

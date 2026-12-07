@@ -1,0 +1,92 @@
+# DinDin Flow — Registro de Decisões Arquiteturais
+
+> **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
+> Outras conversas devem consultar este arquivo antes de alterar regras, contratos ou persistência. Para solicitar uma nova decisão ou alteração de regra, registrar um **Pedido de decisão** em `docs/CHANGELOG-AGENTES.md`.
+
+## Índice
+
+| ID | Título | Status | Data |
+| :--- | :--- | :--- | :--- |
+| DEC-001 | Estrutura e governança da pasta `docs/` | Aceita | 2026-12-06 |
+| DEC-002 | Ordem de prioridades técnicas pós-auditoria | Aceita | 2026-12-06 |
+| DEC-003 | Blindagem de sincronização offline com pendência persistida (`dirty`) | Aceita (implementada) | 2026-12-07 |
+| DEC-004 | Cores dos grupos e desacoplamento semântico das barras de progresso (`F1`) | Aceita | 2026-12-06 |
+| DEC-005 | Classificação explícita em *Nova despesa* sem defaults automáticos (`F4`) | Aceita | 2026-12-06 |
+| DEC-006 | Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`) | Aceita | 2026-12-06 |
+| DEC-007 | Fila oficial de tarefas (`docs/TASKS.md`) e divisão de responsabilidades com skills | Aceita | 2026-12-07 |
+
+---
+
+## DEC-001 — Estrutura e governança da pasta `docs/`
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** o projeto passou a ser operado por múltiplas conversas especializadas (Arquitetura, Frontend, Backend) sem um ponto compartilhado em `docs/`.
+- **Decisão:**
+  - Manter `AGENTS.md`, `PRODUCT.md` e `roadmap.md` na raiz do repositório, com `AGENTS.md` apontando para `docs/`.
+  - Criar 3 arquivos em `docs/`:
+    - `docs/ARCHITECTURE.md` — editado exclusivamente pela conversa de Arquitetura.
+    - `docs/DECISIONS.md` — editado exclusivamente pela conversa de Arquitetura.
+    - `docs/CHANGELOG-AGENTES.md` — todas as conversas acrescentam registros de entregas (data, conversa, o que mudou, arquivos, testes, resultado, pendências) e abrem itens de **Pedido de decisão** quando necessário.
+- **Consequências:** evita sobrescrita de regras arquiteturais por conversas paralelas e mantém rastreabilidade das alterações entre sessões.
+
+## DEC-002 — Ordem de prioridades técnicas pós-auditoria
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** após a auditoria arquitetural e a crítica de UX da tela *Despesas* (`.impeccable/critique/2026-12-07T02-21-26Z__src-components-cycleexpenses-tsx.md`), havia frentes concorrentes (documentação, UX P1, sync offline, higiene/performance e automação Android).
+- **Decisão:** seguir a ordem:
+  1. Documentação base e alinhamento de `docs/`, `AGENTS.md`, `roadmap.md` e `README.md`.
+  2. Pacote restante de melhorias **UX P1** da tela *Despesas* (F3, F6, F7, F8, F9 complementar, F24 complementar, F25, F1 conforme `DEC-004` e itens de UI restantes de F4 sem defaults automáticos conforme `DEC-005`).
+  3. Blindagem da sincronização offline na nuvem (`useCloudAuth.ts` / `cloudSync.ts`, ver `DEC-003`).
+  4. Estabilização complementar: confirmar com teste a hipótese `D7` (grupos hardcoded em `cycleOverview.ts` / `cyclePlanning.ts`), corrigir o erro de lint em `tailwind.config.ts:114` e aplicar *code-splitting* no bundle (~802 kB).
+  5. Automação Android (MacroDroid + `pending_expenses` + Edge Function no Supabase).
+- **Consequências:** melhora imediata na experiência diária de lançamento antes da blindagem de rede e da automação backend.
+
+## DEC-003 — Blindagem de sincronização offline com pendência persistida (`dirty`)
+- **Status:** Aceita e implementada (2026-12-07, branch `fix/offline-sync-and-type-hardening`)
+- **Contexto:** anteriormente, se o push debounced em `useCloudAuth.ts` falhasse offline e o usuário fechasse/reabrisse a aba, a re-hidratação da nuvem sobrescrevia o `localStorage` local.
+- **Decisão:**
+  - Persistir pendência offline em `localStorage` (`dindin-cloud-dirty-v1`, vinculada a `userId` e preservando o `baseUpdatedAt` original da primeira falha).
+  - Ao recuperar rede (`online`), retornar à aba/foco ou reabrir o app autenticado com pendência do mesmo usuário, tentar enviar as alterações locais com controle otimista antes de hidratar da nuvem.
+  - Em caso de conflito real com outro dispositivo, guardar cópia de contingência em `dindin-cloud-conflict-backup-v1`, aplicar a versão mais recente da nuvem e avisar o usuário.
+  - Limpar a pendência no logout ou troca de conta (`clearLocalFinanceSession`).
+- **Consequências:** elimina a perda silenciosa de lançamentos offline no celular sem introduzir fila complexa ou alterações no schema do Supabase.
+
+## DEC-004 — Cores dos grupos e desacoplamento semântico das barras de progresso (`F1`)
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** `Gastos diários` usa `red` (`--destructive`) e `Casa` usa `amber` (`--warning`) mesmo saudáveis, gerando alarme falso e conflito visual com alertas de meta.
+- **Decisão:**
+  - **Manter as 9 cores no schema Zod** (`groupColorSchema` em `src/lib/expenseDomain.ts`) para preservar 100% de retrocompatibilidade com backups v3 e dados existentes.
+  - **Alterar o padrão de `diarias`** em `defaultBudgetGroups()` de `'red'` para `'emerald'`.
+  - **Migrar contas existentes na carga inicial** de `diarias.color === 'red'` para `'emerald'` de forma **idempotente e única** (protegida por flag local one-shot, ex.: `dindin-migrated-diarias-color-v1`, para não impedir o usuário de escolher outra cor manualmente em *Configurações* depois).
+  - **Desacoplar as barras de progresso da cor do grupo:** barras saudáveis devem usar a cor primária/semântica saudável, reservando `--warning` (atenção) e `--destructive` (estouro > 100%) exclusivamente para alertas de meta.
+- **Consequências:** elimina o alarme falso tanto para contas novas quanto existentes sem quebrar backups nem travar personalizações futuras.
+
+## DEC-005 — Classificação explícita em *Nova despesa* sem defaults automáticos (`F4`)
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** a crítica de UX sugeriu preencher automaticamente a última categoria e forma de pagamento usada no grupo.
+- **Decisão:** **não** pré-preencher categoria nem forma de pagamento em *Nova despesa*; exigir escolha explícita em todo lançamento.
+- **Consequências:** reduz risco de despesas registradas com classificação errada por distração e evita adicionar estado extra de preferência local/nuvem.
+
+## DEC-006 — Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`)
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** quando o usuário abria *Nova despesa* a partir do grupo padrão `diarias` (que só aceita `avulso`), o seletor de tipo (`Avulsa | Recorrente | Parcelada`) ficava oculto. O commit `847b791` passou a exibir o controle segmentado sempre que houver mais de uma natureza aceita entre os grupos ativos.
+- **Decisão:** validar e adotar o comportamento implementado em `src/components/CycleExpenseDialog.tsx` (`847b791`): listar apenas naturezas aceitas por pelo menos um grupo ativo (`orderedGroups.some(g => g.allowedNatures.includes(value))`) e, ao selecionar uma natureza incompatível com o grupo atual, trocar automaticamente para o primeiro grupo compatível.
+- **Consequências:** mantém a integridade da regra `allowedNatures` sem esconder recorrências e parcelamentos no fluxo principal de lançamento.
+
+## DEC-007 — Fila oficial de tarefas (`docs/TASKS.md`) e divisão de responsabilidades com skills
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** com conversas especializadas atuando no mesmo repositório (**Arquitetura**, **Frontend** e **Backend**), faltava um mecanismo formal para direcionar tarefas com escopo, dependências e critérios de aceitação sem invadir o papel técnico das skills especializadas.
+- **Decisão:**
+  - Criar `docs/TASKS.md` como fila oficial de coordenação e acompanhamento do projeto.
+  - A conversa **Arquitetura** define objetivo, escopo, responsável, branch base esperada, dependências e critérios de aceitação (e não implementa código de produto).
+  - Tarefas de **Frontend** são executadas com a skill **Impeccable**; tarefas de **Backend** são executadas com a skill **Ponytail**. As skills orientam a abordagem técnica e a qualidade.
+  - Tarefas que cruzem Frontend e Backend devem ser decompostas em subtarefas com contratos e dependências explícitos.
+  - **Governança de escrita:** apenas a **Arquitetura** cria/edita escopo e critérios em `docs/TASKS.md`; executores atualizam apenas `Status`, `Branch/PR` e linha resumida `Validação`, registrando o relatório completo em `docs/CHANGELOG-AGENTES.md`.
+  - Nenhuma tarefa inicia sem aprovação do usuário e nenhuma é concluída sem passar nas validações obrigatórias (`npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build`).
+- **Consequências:** separa planejamento/arquitetura de execução, evita conflitos no diretório local compartilhado e mantém rastreabilidade sem duplicar relatórios longos.
+
+---
+
+## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
+
+- **Lint raiz:** erro `@typescript-eslint/no-require-imports` em `tailwind.config.ts:114` (planejado para etapa 4 da `DEC-002`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~805 kB (code-splitting planejado para etapa 4 da `DEC-002`).
+- *(Resolvidas em 2026-12-07 na branch `fix/offline-sync-and-type-hardening`: 10 erros de `tsconfig.app.json` corrigidos e hipótese `D7` descartada com prova em teste unitário em `cycleOverview.test.ts`.)*
