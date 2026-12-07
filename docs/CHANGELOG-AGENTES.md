@@ -23,6 +23,19 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #30/#31 (`TASK-BE-003` + `TASK-FE-008`) e liberação para teste prático real
+- **O que foi alterado:**
+  - Auditadas na `main` (`f5145cb`) as entregas de `TASK-BE-003` (PR #30) e `TASK-FE-008` (PR #31): confirmados zero usos de `toISOString`/`new Date(` no módulo de importação, atomicidade completa de `importExpensesBatch` (incluindo IDs `commitment:${recordId}:${targetCycleId}` idempotentes), zero novas dependências e aderência integral a `DEC-012`.
+  - Atualizados `docs/ARCHITECTURE.md` (módulo `csvStatementImport.ts`/`CycleCsvImportDialog.tsx`, `133` testes, bundle ~854 kB), `docs/DECISIONS.md`, `docs/TASKS.md` (movendo `TASK-BE-003`/`TASK-FE-008` para concluídas e liberando `TASK-FE-002`) e `roadmap.md`.
+- **Arquivos envolvidos:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros, apenas 3 avisos conhecidos em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (**133/133 testes**).
+  - `npm run build` → passou (`dist/assets/index-DNVVQpZn.js`, 853.87 kB; CSS 44.98 kB).
+- **Pendências / Observações:**
+  - Liberado para teste prático do usuário com arquivos CSV reais de novembro do Banco Inter. Próxima tarefa técnica da fila após validação prática: **`TASK-FE-002`** (*code-splitting* dos ~854 kB).
+
 ### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-008`: tela/modal de importação CSV e revisão/de-para (`DEC-012`)
 - **O que foi alterado:**
   - **Ponto de entrada em `src/components/CycleExpenses.tsx`:** adicionado o botão **Importar CSV** na barra de ações ao lado de *Relatório* e *Compromissos*, com altura mínima `44px` no mobile (`h-11`), sem truncamento a partir de `320px` e desabilitado quando `domain.readOnly`.

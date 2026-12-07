@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (`main` pós-PR #29; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-012`).
+> Última atualização: Dezembro/2026 (`main` pós-PRs #30 e #31; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-012`).
 
 ## Concluído
 
@@ -37,11 +37,11 @@
 - [x] **Crítica diagnóstica da aba *Configurações* (`TASK-FE-005` / `DEC-009`):** auditoria dual-agent concluída (`24/40`, 18 achados `F1`–`F18`, `1 P0`) e triada em `DEC-011`.
 - [x] **Polimento completo da aba *Configurações* (`TASK-FE-007` / PR #29 / `DEC-011`):** entregues `F1`–`F18` (confirmação + `dindin-post-reload-notice-v1` pós-reload sem `setState` prévio para `startDay` e backup, card `Gastos diários` calmo `DEC-004`, confirmação de exclusões, modais de grupo/catálogo, layout `320px`, previews de ícone/cor, copy simples de backup, acessibilidade e ocultação de `· Outros` em `F15`).
 
-### 2. Importação de Fatura/Extrato CSV + Revisão/De-Para *(prioridade imediata — `DEC-012`)*
-- [ ] **Motor puro de importação CSV (`TASK-BE-003` — Backend):** parser UTF-8/Windows-1252 para Fatura e Extrato CSV (com foco no Banco Inter e padrão BR), filtros transparentes (pagamento de fatura, estorno, entradas), detecção de parcelas `X/Y`, de-para pelo histórico real do usuário, detecção de possíveis duplicatas no ciclo destino e gravação atômica em lote (`importExpensesBatch` com `origin: 'importacao'`).
-- [ ] **Tela de revisão e de-para (`TASK-FE-008` — Frontend):** modal de importação CSV na aba *Despesas* com ciclo de destino, forma de pagamento padrão do arquivo, toggle de ignorados, classificação rápida (*Aplicar às iguais*), opção Avulsa vs. Parcelado `X/Y` e validação antes de importar.
+### 2. Importação de Fatura/Extrato CSV + Revisão/De-Para *(concluído — `DEC-012`)*
+- [x] **Motor puro de importação CSV (`TASK-BE-003` / PR #30 — Backend):** parser UTF-8/Windows-1252 para Fatura e Extrato CSV (com foco no Banco Inter e padrão BR), filtros transparentes (pagamento de fatura, estorno, entradas), detecção de parcelas `X/Y`, de-para pelo histórico real do usuário, detecção de possíveis duplicatas no ciclo destino e gravação atômica em lote (`importExpensesBatch` com `origin: 'importacao'`).
+- [x] **Tela de revisão e de-para (`TASK-FE-008` / PR #31 — Frontend):** modal de importação CSV na aba *Despesas* com ciclo de destino, forma de pagamento padrão do arquivo, toggle de ignorados, classificação rápida (*Aplicar às iguais*), opção Avulsa vs. Parcelado `X/Y` e validação antes de importar.
 
-### 3. Confiabilidade e Performance *(fechamento da estabilização — após Importação CSV)*
+### 3. Confiabilidade e Performance *(fechamento da estabilização)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
 - [x] **Limpeza de código legado órfão e dependências sem uso:** removidos 60 arquivos órfãos (~6,1 mil linhas, incluindo telas mensais antigas, `useFinances`, `useExpenses` e componentes UI não utilizados), 3 providers ociosos e 33 dependências sem uso no `package.json`.
 - [x] **Sincronização atômica na nuvem e correções de auditoria:** update otimista com trigger `updated_at` no Supabase, sync pós-reload de `startDay`/backup, correção de parcelamento em *Nova despesa*, proteção de seletores de mês e testes unitários em `src/lib/cloudSync.test.ts`.
@@ -49,7 +49,7 @@
 - [x] **Blindagem de sincronização offline (`DEC-003`, PR #23):** marcador persistido de pendência local (`dindin-cloud-dirty-v1`), retry automático ao voltar `online`/foco/reabertura, cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) e testes em `cloudSync.test.ts`.
 - [x] **Tipagem limpa (`tsconfig.app.json`) e verificação de `D7` (PR #23):** exportado `ExpenseNature`, resolvido narrowing de `SaveCloudResult` (0 erros em `npx tsc -p tsconfig.app.json --noEmit`) e comprovado por teste em `cycleOverview.test.ts` que grupos excluídos/customizados preservam submetas sem distorção.
 - [x] **Higiene de lint raiz (`TASK-BE-002` / PR #27):** `tailwind.config.ts` convertido para import ESM, zerando erros em `npx eslint .`.
-- [ ] **Code-splitting do bundle (~821 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
+- [ ] **Code-splitting do bundle (~854 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
 
 ### 4. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.
