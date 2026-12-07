@@ -23,6 +23,17 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Criação da fila oficial `docs/TASKS.md` e governança com skills (`DEC-007`)
+- **O que foi alterado:**
+  - Criado `docs/TASKS.md` com as 10 regras de operação + ajustes de governança (sem duplicação com changelog, permissão de escrita restrita e branch base explícita por tarefa) e fila inicial (`TASK-BE-001`, `TASK-FE-001`, `TASK-BE-002`, `TASK-FE-002`, `TASK-ARQ-001`).
+  - Registrada `DEC-007` em `docs/DECISIONS.md`.
+  - Atualizado `AGENTS.md` com ponteiro para `docs/TASKS.md`, uso das skills **Impeccable** (Frontend) e **Ponytail** (Backend), e validação via `npx tsc -p tsconfig.app.json --noEmit`.
+  - Atualizado `README.md` com link para `docs/TASKS.md`.
+- **Arquivos envolvidos:** `docs/TASKS.md` (criado), `docs/DECISIONS.md`, `docs/CHANGELOG-AGENTES.md`, `AGENTS.md`, `README.md`.
+- **Validações executadas:** consolidadas na branch `fix/offline-sync-and-type-hardening` (`npx tsc -p tsconfig.app.json --noEmit` 0 erros, `npm test` 123/123, `npm run build` ok).
+- **Pendências / Observações:**
+  - Consolidada na branch `fix/offline-sync-and-type-hardening` para abertura de novo PR único sobre `main` (pós-merge do PR #22).
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Blindagem offline (`DEC-003`), correção de tipagem (`tsconfig.app.json`) e verificação de `D7`
 - **O que foi alterado:**
   - Implementada persistência de pendência offline (`dindin-cloud-dirty-v1`) e cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) em `src/lib/cloudSync.ts`, além de type guards `isCloudConflict` / `isCloudSaveSuccess`.
@@ -43,8 +54,8 @@
   - `npm test` → passou (**123/123 testes**).
   - `npm run build` → passou (`dist/assets/index-BMcVuABz.js`, 805.15 kB).
 - **Pendências / Observações:**
-  - Branch dedicada `fix/offline-sync-and-type-hardening` criada sobre `feat/despesas-lancamento-rapido`; aguarda revisão/aprovação do usuário para commit/push/PR.
-  - Permanecem na etapa 4: erro de lint em `tailwind.config.ts` e code-splitting do bundle (~805 kB).
+  - Consolidada na branch `fix/offline-sync-and-type-hardening` junto com `docs/` e `docs/TASKS.md` para abertura do novo PR sobre `main`.
+  - Permanecem na fila: `TASK-BE-002` (lint em `tailwind.config.ts`) e `TASK-FE-002` (code-splitting do bundle ~805 kB).
 
 ### 2026-12-06 — [Conversa: Arquitetura] — Auditoria diagnóstica e criação da estrutura `docs/`
 - **O que foi alterado:**

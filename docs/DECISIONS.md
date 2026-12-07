@@ -13,6 +13,7 @@
 | DEC-004 | Cores dos grupos e desacoplamento semântico das barras de progresso (`F1`) | Aceita | 2026-12-06 |
 | DEC-005 | Classificação explícita em *Nova despesa* sem defaults automáticos (`F4`) | Aceita | 2026-12-06 |
 | DEC-006 | Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`) | Aceita | 2026-12-06 |
+| DEC-007 | Fila oficial de tarefas (`docs/TASKS.md`) e divisão de responsabilidades com skills | Aceita | 2026-12-07 |
 
 ---
 
@@ -69,6 +70,18 @@
 - **Contexto:** quando o usuário abria *Nova despesa* a partir do grupo padrão `diarias` (que só aceita `avulso`), o seletor de tipo (`Avulsa | Recorrente | Parcelada`) ficava oculto. O commit `847b791` passou a exibir o controle segmentado sempre que houver mais de uma natureza aceita entre os grupos ativos.
 - **Decisão:** validar e adotar o comportamento implementado em `src/components/CycleExpenseDialog.tsx` (`847b791`): listar apenas naturezas aceitas por pelo menos um grupo ativo (`orderedGroups.some(g => g.allowedNatures.includes(value))`) e, ao selecionar uma natureza incompatível com o grupo atual, trocar automaticamente para o primeiro grupo compatível.
 - **Consequências:** mantém a integridade da regra `allowedNatures` sem esconder recorrências e parcelamentos no fluxo principal de lançamento.
+
+## DEC-007 — Fila oficial de tarefas (`docs/TASKS.md`) e divisão de responsabilidades com skills
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** com conversas especializadas atuando no mesmo repositório (**Arquitetura**, **Frontend** e **Backend**), faltava um mecanismo formal para direcionar tarefas com escopo, dependências e critérios de aceitação sem invadir o papel técnico das skills especializadas.
+- **Decisão:**
+  - Criar `docs/TASKS.md` como fila oficial de coordenação e acompanhamento do projeto.
+  - A conversa **Arquitetura** define objetivo, escopo, responsável, branch base esperada, dependências e critérios de aceitação (e não implementa código de produto).
+  - Tarefas de **Frontend** são executadas com a skill **Impeccable**; tarefas de **Backend** são executadas com a skill **Ponytail**. As skills orientam a abordagem técnica e a qualidade.
+  - Tarefas que cruzem Frontend e Backend devem ser decompostas em subtarefas com contratos e dependências explícitos.
+  - **Governança de escrita:** apenas a **Arquitetura** cria/edita escopo e critérios em `docs/TASKS.md`; executores atualizam apenas `Status`, `Branch/PR` e linha resumida `Validação`, registrando o relatório completo em `docs/CHANGELOG-AGENTES.md`.
+  - Nenhuma tarefa inicia sem aprovação do usuário e nenhuma é concluída sem passar nas validações obrigatórias (`npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build`).
+- **Consequências:** separa planejamento/arquitetura de execução, evita conflitos no diretório local compartilhado e mantém rastreabilidade sem duplicar relatórios longos.
 
 ---
 

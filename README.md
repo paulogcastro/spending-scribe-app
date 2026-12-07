@@ -47,4 +47,5 @@ Sem essas variáveis, o app opera normalmente em modo 100% local.
 - [roadmap.md](./roadmap.md) — entregas concluídas e backlog priorizado.
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — arquitetura implementada, mapa de módulos e riscos conhecidos.
 - [docs/DECISIONS.md](./docs/DECISIONS.md) — registro de decisões arquiteturais (`DEC-NNN`).
+- [docs/TASKS.md](./docs/TASKS.md) — fila oficial de tarefas por responsabilidade (Arquitetura, Frontend e Backend).
 - [docs/CHANGELOG-AGENTES.md](./docs/CHANGELOG-AGENTES.md) — histórico de entregas entre conversas especializadas.
