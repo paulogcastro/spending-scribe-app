@@ -5,12 +5,18 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   CLOUD_FORCE_PUSH_KEY,
   applyCloudSnapshotToLocalStorage,
+  clearLocalCloudDirty,
   clearLocalFinanceSession,
   fetchCloudFinanceData,
   fetchCloudUpdatedAt,
   hasMeaningfulLocalData,
+  isCloudConflict,
+  isCloudSaveSuccess,
   isNewerTimestamp,
+  markLocalCloudDirty,
+  readLocalCloudDirty,
   readLocalFinanceSnapshot,
+  saveCloudConflictBackup,
   saveCloudFinanceData,
 } from '@/lib/cloudSync';
 
@@ -39,6 +45,33 @@ export function useCloudAuth(syncTriggerKey: string) {
     else sessionStorage.removeItem(LAST_UPDATED_KEY);
   }, []);
 
+  const pushLocalSnapshot = useCallback(
+    async (userId: string, expectedUpdatedAt: string | null): Promise<'synced' | 'conflict' | 'error'> => {
+      const snapshot = readLocalFinanceSnapshot();
+      try {
+        const result = await saveCloudFinanceData(userId, snapshot, expectedUpdatedAt);
+        if (isCloudConflict(result)) {
+          saveCloudConflictBackup(snapshot);
+          clearLocalCloudDirty();
+          applyCloudSnapshotToLocalStorage(result.latest);
+          recordUpdatedAt(result.latest.updatedAt ?? null);
+          toast.warning('Encontramos uma alteração mais recente feita em outro dispositivo. Atualizando...');
+          window.setTimeout(() => window.location.reload(), 900);
+          return 'conflict';
+        }
+        clearLocalCloudDirty();
+        recordUpdatedAt(result.updatedAt);
+        setSyncStatus('synced');
+        return 'synced';
+      } catch {
+        markLocalCloudDirty(userId, expectedUpdatedAt ?? lastUpdatedRef.current);
+        setSyncStatus('error');
+        return 'error';
+      }
+    },
+    [recordUpdatedAt]
+  );
+
   const handleSignedInUser = useCallback(async (signedUser: User) => {
     if (inFlightUserRef.current === signedUser.id) return;
     inFlightUserRef.current = signedUser.id;
@@ -56,12 +89,26 @@ export function useCloudAuth(syncTriggerKey: string) {
       if (sessionStorage.getItem(CLOUD_FORCE_PUSH_KEY) === '1') {
         sessionStorage.removeItem(CLOUD_FORCE_PUSH_KEY);
         setSyncStatus('syncing');
-        const localSnapshot = readLocalFinanceSnapshot();
-        const result = await saveCloudFinanceData(signedUser.id, localSnapshot);
-        sessionStorage.setItem(HYDRATED_KEY, signedUser.id);
-        if (!result.conflict) recordUpdatedAt(result.updatedAt);
+        const outcome = await pushLocalSnapshot(signedUser.id, null);
+        if (outcome === 'synced') {
+          sessionStorage.setItem(HYDRATED_KEY, signedUser.id);
+        }
         readyToPushRef.current = true;
-        setSyncStatus('synced');
+        return;
+      }
+
+      // Se houve alteração offline pendente deste mesmo usuário, enviar antes de hidratar da nuvem.
+      const pendingDirty = readLocalCloudDirty(signedUser.id);
+      if (pendingDirty) {
+        setSyncStatus('syncing');
+        const outcome = await pushLocalSnapshot(signedUser.id, pendingDirty.baseUpdatedAt);
+        if (outcome === 'synced') {
+          sessionStorage.setItem(HYDRATED_KEY, signedUser.id);
+          readyToPushRef.current = true;
+          toast.success('Alterações feitas offline foram sincronizadas.');
+        } else if (outcome === 'error') {
+          readyToPushRef.current = true;
+        }
         return;
       }
 
@@ -93,7 +140,8 @@ export function useCloudAuth(syncTriggerKey: string) {
         const cleanSnapshot = readLocalFinanceSnapshot();
         const result = await saveCloudFinanceData(signedUser.id, cleanSnapshot);
         sessionStorage.setItem(HYDRATED_KEY, signedUser.id);
-        if (!result.conflict) recordUpdatedAt(result.updatedAt);
+        if (isCloudSaveSuccess(result)) recordUpdatedAt(result.updatedAt);
+        clearLocalCloudDirty();
         readyToPushRef.current = true;
         setSyncStatus('synced');
         if (!alreadyHydrated) {
@@ -110,7 +158,7 @@ export function useCloudAuth(syncTriggerKey: string) {
         inFlightUserRef.current = null;
       }
     }
-  }, [recordUpdatedAt]);
+  }, [pushLocalSnapshot, recordUpdatedAt]);
 
   useEffect(() => {
     if (!supabase) {
@@ -149,12 +197,25 @@ export function useCloudAuth(syncTriggerKey: string) {
     };
   }, [handleSignedInUser, recordUpdatedAt]);
 
-  // Auto-pull newer cloud changes when returning to tab/app (PC <-> Mobile sync)
+  // Auto-pull newer cloud changes when returning to tab/app, or retry dirty offline push first
   useEffect(() => {
     if (!supabase || !user || pendingMigration) return;
 
+    const retryPendingPush = async (): Promise<boolean> => {
+      const pendingDirty = readLocalCloudDirty(user.id);
+      if (!pendingDirty) return false;
+      setSyncStatus('syncing');
+      const outcome = await pushLocalSnapshot(user.id, pendingDirty.baseUpdatedAt ?? lastUpdatedRef.current);
+      if (outcome === 'synced') {
+        toast.success('Alterações feitas offline foram sincronizadas.');
+      }
+      return true;
+    };
+
     const checkForUpdates = async () => {
       if (!readyToPushRef.current) return;
+      if (await retryPendingPush()) return;
+
       const now = Date.now();
       if (now - lastFocusCheckRef.current < 10_000) return;
       lastFocusCheckRef.current = now;
@@ -179,14 +240,19 @@ export function useCloudAuth(syncTriggerKey: string) {
       if (document.visibilityState === 'visible') void checkForUpdates();
     };
     const onFocus = () => void checkForUpdates();
+    const onOnline = () => {
+      if (readyToPushRef.current) void retryPendingPush();
+    };
 
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onOnline);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onOnline);
     };
-  }, [user, pendingMigration, recordUpdatedAt]);
+  }, [user, pendingMigration, pushLocalSnapshot, recordUpdatedAt]);
 
   // Auto-sync local mutations to Supabase when authenticated and hydrated (with conflict protection)
   useEffect(() => {
@@ -194,28 +260,15 @@ export function useCloudAuth(syncTriggerKey: string) {
 
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     setSyncStatus('syncing');
-    debounceRef.current = window.setTimeout(async () => {
-      try {
-        const snapshot = readLocalFinanceSnapshot();
-        const result = await saveCloudFinanceData(user.id, snapshot, lastUpdatedRef.current);
-        if (result.conflict) {
-          applyCloudSnapshotToLocalStorage(result.latest);
-          recordUpdatedAt(result.latest.updatedAt ?? null);
-          toast.warning('Encontramos uma alteração mais recente feita em outro dispositivo. Atualizando...');
-          window.setTimeout(() => window.location.reload(), 900);
-          return;
-        }
-        recordUpdatedAt(result.updatedAt);
-        setSyncStatus('synced');
-      } catch {
-        setSyncStatus('error');
-      }
+    debounceRef.current = window.setTimeout(() => {
+      const pendingDirty = readLocalCloudDirty(user.id);
+      void pushLocalSnapshot(user.id, pendingDirty ? pendingDirty.baseUpdatedAt : lastUpdatedRef.current);
     }, 700);
 
     return () => {
       if (debounceRef.current) window.clearTimeout(debounceRef.current);
     };
-  }, [user, syncTriggerKey, pendingMigration, recordUpdatedAt]);
+  }, [user, syncTriggerKey, pendingMigration, pushLocalSnapshot]);
 
   const signIn = async (email: string, password: string) => {
     if (!supabase) throw new Error('Supabase não configurado.');
@@ -252,7 +305,8 @@ export function useCloudAuth(syncTriggerKey: string) {
       const localSnapshot = readLocalFinanceSnapshot();
       const result = await saveCloudFinanceData(user.id, localSnapshot);
       sessionStorage.setItem(HYDRATED_KEY, user.id);
-      if (!result.conflict) recordUpdatedAt(result.updatedAt);
+      if (isCloudSaveSuccess(result)) recordUpdatedAt(result.updatedAt);
+      clearLocalCloudDirty();
       readyToPushRef.current = true;
       setPendingMigration(false);
       setSyncStatus('synced');
@@ -270,7 +324,8 @@ export function useCloudAuth(syncTriggerKey: string) {
       clearLocalFinanceSession();
       const result = await saveCloudFinanceData(user.id, { cycleState: null, cyclePlanning: null, expenseDomain: null });
       sessionStorage.setItem(HYDRATED_KEY, user.id);
-      if (!result.conflict) recordUpdatedAt(result.updatedAt);
+      if (isCloudSaveSuccess(result)) recordUpdatedAt(result.updatedAt);
+      clearLocalCloudDirty();
       readyToPushRef.current = true;
       setPendingMigration(false);
       setSyncStatus('synced');

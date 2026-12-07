@@ -23,6 +23,29 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Blindagem offline (`DEC-003`), correção de tipagem (`tsconfig.app.json`) e verificação de `D7`
+- **O que foi alterado:**
+  - Implementada persistência de pendência offline (`dindin-cloud-dirty-v1`) e cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) em `src/lib/cloudSync.ts`, além de type guards `isCloudConflict` / `isCloudSaveSuccess`.
+  - Atualizado `src/hooks/useCloudAuth.ts` para priorizar o envio de alterações offline pendentes na reabertura/foco/evento `online` antes de hidratar da nuvem, preservando o `baseUpdatedAt` original e limpando a pendência em logout/troca de conta.
+  - Exportado `ExpenseNature` em `src/lib/expenseDomain.ts`, zerando junto com os type guards todos os 10 erros de `npx tsc -p tsconfig.app.json --noEmit`.
+  - Confirmado que a hipótese `D7` (grupos fixos em `cycleOverview.ts` / `cyclePlanning.ts`) não causa distorção nem vazamento na UI, adicionando teste unitário em `src/lib/cycleOverview.test.ts`.
+  - Atualizados `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` e `roadmap.md`.
+- **Arquivos envolvidos:**
+  - `src/lib/cloudSync.ts`, `src/lib/cloudSync.test.ts`
+  - `src/hooks/useCloudAuth.ts`
+  - `src/lib/expenseDomain.ts`
+  - `src/lib/cycleOverview.test.ts`
+  - `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`
+- **Validações executadas:**
+  - `npx tsc --noEmit` → passou (0 erros).
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (**0 erros**).
+  - `npx eslint src/lib/cloudSync.ts src/lib/cloudSync.test.ts src/hooks/useCloudAuth.ts src/lib/expenseDomain.ts src/lib/cycleOverview.test.ts` → passou (0 erros, 0 avisos).
+  - `npm test` → passou (**123/123 testes**).
+  - `npm run build` → passou (`dist/assets/index-BMcVuABz.js`, 805.15 kB).
+- **Pendências / Observações:**
+  - Branch dedicada `fix/offline-sync-and-type-hardening` criada sobre `feat/despesas-lancamento-rapido`; aguarda revisão/aprovação do usuário para commit/push/PR.
+  - Permanecem na etapa 4: erro de lint em `tailwind.config.ts` e code-splitting do bundle (~805 kB).
+
 ### 2026-12-06 — [Conversa: Arquitetura] — Auditoria diagnóstica e criação da estrutura `docs/`
 - **O que foi alterado:**
   - Criada a documentação base compartilhada em `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` (`DEC-001` a `DEC-006`) e `docs/CHANGELOG-AGENTES.md`.

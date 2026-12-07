@@ -9,7 +9,7 @@
 | :--- | :--- | :--- | :--- |
 | DEC-001 | Estrutura e governança da pasta `docs/` | Aceita | 2026-12-06 |
 | DEC-002 | Ordem de prioridades técnicas pós-auditoria | Aceita | 2026-12-06 |
-| DEC-003 | Risco aceito temporariamente na sincronização offline | Aceita | 2026-12-06 |
+| DEC-003 | Blindagem de sincronização offline com pendência persistida (`dirty`) | Aceita (implementada) | 2026-12-07 |
 | DEC-004 | Cores dos grupos e desacoplamento semântico das barras de progresso (`F1`) | Aceita | 2026-12-06 |
 | DEC-005 | Classificação explícita em *Nova despesa* sem defaults automáticos (`F4`) | Aceita | 2026-12-06 |
 | DEC-006 | Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`) | Aceita | 2026-12-06 |
@@ -38,11 +38,15 @@
   5. Automação Android (MacroDroid + `pending_expenses` + Edge Function no Supabase).
 - **Consequências:** melhora imediata na experiência diária de lançamento antes da blindagem de rede e da automação backend.
 
-## DEC-003 — Risco aceito temporariamente na sincronização offline
-- **Status:** Aceita (2026-12-06)
-- **Contexto:** em `src/hooks/useCloudAuth.ts`, quando o push debounced falha por falta de conexão, o estado apenas muda para `syncStatus = 'error'` sem persistir marcação de pendência; se a aba for fechada e reaberta posteriormente, a re-hidratação (`useCloudAuth.ts:69-77`) sobrescreve o `localStorage` com o snapshot da nuvem.
-- **Decisão:** aceitar o risco **temporariamente** enquanto o pacote UX P1 é concluído, posicionando a correção como prioridade imediata logo em seguida (etapa 3 da `DEC-002`).
-- **Mitigação temporária:** evitar lançar despesas sem conexão de internet até a entrega da blindagem de sincronização.
+## DEC-003 — Blindagem de sincronização offline com pendência persistida (`dirty`)
+- **Status:** Aceita e implementada (2026-12-07, branch `fix/offline-sync-and-type-hardening`)
+- **Contexto:** anteriormente, se o push debounced em `useCloudAuth.ts` falhasse offline e o usuário fechasse/reabrisse a aba, a re-hidratação da nuvem sobrescrevia o `localStorage` local.
+- **Decisão:**
+  - Persistir pendência offline em `localStorage` (`dindin-cloud-dirty-v1`, vinculada a `userId` e preservando o `baseUpdatedAt` original da primeira falha).
+  - Ao recuperar rede (`online`), retornar à aba/foco ou reabrir o app autenticado com pendência do mesmo usuário, tentar enviar as alterações locais com controle otimista antes de hidratar da nuvem.
+  - Em caso de conflito real com outro dispositivo, guardar cópia de contingência em `dindin-cloud-conflict-backup-v1`, aplicar a versão mais recente da nuvem e avisar o usuário.
+  - Limpar a pendência no logout ou troca de conta (`clearLocalFinanceSession`).
+- **Consequências:** elimina a perda silenciosa de lançamentos offline no celular sem introduzir fila complexa ou alterações no schema do Supabase.
 
 ## DEC-004 — Cores dos grupos e desacoplamento semântico das barras de progresso (`F1`)
 - **Status:** Aceita (2026-12-06)
@@ -70,7 +74,6 @@
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Tipagem real (`tsconfig.app.json`):** `npx tsc --noEmit` na raiz não checa `src/` (`"files": []`); corrigir os 10 erros preexistentes de `npx tsc -p tsconfig.app.json --noEmit` (`ExpenseNature` em `expenseDomain.ts` e `SaveCloudResult` em `useCloudAuth.ts`) na etapa 4 da `DEC-002`.
-- **D7 (Hipótese):** verificar com teste unitário se as listas fixas em `src/lib/cycleOverview.ts:168` e `src/lib/cyclePlanning.ts:5` fazem grupos excluídos continuarem aparecendo em `subgoals`.
 - **Lint raiz:** erro `@typescript-eslint/no-require-imports` em `tailwind.config.ts:114` (planejado para etapa 4 da `DEC-002`).
-- **Bundle inicial:** `dist/assets/index-*.js` com ~803 kB (code-splitting planejado para etapa 4 da `DEC-002`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~805 kB (code-splitting planejado para etapa 4 da `DEC-002`).
+- *(Resolvidas em 2026-12-07 na branch `fix/offline-sync-and-type-hardening`: 10 erros de `tsconfig.app.json` corrigidos e hipótese `D7` descartada com prova em teste unitário em `cycleOverview.test.ts`.)*

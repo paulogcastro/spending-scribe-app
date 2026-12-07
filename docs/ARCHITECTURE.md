@@ -1,7 +1,7 @@
 # DinDin Flow — Arquitetura Atual
 
 > **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
-> **Última auditoria verificada no código:** 2026-12-07 (branch `feat/despesas-lancamento-rapido` / PR #22, commit `5b64152`; `main` em `ef2e30e`).
+> **Última auditoria verificada no código:** 2026-12-07 (branch `fix/offline-sync-and-type-hardening`).
 
 ## 1. Visão Geral
 
@@ -36,6 +36,8 @@ O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local
 - `spending-scribe-expense-domain-v1`: ocorrências, definições permanentes e catálogos.
 - `finance-tracker-data` e `finance-import-categories`: chaves legadas preservadas para backups v1/v2/v3 (nunca migradas automaticamente).
 - `spending-scribe-expense-domain-corrupted-backup`: cópia de contingência ao recuperar domínio corrompido via backup v3.
+- `dindin-cloud-dirty-v1`: pendência local de sincronização offline (`{ userId, baseUpdatedAt, markedAt }`), limpa após sync bem-sucedido ou troca de usuário/logout.
+- `dindin-cloud-conflict-backup-v1`: cópia de contingência do snapshot local caso um push offline conflite com edição mais recente de outro dispositivo.
 - `dindin-cloud-last-user-id`, `dindin-onboarding-done-v1`, `dindin-tour-done-v1`: controle de sessão/onboarding.
 
 ### Chaves no `sessionStorage`
@@ -60,16 +62,14 @@ Tabela única `public.user_finance_data`:
 
 ## 5. Validação e Qualidade
 
-- **Tipagem:** `npx tsc --noEmit` (raiz com `"files": []`) retorna 0 sem checar `src/`; a verificação real via `npx tsc -p tsconfig.app.json --noEmit` aponta **10 erros preexistentes** (`ExpenseNature` ausente em `src/lib/expenseDomain.ts` + imports em `SettingsSection.tsx` e `CycleCategoryReportDialog.tsx`, e narrowing de `SaveCloudResult` em `src/hooks/useCloudAuth.ts` sob `strictNullChecks: false`).
-- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, 120 testes passando).
+- **Tipagem:** `npx tsc -p tsconfig.app.json --noEmit` (**0 erros**; atenção: `npx tsc --noEmit` sem `-p` não verifica `src/` porque `tsconfig.json` tem `"files": []`).
+- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **123 testes passando**).
 - **Lint:** `npx eslint` nos arquivos modificados (0 erros em `src/`; erro preexistente conhecido apenas em `tailwind.config.ts:114` e 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
-- **Build:** `npm run build` (bundle JS atual de ~803 kB em chunk único).
+- **Build:** `npm run build` (bundle JS atual de ~805 kB em chunk único).
 
 ## 6. Riscos e Dívidas Técnicas Conhecidos
 
-- **[Alto — Risco aceito temporariamente, ver `DEC-003`] Sincronização offline (`useCloudAuth.ts`):** se o auto-push falhar (ex.: celular sem rede) e a aba for fechada/reaberta depois, a re-hidratação da nuvem (`useCloudAuth.ts:69-77`) pode sobrescrever alterações locais não enviadas.
-- **[Médio — Tipagem mascarada]** `npx tsc --noEmit` na raiz não verifica `src/`; existem 10 erros em `npx tsc -p tsconfig.app.json --noEmit` (`ExpenseNature` e `SaveCloudResult`).
-- **[A verificar — `D7`] Grupos hardcoded em cálculos:** `cycleOverview.ts:168` e `cyclePlanning.ts:5` ainda citam `carro`, `casa`, `fixos` e `parcelados`; confirmar via teste se um grupo excluído pode vazar em submetas.
-- **[Performance] Bundle único (~803 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx`.
+- **[Performance] Bundle único (~805 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx`.
+- **[Lint raiz]** erro `@typescript-eslint/no-require-imports` em `tailwind.config.ts:114`.
 - **[Escalabilidade futura]** Documento único em `user_finance_data` envia o snapshot completo a cada sync (adequado para uso pessoal/familiar; exige revisão caso haja alta concorrência multi-dispositivo).
-- **[Manutenibilidade]** `src/lib/expenseDomain.ts` (872 linhas) e `src/components/CyclePlanningSection.tsx` (~38 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.
+- **[Manutenibilidade]** `src/lib/expenseDomain.ts` (873 linhas) e `src/components/CyclePlanningSection.tsx` (~38 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.

@@ -37,9 +37,9 @@
 - [x] **Limpeza de código legado órfão e dependências sem uso:** removidos 60 arquivos órfãos (~6,1 mil linhas, incluindo telas mensais antigas, `useFinances`, `useExpenses` e componentes UI não utilizados), 3 providers ociosos e 33 dependências sem uso no `package.json`.
 - [x] **Sincronização atômica na nuvem e correções de auditoria:** update otimista com trigger `updated_at` no Supabase, sync pós-reload de `startDay`/backup, correção de parcelamento em *Nova despesa*, proteção de seletores de mês e testes unitários em `src/lib/cloudSync.test.ts`.
 - [x] **Padronização da suíte de testes:** `tsx` adicionado em `devDependencies` com script `npm test` (commit `9ef885d`).
-- [ ] **Blindagem de sincronização offline (`DEC-003` — risco aceito temporariamente):** persistir marcador de pendência local quando `saveCloudFinanceData` falhar, impedindo que a re-hidratação da nuvem sobrescreva alterações locais não sincronizadas.
-- [ ] **Verificação de grupos dinâmicos em cálculos (`D7`) e lint raiz:** confirmar via teste se listas fixas em `cycleOverview.ts` / `cyclePlanning.ts` afetam grupos excluídos e corrigir `require()` em `tailwind.config.ts`.
-- [ ] **Code-splitting do bundle (~802 kB):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados como relatórios e configurações) para reduzir o carregamento inicial no celular.
+- [x] **Blindagem de sincronização offline (`DEC-003`):** marcador persistido de pendência local (`dindin-cloud-dirty-v1`), retry automático ao voltar `online`/foco/reabertura, cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) e testes em `cloudSync.test.ts`.
+- [x] **Tipagem limpa (`tsconfig.app.json`) e verificação de `D7`:** exportado `ExpenseNature`, resolvido narrowing de `SaveCloudResult` (0 erros em `npx tsc -p tsconfig.app.json --noEmit`) e comprovado por teste em `cycleOverview.test.ts` que grupos excluídos/customizados preservam submetas sem distorção.
+- [ ] **Lint raiz e code-splitting do bundle (~805 kB):** corrigir `require()` em `tailwind.config.ts` e dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
 
 ### 3. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.

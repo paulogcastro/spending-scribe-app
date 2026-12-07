@@ -5,6 +5,7 @@ export const EXPENSE_DOMAIN_STORAGE_KEY = 'spending-scribe-expense-domain-v1';
 const id = z.string().min(1).refine(value => value.trim() === value && !['__proto__', 'constructor', 'prototype'].includes(value));
 const money = z.number().finite().nonnegative();
 const natureSchema = z.enum(['avulso', 'recorrente', 'parcelado']);
+export type ExpenseNature = z.infer<typeof natureSchema>;
 const groupColorSchema = z.enum(['amber', 'blue', 'purple', 'pink', 'red', 'emerald', 'cyan', 'indigo', 'orange']);
 
 export const budgetGroupSchema = z.object({
