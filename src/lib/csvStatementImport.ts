@@ -1,4 +1,4 @@
-import { getBudgetGroupsMap, type ExpenseDomainState, type ExpenseOccurrence, type ExpenseOrigin } from './expenseDomain';
+import { getBudgetGroupsMap, isExpenseNatureCompatible, type ExpenseDomainState, type ExpenseNature, type ExpenseOccurrence, type ExpenseOrigin } from './expenseDomain';
 
 export type CsvStatementMode = 'auto' | 'fatura' | 'extrato';
 export type DetectedStatementMode = 'fatura' | 'extrato';
@@ -40,6 +40,7 @@ export interface ImportCandidateItem {
   sourceHint?: string;
   suggestedGroup?: string;
   suggestedCategoryId?: string;
+  suggestedNature?: ExpenseNature;
   possibleDuplicate: boolean;
   duplicateHint?: string;
 }
@@ -566,6 +567,10 @@ export function buildImportCandidates(
       historical !== undefined &&
       Boolean(groupsMap[historical.group]?.active) &&
       Boolean(domain.categories[historical.categoryId]?.active);
+    const suggestedNature =
+      hasActiveSuggestion && isExpenseNatureCompatible(historical.group, historical.nature, groupsMap)
+        ? historical.nature
+        : undefined;
 
     const rowCents = toCents(row.amount);
     const duplicate = targetOccurrences.find(existing => {
@@ -591,7 +596,11 @@ export function buildImportCandidates(
       ...(row.ignoredReason ? { ignoredReason: row.ignoredReason } : {}),
       ...(row.sourceHint ? { sourceHint: row.sourceHint } : {}),
       ...(hasActiveSuggestion
-        ? { suggestedGroup: historical.group, suggestedCategoryId: historical.categoryId }
+        ? {
+            suggestedGroup: historical.group,
+            suggestedCategoryId: historical.categoryId,
+            ...(suggestedNature ? { suggestedNature } : {}),
+          }
         : {}),
       possibleDuplicate: Boolean(duplicate),
       ...(duplicateHint ? { duplicateHint } : {}),

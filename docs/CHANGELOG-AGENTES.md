@@ -23,6 +23,25 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Backend] — `TASK-BE-004`: suporte a `mode: 'recorrente'` em `importExpensesBatch` e `suggestedNature` pelo histórico (`DEC-013`)
+- **O que foi alterado:**
+  - Estendido `ImportExpenseBatchItem` e `importExpensesBatch` em `src/lib/expenseDomain.ts` para suportar `mode: 'recorrente'` (`dayOfMonth` inteiro `1..31`), validando grupo ativo e `isExpenseNatureCompatible(group, 'recorrente', groupsMap)`, criando `RecurringDefinition` (`startDate: targetCycleId`, `active: true`, `status: 'ativa'`) e materializando a ocorrência idempotente no `targetCycleId` (`id: commitment:${recordId}:${targetCycleId}`, `nature: 'recorrente'`, `origin: 'importacao'`), mantendo atomicidade total do lote e compatibilidade com backups v3.
+  - Adicionado `suggestedNature?: ExpenseNature` em `ImportCandidateItem` e `buildImportCandidates` (`src/lib/csvStatementImport.ts`), preenchido a partir da mesma ocorrência mais recente do histórico que gerou `suggestedGroup`/`suggestedCategoryId`, somente quando o grupo sugerido aceitar essa natureza.
+  - Adicionados 2 testes unitários em `src/lib/csvStatementImport.test.ts` cobrindo lote misto `avulso + recorrente + parcelado`, idempotência no ciclo destino, projeção no ciclo seguinte, backup v3, rejeição atômica para grupo incompatível (`diarias`) ou `dayOfMonth` inválido (`0`, `32`, `1.5`), e `suggestedNature` (ativo vs. inativo vs. sem histórico).
+- **Arquivos envolvidos:**
+  - `src/lib/expenseDomain.ts`
+  - `src/lib/csvStatementImport.ts`
+  - `src/lib/csvStatementImport.test.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (**135/135 testes**).
+  - `npm run build` → passou (`dist/assets/index-CvE2Ghks.js` `854.73 kB`).
+- **Pendências / Observações:**
+  - Zero dependências adicionadas ao `package.json`, zero chaves novas no `localStorage`, zero alterações em componentes de UI.
+  - PR aberto a partir da branch `feat/csv-import-recurring-support` sobre `main`; após merge em `main`, `TASK-FE-009` fica desbloqueada para consumir `mode: 'recorrente'` e `suggestedNature`.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Refinamento pós-teste real do CSV do Inter (`DEC-013`, `TASK-BE-004` e `TASK-FE-009`)
 - **O que foi alterado:**
   - Diagnosticada a causa raiz relatada no teste real com o CSV do Inter: ausência de `mode: 'recorrente'` em `importExpensesBatch` (impedindo classificar em *Gastos fixos*) e filtro de grupos em `CycleCsvImportDialog.tsx` ocultando *Parcelados* quando o CSV não trazia `X/Y` detectado.

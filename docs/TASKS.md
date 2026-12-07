@@ -25,7 +25,7 @@
 
 ### `TASK-BE-004` — Suporte a `mode: 'recorrente'` em `importExpensesBatch` e `suggestedNature` pelo histórico (`DEC-013`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** nenhuma
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-006`, `DEC-012`, `DEC-013` + regras de recorrências e `allowedNatures` em `AGENTS.md`
@@ -47,8 +47,8 @@
 - **Critérios de aceitação:**
   - `importExpensesBatch` suporta `avulso`, `recorrente` e `parcelado` de forma 100% atômica e retrocompatível com backups v3.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-004)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-004 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/csv-import-recurring-support` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (135/135), `npm run build` (ok, `854.73 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
