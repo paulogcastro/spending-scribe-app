@@ -25,7 +25,7 @@
 
 ### `TASK-BE-001` — Domínio e migração one-shot de cores de `Gastos diários` (`F1` / `DEC-004`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** merge da branch `fix/offline-sync-and-type-hardening` em `main`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`
@@ -41,8 +41,8 @@
   - Contas existentes com `diarias.color === 'red'` migram para `'emerald'` na primeira carga e não são revertidas se o usuário escolher `'red'` manualmente depois.
   - Backups v3 existentes continuam válidos e restauráveis.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** `feat/diarias-default-color-migration` (PR mergeado em `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos alterados (0 erros), `npm test` (126/126), `npm run build` (ok). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
@@ -69,7 +69,7 @@
   - Todos os itens listados atendidos em desktop e mobile (`320px+`, modo claro e escuro) usando tokens semânticos.
   - `DEC-004`, `DEC-005` e `DEC-006` preservados.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Branch/PR:** `feat/despesas-ux-p1` (PR #25 sobre `main`)
 - **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
@@ -101,7 +101,7 @@
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
   - Transições entre abas e abertura de modais sem quebra nem flicker brusco.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Branch/PR:** `feat/despesas-ux-p1` (PR #25 sobre `main`)
 - **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---

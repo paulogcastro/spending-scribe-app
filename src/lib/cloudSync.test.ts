@@ -20,7 +20,7 @@ import {
 } from './cloudSync';
 import { CYCLE_STORAGE_KEY, createFinancialCycle } from './financialCycles';
 import { PLANNING_STORAGE_KEY, createEmptyPlanning } from './cyclePlanning';
-import { EXPENSE_DOMAIN_STORAGE_KEY, createExpenseDomainState } from './expenseDomain';
+import { DIARIAS_COLOR_MIGRATION_FLAG, EXPENSE_DOMAIN_STORAGE_KEY, createExpenseDomainState } from './expenseDomain';
 
 function installMemoryLocalStorage() {
   const store = new Map<string, string>();
@@ -67,10 +67,12 @@ test('hasMeaningfulLocalData, applyCloudSnapshotToLocalStorage e clearLocalFinan
 
   store.set('dindin-onboarding-done-v1', '1');
   store.set('dindin-tour-done-v1', '1');
+  store.set(DIARIAS_COLOR_MIGRATION_FLAG, '1');
   clearLocalFinanceSession();
   assert.equal(store.get(CYCLE_STORAGE_KEY), undefined);
   assert.equal(store.get(PLANNING_STORAGE_KEY), undefined);
   assert.equal(store.get(EXPENSE_DOMAIN_STORAGE_KEY), undefined);
+  assert.equal(store.get(DIARIAS_COLOR_MIGRATION_FLAG), undefined);
   assert.equal(store.get('dindin-onboarding-done-v1'), undefined);
   assert.equal(store.get('dindin-tour-done-v1'), undefined);
 });

@@ -52,7 +52,30 @@
   - Inspeção visual no navegador (`1440x900`, `390x844` e `320x568`, modos claro e escuro) → aprovada.
 - **Pendências / Observações:**
   - A migração one-shot do padrão `diarias: 'red' → 'emerald'` foi entregue em `TASK-BE-001` (`feat/diarias-default-color-migration`); após o merge de ambas as branches em `main`, o fluxo `F1` fica completo de ponta a ponta.
-  - Alterações prontas na branch `feat/despesas-ux-p1` aguardando confirmação do usuário para commit e abertura de PR.
+  - PR #25 aberto a partir da branch `feat/despesas-ux-p1` sobre `main`.
+
+### 2026-12-07 — [Conversa: Backend] — `TASK-BE-001`: cor padrão `emerald` e migração one-shot de `Gastos diários` (`F1` / `DEC-004`)
+- **O que foi alterado:**
+  - Alterado o padrão de `diarias.color` em `defaultBudgetGroups()` de `'red'` para `'emerald'` (`src/lib/expenseDomain.ts`), mantendo todas as 9 cores em `groupColorSchema` por retrocompatibilidade com backups v3.
+  - Adicionados `DIARIAS_COLOR_MIGRATION_FLAG` (`'dindin-migrated-diarias-color-v1'`) e `migrateDiariasDefaultColorOnce(storage)` em `src/lib/expenseDomain.ts`: migra `diarias.color === 'red'` → `'emerald'` uma única vez quando já existe domínio salvo no storage, não grava a flag em storage vazio (para não bloquear migração após hidratação da nuvem), preserva escolhas manuais posteriores (inclusive `'red'`) e não toca em storage corrompido.
+  - Conectado `migrateDiariasDefaultColorOnce(localStorage)` na carga inicial em `src/hooks/useExpenseDomain.ts` e incluída a limpeza de `DIARIAS_COLOR_MIGRATION_FLAG` em `clearLocalFinanceSession()` (`src/lib/cloudSync.ts`) para suportar troca de conta no mesmo navegador.
+  - Adicionados testes unitários cobrindo novas contas, as 9 cores do schema, todos os cenários da migração one-shot, limpeza de sessão e restauração de backup v3 legado com `diarias.color === 'red'`.
+- **Arquivos envolvidos:**
+  - `src/lib/expenseDomain.ts`
+  - `src/hooks/useExpenseDomain.ts`
+  - `src/lib/cloudSync.ts`
+  - `src/lib/expenseDomain.test.ts`
+  - `src/lib/backupDomain.test.ts`
+  - `src/lib/cloudSync.test.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint src/lib/expenseDomain.ts src/hooks/useExpenseDomain.ts src/lib/cloudSync.ts src/lib/expenseDomain.test.ts src/lib/backupDomain.test.ts src/lib/cloudSync.test.ts` → passou (0 erros/avisos).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-*.js` ~805,54 kB).
+- **Pendências / Observações:**
+  - `TASK-FE-001` pode apenas desacoplar visualmente as barras de progresso da cor do grupo (sem precisar chamar `migrateDiariasDefaultColorOnce` manualmente, pois `useExpenseDomain` já executa a migração na carga inicial — mas o helper permanece exportado e idempotente caso queira acioná-lo em outro ponto).
+  - PR aberto a partir da branch `feat/diarias-default-color-migration` sobre `main`.
 
 ### 2026-12-07 — [Conversa: Arquitetura] — Criação da fila oficial `docs/TASKS.md` e governança com skills (`DEC-007`)
 - **O que foi alterado:**
