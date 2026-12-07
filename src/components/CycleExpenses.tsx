@@ -127,9 +127,10 @@ export function CycleExpenses({
           const forecast = projected.filter(item => item.group === groupRecord.id).reduce((sum, value) => sum + value.amount, 0);
           const groupGoal = subgoals?.[groupRecord.id]?.amount ?? 0;
           const groupPercent = subgoals?.[groupRecord.id]?.percent ?? 0;
-          const groupRatio = groupGoal > 0 ? Math.min(100, Math.round((total / groupGoal) * 100)) : 0;
+          const groupConsumedPercent = groupGoal > 0 ? Math.round((total / groupGoal) * 100) : 0;
           const groupRemaining = groupGoal - total;
           const isOverGroupGoal = groupGoal > 0 && total > groupGoal;
+          const isNearGroupGoal = !isOverGroupGoal && groupGoal > 0 && groupConsumedPercent >= 85;
           const isOddLast = visibleGroups.length % 2 === 1 && index === visibleGroups.length - 1;
 
           return (
@@ -147,8 +148,11 @@ export function CycleExpenses({
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold">{groupRecord.name}</h3>
                       {groupGoal > 0 && (
-                        <span className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                          {groupPercent}% · {groupRatio}% usado
+                        <span
+                          title="Fatia do orçamento configurada no Planejamento"
+                          className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+                        >
+                          {groupPercent}% do orçamento
                         </span>
                       )}
                       {!groupRecord.active && (
@@ -162,12 +166,25 @@ export function CycleExpenses({
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       {groupGoal > 0 && (
-                        <BudgetProgressBar
-                          goal={groupGoal}
-                          actual={total}
-                          ariaLabel={`Uso da meta de ${groupRecord.name}`}
-                          className="h-1.5 w-24 shrink-0"
-                        />
+                        <>
+                          <BudgetProgressBar
+                            goal={groupGoal}
+                            actual={total}
+                            ariaLabel={`Uso da meta de ${groupRecord.name}`}
+                            className="h-1.5 w-24 shrink-0"
+                          />
+                          <span
+                            className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                              isOverGroupGoal
+                                ? 'bg-destructive/10 text-destructive'
+                                : isNearGroupGoal
+                                  ? 'bg-warning/15 text-warning'
+                                  : 'bg-primary/10 text-primary'
+                            }`}
+                          >
+                            {groupConsumedPercent}% usado
+                          </span>
+                        </>
                       )}
                       <span className={`text-xs tabular-nums ${isOverGroupGoal ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
                         <strong className="font-semibold text-foreground">{formatCurrency(total)}</strong>
