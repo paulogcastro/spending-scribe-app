@@ -111,3 +111,12 @@ test('falha persistente na última chave ainda recupera meses, categorias, ciclo
   assert.throws(() => applyBackup(target, backup));
   assert.deepEqual(target.data, before);
 });
+
+test('backup v3 legado com diarias em red continua válido e restaurável', () => {
+  const legacyDomain = createExpenseDomainState();
+  legacyDomain.budgetGroups!.diarias.color = 'red';
+  const backup = buildBackup(memory({ ...seed(), [EXPENSE_DOMAIN_STORAGE_KEY]: JSON.stringify(legacyDomain) }), months);
+  const target = memory();
+  applyBackup(target, backup);
+  assert.equal(JSON.parse(target.getItem(EXPENSE_DOMAIN_STORAGE_KEY)!).budgetGroups.diarias.color, 'red');
+});

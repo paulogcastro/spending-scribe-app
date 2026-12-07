@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { CYCLE_STORAGE_KEY, parseCycleState } from '@/lib/financialCycles';
 import { PLANNING_STORAGE_KEY, parsePlanningState } from '@/lib/cyclePlanning';
-import { EXPENSE_DOMAIN_STORAGE_KEY, parseExpenseDomainState, type ExpenseDomainState } from '@/lib/expenseDomain';
+import { DIARIAS_COLOR_MIGRATION_FLAG, EXPENSE_DOMAIN_STORAGE_KEY, parseExpenseDomainState, type ExpenseDomainState } from '@/lib/expenseDomain';
 import type { CyclePlanningState, FinancialCycleState } from '@/types/finance';
 
 export const CLOUD_FORCE_PUSH_KEY = 'dindin-cloud-force-push-v1';
@@ -110,6 +110,7 @@ export function clearLocalFinanceSession(): void {
   localStorage.removeItem(CYCLE_STORAGE_KEY);
   localStorage.removeItem(PLANNING_STORAGE_KEY);
   localStorage.removeItem(EXPENSE_DOMAIN_STORAGE_KEY);
+  localStorage.removeItem(DIARIAS_COLOR_MIGRATION_FLAG);
   localStorage.removeItem(CLOUD_DIRTY_KEY);
   localStorage.removeItem('dindin-onboarding-done-v1');
   localStorage.removeItem('dindin-tour-done-v1');

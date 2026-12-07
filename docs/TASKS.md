@@ -25,7 +25,7 @@
 
 ### `TASK-BE-001` — Domínio e migração one-shot de cores de `Gastos diários` (`F1` / `DEC-004`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** merge da branch `fix/offline-sync-and-type-hardening` em `main`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`
@@ -41,8 +41,8 @@
   - Contas existentes com `diarias.color === 'red'` migram para `'emerald'` na primeira carga e não são revertidas se o usuário escolher `'red'` manualmente depois.
   - Backups v3 existentes continuam válidos e restauráveis.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor)*
-- **Validação:** *(a preencher pelo executor + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/diarias-default-color-migration` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos alterados (0 erros), `npm test` (126/126), `npm run build` (ok). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
