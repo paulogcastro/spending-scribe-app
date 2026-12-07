@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { createExpenseDomainState, loadExpenseDomainState, saveExpenseDomainState, type ExpenseDomainState } from '@/lib/expenseDomain';
+import { createExpenseDomainState, migrateDiariasDefaultColorOnce, saveExpenseDomainState, type ExpenseDomainState } from '@/lib/expenseDomain';
 
 export function useExpenseDomain() {
   const [initial] = useState(() => {
-    try { return { state: loadExpenseDomainState(localStorage), error: false }; }
+    try { return { state: migrateDiariasDefaultColorOnce(localStorage), error: false }; }
     catch { return { state: createExpenseDomainState(), error: true }; }
   });
   const [state, setState] = useState(initial.state);

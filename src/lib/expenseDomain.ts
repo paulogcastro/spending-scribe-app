@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { adjacentCycle, createFinancialCycle, cycleDayFromId, getFinancialCycle, cycleStartDate } from './financialCycles';
 
 export const EXPENSE_DOMAIN_STORAGE_KEY = 'spending-scribe-expense-domain-v1';
+export const DIARIAS_COLOR_MIGRATION_FLAG = 'dindin-migrated-diarias-color-v1';
 const id = z.string().min(1).refine(value => value.trim() === value && !['__proto__', 'constructor', 'prototype'].includes(value));
 const money = z.number().finite().nonnegative();
 const natureSchema = z.enum(['avulso', 'recorrente', 'parcelado']);
@@ -27,7 +28,7 @@ export function defaultBudgetGroups(): Record<string, BudgetGroupRecord> {
     carro: { id: 'carro', name: 'Carro', icon: 'car', color: 'blue', order: 1, active: true, allowedNatures: ['avulso', 'recorrente', 'parcelado'] },
     fixos: { id: 'fixos', name: 'Gastos fixos', icon: 'repeat', color: 'purple', order: 2, active: true, allowedNatures: ['recorrente'] },
     parcelados: { id: 'parcelados', name: 'Parcelados', icon: 'credit-card', color: 'pink', order: 3, active: true, allowedNatures: ['parcelado'] },
-    diarias: { id: 'diarias', name: 'Gastos diários', icon: 'receipt', color: 'red', order: 999, active: true, isResidual: true, allowedNatures: ['avulso'] },
+    diarias: { id: 'diarias', name: 'Gastos diários', icon: 'receipt', color: 'emerald', order: 999, active: true, isResidual: true, allowedNatures: ['avulso'] },
   };
 }
 
@@ -214,6 +215,30 @@ export function saveExpenseDomainState(storage: DomainStorage, state: ExpenseDom
     }
   }
   storage.setItem(EXPENSE_DOMAIN_STORAGE_KEY, JSON.stringify(validated));
+}
+
+// Migra contas existentes de diarias='red' para 'emerald' uma única vez (DEC-004).
+export function migrateDiariasDefaultColorOnce(storage: DomainStorage): ExpenseDomainState {
+  const state = loadExpenseDomainState(storage);
+  if (storage.getItem(DIARIAS_COLOR_MIGRATION_FLAG) === '1') return state;
+  if (storage.getItem(EXPENSE_DOMAIN_STORAGE_KEY) === null) return state;
+
+  const diarias = state.budgetGroups?.diarias;
+  if (diarias?.color === 'red') {
+    const next: ExpenseDomainState = {
+      ...state,
+      budgetGroups: {
+        ...state.budgetGroups,
+        diarias: { ...diarias, color: 'emerald' },
+      },
+    };
+    saveExpenseDomainState(storage, next);
+    storage.setItem(DIARIAS_COLOR_MIGRATION_FLAG, '1');
+    return next;
+  }
+
+  storage.setItem(DIARIAS_COLOR_MIGRATION_FLAG, '1');
+  return state;
 }
 
 export function deactivateExpenseCatalogRecord(state: ExpenseDomainState, catalog: 'categories' | 'paymentMethods', recordId: string): ExpenseDomainState {

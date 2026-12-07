@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createExpenseDomainState, deactivateExpenseCatalogRecord, EXPENSE_DOMAIN_STORAGE_KEY, loadExpenseDomainState, parseExpenseDomainState, saveExpenseDomainState, type ExpenseOccurrence } from './expenseDomain';
+import { createExpenseDomainState, deactivateExpenseCatalogRecord, defaultBudgetGroups, DIARIAS_COLOR_MIGRATION_FLAG, EXPENSE_DOMAIN_STORAGE_KEY, loadExpenseDomainState, migrateDiariasDefaultColorOnce, parseExpenseDomainState, saveExpenseDomainState, type ExpenseOccurrence } from './expenseDomain';
 
 function memory(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -165,4 +165,52 @@ test('parcelas exigem natureza parcelado, número e total inteiros válidos e de
   }
   assert.throws(() => parse({ ...state, cycles: { [occurrence.cycleId]: [{ ...occurrence, nature: 'parcelado' }] } }));
   assert.throws(() => parse({ ...state, cycles: { [occurrence.cycleId]: [{ ...occurrence, installment: { number: 1, total: 12 } }] } }));
+});
+
+test('novas contas criam diarias em emerald e schema mantém todas as 9 cores', () => {
+  assert.equal(defaultBudgetGroups().diarias.color, 'emerald');
+  assert.equal(createExpenseDomainState().budgetGroups?.diarias.color, 'emerald');
+  for (const color of ['amber', 'blue', 'purple', 'pink', 'red', 'emerald', 'cyan', 'indigo', 'orange'] as const) {
+    const state = createExpenseDomainState();
+    state.budgetGroups!.diarias.color = color;
+    assert.equal(parse(state).budgetGroups?.diarias.color, color);
+  }
+});
+
+test('migrateDiariasDefaultColorOnce migra red para emerald uma única vez sem impedir escolha manual posterior', () => {
+  // Conta nova (storage vazio): não grava flag nem estado antes de existir dado salvo.
+  const empty = memory();
+  const fresh = migrateDiariasDefaultColorOnce(empty);
+  assert.equal(fresh.budgetGroups?.diarias.color, 'emerald');
+  assert.equal(empty.getItem(DIARIAS_COLOR_MIGRATION_FLAG), null);
+  assert.equal(empty.getItem(EXPENSE_DOMAIN_STORAGE_KEY), null);
+
+  // Conta existente com diarias='red': migra para 'emerald', persiste e marca flag.
+  const legacy = createExpenseDomainState();
+  legacy.budgetGroups!.diarias.color = 'red';
+  const existing = memory({ [EXPENSE_DOMAIN_STORAGE_KEY]: JSON.stringify(legacy) });
+  const migrated = migrateDiariasDefaultColorOnce(existing);
+  assert.equal(migrated.budgetGroups?.diarias.color, 'emerald');
+  assert.equal(existing.getItem(DIARIAS_COLOR_MIGRATION_FLAG), '1');
+  assert.equal(loadExpenseDomainState(existing).budgetGroups?.diarias.color, 'emerald');
+
+  // Usuário escolhe 'red' manualmente depois: não deve ser revertido na próxima carga.
+  const manualRed = loadExpenseDomainState(existing);
+  manualRed.budgetGroups!.diarias.color = 'red';
+  saveExpenseDomainState(existing, manualRed);
+  const reloaded = migrateDiariasDefaultColorOnce(existing);
+  assert.equal(reloaded.budgetGroups?.diarias.color, 'red');
+
+  // Conta existente com outra cor personalizada (ex.: 'blue'): preserva e marca flag.
+  const custom = createExpenseDomainState();
+  custom.budgetGroups!.diarias.color = 'blue';
+  const customStorage = memory({ [EXPENSE_DOMAIN_STORAGE_KEY]: JSON.stringify(custom) });
+  assert.equal(migrateDiariasDefaultColorOnce(customStorage).budgetGroups?.diarias.color, 'blue');
+  assert.equal(customStorage.getItem(DIARIAS_COLOR_MIGRATION_FLAG), '1');
+
+  // Domínio corrompido: lança erro sem gravar flag nem sobrescrever conteúdo.
+  const corrupted = memory({ [EXPENSE_DOMAIN_STORAGE_KEY]: 'not-json' });
+  assert.throws(() => migrateDiariasDefaultColorOnce(corrupted));
+  assert.equal(corrupted.getItem(DIARIAS_COLOR_MIGRATION_FLAG), null);
+  assert.equal(corrupted.getItem(EXPENSE_DOMAIN_STORAGE_KEY), 'not-json');
 });
