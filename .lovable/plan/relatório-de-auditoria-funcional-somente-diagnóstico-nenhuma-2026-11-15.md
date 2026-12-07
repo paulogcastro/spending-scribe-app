@@ -1,3 +1,5 @@
+> **AVISO — DOCUMENTO HISTÓRICO / OBSOLETO:** este relatório descreve a versão mensal anterior do app (importador CSV/OFX, "Copiar para próximo mês", chave única `finance-tracker-data`), cujo código foi removido na limpeza do PR #21. **Não utilize este arquivo como referência de regras vigentes.** Consulte `AGENTS.md`, `docs/ARCHITECTURE.md` e `docs/DECISIONS.md`.
+
 # Relatório de auditoria funcional (somente diagnóstico — nenhuma alteração será feita)
 
 Legenda: **[IMPL]** implementado e lido no código · **[REGRA]** regra encontrada no código · **[NÃO CONFIRMADO]** não verificado nesta auditoria (sem teste em navegador nesta rodada).

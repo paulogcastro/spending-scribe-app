@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (base `main` após PR #19).
+> Última atualização: Dezembro/2026 (branch `feat/despesas-lancamento-rapido` / PR #22 sobre `main` pós-PR #21; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002`).
 
 ## Concluído
 
@@ -26,18 +26,25 @@
 
 ---
 
-## Próximos Passos (Backlog Priorizado)
+## Próximos Passos (Backlog Priorizado — ver `docs/DECISIONS.md`)
 
-### 1. Confiabilidade e Performance *(manutenção preventiva do núcleo)*
+### 1. Melhorias de UX P1 na tela *Despesas* *(prioridade imediata — `DEC-002`)*
+- [x] **Modal *Nova despesa* rápido e acessível (commits `847b791` / `9ef885d`):** valor (avulsa) e descrição no topo, seletor `Tipo de despesa` sempre visível respeitando `allowedNatures` (`F5` / `DEC-006`), validação inline com foco (`F2`), `aria-label` nos selects do modal (`F24` parcial), `toast.success` ao salvar/editar (`F9` parcial) e abertura sem teclado automático no mobile.
+- [ ] **Pacote restante de UX P1 (Frontend):** banner/CTA no estado sem planejamento (`F3`), FAB na zona do polegar no mobile (`F6`), rótulos claros para `Antecipar`/`Editar`/`Suspender`/`Encerrar` e antecipação direto no card (`F7`), contraste WCAG AA nos tokens HSL (`F8`), feedback + `Desfazer` (5s) ao excluir avulsa (`F9`), `aria-label` nos selects restantes (`F24`), correção de quebra de valor em `320px` (`F25`), cores de `Gastos diários` e barras semânticas (`F1` conforme `DEC-004`), mantendo classificação explícita sem defaults automáticos (`DEC-005`).
+
+### 2. Confiabilidade e Performance *(estabilização do núcleo — logo após UX P1)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
 - [x] **Limpeza de código legado órfão e dependências sem uso:** removidos 60 arquivos órfãos (~6,1 mil linhas, incluindo telas mensais antigas, `useFinances`, `useExpenses` e componentes UI não utilizados), 3 providers ociosos e 33 dependências sem uso no `package.json`.
 - [x] **Sincronização atômica na nuvem e correções de auditoria:** update otimista com trigger `updated_at` no Supabase, sync pós-reload de `startDay`/backup, correção de parcelamento em *Nova despesa*, proteção de seletores de mês e testes unitários em `src/lib/cloudSync.test.ts`.
-- [ ] **Code-splitting do bundle (~802 kB):** avaliar divisão de chunks no Vite (`manualChunks` / `React.lazy` em modais pesados como relatórios e configurações) para reduzir o carregamento inicial no celular.
+- [x] **Padronização da suíte de testes:** `tsx` adicionado em `devDependencies` com script `npm test` (commit `9ef885d`).
+- [ ] **Blindagem de sincronização offline (`DEC-003` — risco aceito temporariamente):** persistir marcador de pendência local quando `saveCloudFinanceData` falhar, impedindo que a re-hidratação da nuvem sobrescreva alterações locais não sincronizadas.
+- [ ] **Verificação de grupos dinâmicos em cálculos (`D7`) e lint raiz:** confirmar via teste se listas fixas em `cycleOverview.ts` / `cyclePlanning.ts` afetam grupos excluídos e corrigir `require()` em `tailwind.config.ts`.
+- [ ] **Code-splitting do bundle (~802 kB):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados como relatórios e configurações) para reduzir o carregamento inicial no celular.
 
-### 2. Automação Android (MacroDroid + Caixa de Entrada)
+### 3. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.
 - [ ] Criar tela/badge de **Aprovação de lançamentos** no DinDin Flow para o usuário revisar descrição/valor, escolher ciclo/grupo/categoria/pagamento e aprovar ou descartar (evitando duplicar pagamento de fatura).
 
-### 3. Decisões Guardadas para Avaliação Futura
+### 4. Decisões Guardadas para Avaliação Futura
 - [ ] **Reserva à vista (Pix / Dinheiro) opcional:** campo opcional no Planejamento para acompanhar quanto resta do valor separado na conta corrente após descontar despesas pagas via Pix/Dinheiro no ciclo.
 - [ ] **Painel Administrativo de contas:** gestão de contas cadastradas (último acesso, bloquear/reativar com RLS no Supabase, sem expor dados financeiros) quando o app for aberto para mais usuários.

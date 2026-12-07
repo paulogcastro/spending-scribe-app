@@ -1,0 +1,76 @@
+# DinDin Flow — Registro de Decisões Arquiteturais
+
+> **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
+> Outras conversas devem consultar este arquivo antes de alterar regras, contratos ou persistência. Para solicitar uma nova decisão ou alteração de regra, registrar um **Pedido de decisão** em `docs/CHANGELOG-AGENTES.md`.
+
+## Índice
+
+| ID | Título | Status | Data |
+| :--- | :--- | :--- | :--- |
+| DEC-001 | Estrutura e governança da pasta `docs/` | Aceita | 2026-12-06 |
+| DEC-002 | Ordem de prioridades técnicas pós-auditoria | Aceita | 2026-12-06 |
+| DEC-003 | Risco aceito temporariamente na sincronização offline | Aceita | 2026-12-06 |
+| DEC-004 | Cores dos grupos e desacoplamento semântico das barras de progresso (`F1`) | Aceita | 2026-12-06 |
+| DEC-005 | Classificação explícita em *Nova despesa* sem defaults automáticos (`F4`) | Aceita | 2026-12-06 |
+| DEC-006 | Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`) | Aceita | 2026-12-06 |
+
+---
+
+## DEC-001 — Estrutura e governança da pasta `docs/`
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** o projeto passou a ser operado por múltiplas conversas especializadas (Arquitetura, Frontend, Backend) sem um ponto compartilhado em `docs/`.
+- **Decisão:**
+  - Manter `AGENTS.md`, `PRODUCT.md` e `roadmap.md` na raiz do repositório, com `AGENTS.md` apontando para `docs/`.
+  - Criar 3 arquivos em `docs/`:
+    - `docs/ARCHITECTURE.md` — editado exclusivamente pela conversa de Arquitetura.
+    - `docs/DECISIONS.md` — editado exclusivamente pela conversa de Arquitetura.
+    - `docs/CHANGELOG-AGENTES.md` — todas as conversas acrescentam registros de entregas (data, conversa, o que mudou, arquivos, testes, resultado, pendências) e abrem itens de **Pedido de decisão** quando necessário.
+- **Consequências:** evita sobrescrita de regras arquiteturais por conversas paralelas e mantém rastreabilidade das alterações entre sessões.
+
+## DEC-002 — Ordem de prioridades técnicas pós-auditoria
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** após a auditoria arquitetural e a crítica de UX da tela *Despesas* (`.impeccable/critique/2026-12-07T02-21-26Z__src-components-cycleexpenses-tsx.md`), havia frentes concorrentes (documentação, UX P1, sync offline, higiene/performance e automação Android).
+- **Decisão:** seguir a ordem:
+  1. Documentação base e alinhamento de `docs/`, `AGENTS.md`, `roadmap.md` e `README.md`.
+  2. Pacote restante de melhorias **UX P1** da tela *Despesas* (F3, F6, F7, F8, F9 complementar, F24 complementar, F25, F1 conforme `DEC-004` e itens de UI restantes de F4 sem defaults automáticos conforme `DEC-005`).
+  3. Blindagem da sincronização offline na nuvem (`useCloudAuth.ts` / `cloudSync.ts`, ver `DEC-003`).
+  4. Estabilização complementar: confirmar com teste a hipótese `D7` (grupos hardcoded em `cycleOverview.ts` / `cyclePlanning.ts`), corrigir o erro de lint em `tailwind.config.ts:114` e aplicar *code-splitting* no bundle (~802 kB).
+  5. Automação Android (MacroDroid + `pending_expenses` + Edge Function no Supabase).
+- **Consequências:** melhora imediata na experiência diária de lançamento antes da blindagem de rede e da automação backend.
+
+## DEC-003 — Risco aceito temporariamente na sincronização offline
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** em `src/hooks/useCloudAuth.ts`, quando o push debounced falha por falta de conexão, o estado apenas muda para `syncStatus = 'error'` sem persistir marcação de pendência; se a aba for fechada e reaberta posteriormente, a re-hidratação (`useCloudAuth.ts:69-77`) sobrescreve o `localStorage` com o snapshot da nuvem.
+- **Decisão:** aceitar o risco **temporariamente** enquanto o pacote UX P1 é concluído, posicionando a correção como prioridade imediata logo em seguida (etapa 3 da `DEC-002`).
+- **Mitigação temporária:** evitar lançar despesas sem conexão de internet até a entrega da blindagem de sincronização.
+
+## DEC-004 — Cores dos grupos e desacoplamento semântico das barras de progresso (`F1`)
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** `Gastos diários` usa `red` (`--destructive`) e `Casa` usa `amber` (`--warning`) mesmo saudáveis, gerando alarme falso e conflito visual com alertas de meta.
+- **Decisão:**
+  - **Manter as 9 cores no schema Zod** (`groupColorSchema` em `src/lib/expenseDomain.ts`) para preservar 100% de retrocompatibilidade com backups v3 e dados existentes.
+  - **Alterar o padrão de `diarias`** em `defaultBudgetGroups()` de `'red'` para `'emerald'`.
+  - **Migrar contas existentes na carga inicial** de `diarias.color === 'red'` para `'emerald'` de forma **idempotente e única** (protegida por flag local one-shot, ex.: `dindin-migrated-diarias-color-v1`, para não impedir o usuário de escolher outra cor manualmente em *Configurações* depois).
+  - **Desacoplar as barras de progresso da cor do grupo:** barras saudáveis devem usar a cor primária/semântica saudável, reservando `--warning` (atenção) e `--destructive` (estouro > 100%) exclusivamente para alertas de meta.
+- **Consequências:** elimina o alarme falso tanto para contas novas quanto existentes sem quebrar backups nem travar personalizações futuras.
+
+## DEC-005 — Classificação explícita em *Nova despesa* sem defaults automáticos (`F4`)
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** a crítica de UX sugeriu preencher automaticamente a última categoria e forma de pagamento usada no grupo.
+- **Decisão:** **não** pré-preencher categoria nem forma de pagamento em *Nova despesa*; exigir escolha explícita em todo lançamento.
+- **Consequências:** reduz risco de despesas registradas com classificação errada por distração e evita adicionar estado extra de preferência local/nuvem.
+
+## DEC-006 — Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`)
+- **Status:** Aceita (2026-12-06)
+- **Contexto:** quando o usuário abria *Nova despesa* a partir do grupo padrão `diarias` (que só aceita `avulso`), o seletor de tipo (`Avulsa | Recorrente | Parcelada`) ficava oculto. O commit `847b791` passou a exibir o controle segmentado sempre que houver mais de uma natureza aceita entre os grupos ativos.
+- **Decisão:** validar e adotar o comportamento implementado em `src/components/CycleExpenseDialog.tsx` (`847b791`): listar apenas naturezas aceitas por pelo menos um grupo ativo (`orderedGroups.some(g => g.allowedNatures.includes(value))`) e, ao selecionar uma natureza incompatível com o grupo atual, trocar automaticamente para o primeiro grupo compatível.
+- **Consequências:** mantém a integridade da regra `allowedNatures` sem esconder recorrências e parcelamentos no fluxo principal de lançamento.
+
+---
+
+## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
+
+- **Tipagem real (`tsconfig.app.json`):** `npx tsc --noEmit` na raiz não checa `src/` (`"files": []`); corrigir os 10 erros preexistentes de `npx tsc -p tsconfig.app.json --noEmit` (`ExpenseNature` em `expenseDomain.ts` e `SaveCloudResult` em `useCloudAuth.ts`) na etapa 4 da `DEC-002`.
+- **D7 (Hipótese):** verificar com teste unitário se as listas fixas em `src/lib/cycleOverview.ts:168` e `src/lib/cyclePlanning.ts:5` fazem grupos excluídos continuarem aparecendo em `subgoals`.
+- **Lint raiz:** erro `@typescript-eslint/no-require-imports` em `tailwind.config.ts:114` (planejado para etapa 4 da `DEC-002`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~803 kB (code-splitting planejado para etapa 4 da `DEC-002`).
