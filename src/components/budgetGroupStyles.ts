@@ -40,11 +40,11 @@ export const groupColorOptions: {
   barClass: string;
   dotClass: string;
 }[] = [
-  { value: 'amber', label: 'Âmbar', cardClass: 'group-card-casa', badgeClass: 'bg-warning/15 text-warning', barClass: 'bg-warning', dotClass: 'bg-warning' },
+  { value: 'amber', label: 'Âmbar', cardClass: 'group-card-casa', badgeClass: 'bg-amber-500/15 text-amber-800 dark:text-amber-300', barClass: 'bg-primary', dotClass: 'bg-amber-500' },
   { value: 'blue', label: 'Azul', cardClass: 'group-card-carro', badgeClass: 'bg-category-transport/15 text-category-transport', barClass: 'bg-category-transport', dotClass: 'bg-category-transport' },
   { value: 'purple', label: 'Roxo', cardClass: 'group-card-fixos', badgeClass: 'bg-category-entertainment/15 text-category-entertainment', barClass: 'bg-category-entertainment', dotClass: 'bg-category-entertainment' },
   { value: 'pink', label: 'Rosa', cardClass: 'group-card-parcelados', badgeClass: 'bg-category-shopping/15 text-category-shopping', barClass: 'bg-category-shopping', dotClass: 'bg-category-shopping' },
-  { value: 'red', label: 'Vermelho', cardClass: 'group-card-diarias', badgeClass: 'bg-destructive/15 text-destructive', barClass: 'bg-destructive', dotClass: 'bg-destructive' },
+  { value: 'red', label: 'Vermelho', cardClass: 'group-card-diarias', badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300', barClass: 'bg-primary', dotClass: 'bg-rose-500' },
   { value: 'emerald', label: 'Esmeralda', cardClass: 'group-card-emerald', badgeClass: 'bg-primary/15 text-primary', barClass: 'bg-primary', dotClass: 'bg-primary' },
   { value: 'cyan', label: 'Ciano', cardClass: 'group-card-cyan', badgeClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400', barClass: 'bg-cyan-500', dotClass: 'bg-cyan-500' },
   { value: 'indigo', label: 'Índigo', cardClass: 'group-card-indigo', badgeClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400', barClass: 'bg-indigo-500', dotClass: 'bg-indigo-500' },

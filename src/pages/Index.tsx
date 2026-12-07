@@ -77,7 +77,19 @@ const Index = () => {
   }, [mutateDomain, cycle.id, todayCycle, domain.state.recurringDefinitions, domain.state.installmentDefinitions]);
 
   const navigateCycle = (direction: -1 | 1) => { setExpenseEditor(null); navigate(direction); };
-  const startExpense = (group: ManualExpenseGroup = 'diarias') => setExpenseEditor({ group, input: { description: '', amount: 0, categoryId: '', paymentMethodId: '', date: localExpenseDate(), note: '' } });
+  const startExpense = useCallback((group: ManualExpenseGroup = 'diarias') => setExpenseEditor({ group, input: { description: '', amount: 0, categoryId: '', paymentMethodId: '', date: localExpenseDate(), note: '' } }), []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (activeTab !== 'cycle-expenses' || expenseEditor || onboardingOpen || tourOpen || domain.readOnly) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== 'n') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.getAttribute('role') === 'combobox')) return;
+      event.preventDefault();
+      startExpense();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTab, expenseEditor, onboardingOpen, tourOpen, domain.readOnly, startExpense]);
   const editExpense = (item: ExpenseOccurrence) => {
     const groupsMap = getBudgetGroupsMap(domain.state);
     if (item.nature !== 'avulso' || !isExpenseNatureCompatible(item.group, 'avulso', groupsMap)) return;
@@ -147,7 +159,7 @@ const Index = () => {
 
       <main className="container space-y-5 pb-24 pt-4 sm:space-y-6 sm:pb-8 sm:pt-6">
         {/* Barra superior: Seletor de ciclo + Segmented Control (Desktop) + Nova despesa */}
-        <div className="sticky top-0 z-20 flex flex-col gap-3 bg-background/90 py-2.5 backdrop-blur-sm sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-border/50 bg-background/95 py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
           <div className="sm:justify-self-start">
             <CycleSelector cycle={cycle} onNavigate={navigateCycle} />
           </div>
@@ -181,7 +193,7 @@ const Index = () => {
             {activeTab === 'cycle-expenses' && (
               <Button
                 data-tour="new-expense-btn"
-                className="h-11 w-full gap-2 rounded-xl shadow-sm sm:w-auto"
+                className="fixed bottom-20 right-4 z-30 h-12 gap-2 rounded-full px-5 shadow-lg sm:static sm:bottom-auto sm:right-auto sm:z-auto sm:h-11 sm:w-auto sm:rounded-xl sm:px-4 sm:shadow-sm"
                 disabled={domain.readOnly}
                 onClick={() => startExpense()}
               >
@@ -200,6 +212,7 @@ const Index = () => {
               periodLabel={periods.cycle.label}
               readOnly={cyclePlanning.readOnly || domain.readOnly}
               overview={overview}
+              onGoToPlanning={() => setActiveTab('planning')}
             />
             <CycleExpenses
               key={cycle.id}

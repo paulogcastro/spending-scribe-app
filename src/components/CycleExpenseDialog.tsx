@@ -39,6 +39,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
 
   type FieldErrors = Partial<Record<'amount' | 'categoryId' | 'paymentMethodId', string>>;
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [keepOpenOnSave, setKeepOpenOnSave] = useState(false);
   const change = (updates: Partial<ManualExpenseInput>) => {
     if (!editor) return;
     setErrors(current => {
@@ -156,7 +157,26 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 });
               })) {
                 toast.success(id ? 'Despesa atualizada.' : 'Despesa salva.');
-                onClose();
+                if (keepOpenOnSave && !id && nature === 'avulso') {
+                  setKeepOpenOnSave(false);
+                  // DEC-005: limpa classificação para exigir escolha explícita em cada novo lançamento
+                  onChange({
+                    ...editor,
+                    input: {
+                      description: '',
+                      amount: 0,
+                      categoryId: '',
+                      paymentMethodId: '',
+                      date: input.date,
+                      note: '',
+                    },
+                  });
+                } else {
+                  setKeepOpenOnSave(false);
+                  onClose();
+                }
+              } else {
+                setKeepOpenOnSave(false);
               }
             }}
           >
@@ -401,9 +421,22 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
               <Input className="h-11" id="cycle-expense-note" value={editor.input.note ?? ''} onChange={event => change({ note: event.target.value })} />
             </div>
 
-            <DialogFooter className="form-actions">
+            <DialogFooter className="form-actions sticky bottom-0 bg-card pb-1">
               <Button className="h-11" type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-              <Button className="h-11" type="submit" disabled={domain.readOnly}>Salvar despesa</Button>
+              {!editor.id && nature === 'avulso' && (
+                <Button
+                  className="h-11"
+                  type="submit"
+                  variant="secondary"
+                  disabled={domain.readOnly}
+                  onClick={() => setKeepOpenOnSave(true)}
+                >
+                  Salvar e lançar outra
+                </Button>
+              )}
+              <Button className="h-11" type="submit" disabled={domain.readOnly} onClick={() => setKeepOpenOnSave(false)}>
+                Salvar despesa
+              </Button>
             </DialogFooter>
           </form>
         )}

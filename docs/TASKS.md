@@ -41,14 +41,14 @@
   - Contas existentes com `diarias.color === 'red'` migram para `'emerald'` na primeira carga e não são revertidas se o usuário escolher `'red'` manualmente depois.
   - Backups v3 existentes continuam válidos e restauráveis.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor)*
-- **Validação:** *(a preencher pelo executor + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
 ### `TASK-FE-001` — Pacote restante de UX P1 na tela *Despesas*
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(aguardando aprovação do usuário para iniciar; a parte visual de `F1` pode consumir `TASK-BE-001` após entrega ou ser feita em seguida)*
+- **Status:** `Concluída`
 - **Dependências:** merge da branch `fix/offline-sync-and-type-hardening` em `main` (e `TASK-BE-001` para acionar a migração one-shot de `F1`)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-002`, `DEC-004`, `DEC-005`, `DEC-006`
@@ -69,8 +69,8 @@
   - Todos os itens listados atendidos em desktop e mobile (`320px+`, modo claro e escuro) usando tokens semânticos.
   - `DEC-004`, `DEC-005` e `DEC-006` preservados.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor)*
-- **Validação:** *(a preencher pelo executor + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
@@ -85,8 +85,8 @@
   - `npx eslint tailwind.config.ts` retorna `0` erros.
   - `npm run build` gera o CSS normalmente sem regressão visual.
   - Atualizar nota de linter preexistente (abrir observação em `docs/CHANGELOG-AGENTES.md` para a Arquitetura ajustar `AGENTS.md`).
-- **Branch/PR:** *(a preencher pelo executor)*
-- **Validação:** *(a preencher pelo executor + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
@@ -101,8 +101,8 @@
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
   - Transições entre abas e abertura de modais sem quebra nem flicker brusco.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor)*
-- **Validação:** *(a preencher pelo executor + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
