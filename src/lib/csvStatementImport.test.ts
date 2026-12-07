@@ -404,3 +404,205 @@ test('addManualExpense (origin), addCommitment (firstInstallment) e importExpens
   assert.deepEqual(base.cycles, {});
   assert.deepEqual(base.installmentDefinitions, {});
 });
+
+test('importExpensesBatch suporta lote misto avulso + recorrente + parcelado com atomicidade, idempotência e projeção', () => {
+  const base = createExpenseDomainState();
+  const targetCycleId = '2026-11-04';
+
+  const imported = importExpensesBatch(base, targetCycleId, [
+    {
+      mode: 'avulso',
+      description: 'PADARIA BOM DIA',
+      amount: 25.9,
+      group: 'diarias',
+      categoryId: 'category-alimentacao',
+      paymentMethodId: 'payment-pix',
+      date: '2026-11-05',
+    },
+    {
+      mode: 'recorrente',
+      description: 'NETFLIX',
+      amount: 55.9,
+      group: 'fixos',
+      categoryId: 'category-assinaturas',
+      paymentMethodId: 'payment-credito',
+      date: '2026-11-10',
+      dayOfMonth: 10,
+    },
+    {
+      mode: 'parcelado',
+      description: 'MERCADO LIVRE',
+      amount: 149.9,
+      group: 'parcelados',
+      categoryId: 'category-outros',
+      paymentMethodId: 'payment-credito',
+      date: '2026-11-12',
+      firstInstallment: 3,
+      totalInstallments: 10,
+    },
+  ]);
+
+  const items = imported.cycles[targetCycleId];
+  assert.equal(items.length, 3);
+  const recurringDefs = Object.values(imported.recurringDefinitions);
+  assert.equal(recurringDefs.length, 1);
+  assert.equal(recurringDefs[0].group, 'fixos');
+  assert.equal(recurringDefs[0].dayOfMonth, 10);
+  assert.equal(recurringDefs[0].startDate, targetCycleId);
+  assert.equal(recurringDefs[0].active, true);
+  assert.equal(recurringDefs[0].status, 'ativa');
+
+  const recOccurrence = items.find(item => item.nature === 'recorrente');
+  assert.equal(recOccurrence?.id, `commitment:${recurringDefs[0].id}:${targetCycleId}`);
+  assert.equal(recOccurrence?.definitionId, recurringDefs[0].id);
+  assert.equal(recOccurrence?.origin, 'importacao');
+  assert.equal(recOccurrence?.date, '2026-11-10');
+
+  // Idempotência no ciclo destino
+  assert.equal(generateCycleCommitments(imported, targetCycleId, targetCycleId).cycles[targetCycleId].length, 3);
+  assert.equal(materializePendingCommitments(imported, targetCycleId, targetCycleId).cycles[targetCycleId].length, 3);
+
+  // Ciclo seguinte projeta recorrência + parcela 4/10 sem persistir
+  const nextCycleId = adjacentCycle(targetCycleId, 1).id;
+  const nextPlanned = plannedCommitments(imported, nextCycleId);
+  assert.equal(nextPlanned.length, 2);
+  const nextRec = nextPlanned.find(item => item.nature === 'recorrente');
+  const nextInst = nextPlanned.find(item => item.nature === 'parcelado');
+  assert.equal(nextRec?.description, 'NETFLIX');
+  assert.equal(nextRec?.date, '2026-12-10');
+  assert.deepEqual(nextInst?.installment, { number: 4, total: 10 });
+  assert.equal(imported.cycles[nextCycleId], undefined);
+
+  // Backup v3 com recorrência importada continua válido e restaurável
+  const cycle = createFinancialCycle(targetCycleId);
+  const storage = memoryStorage({
+    [CYCLE_STORAGE_KEY]: JSON.stringify({ version: 1, selectedCycleId: targetCycleId, cycles: { [targetCycleId]: cycle }, startDay: 4 }),
+    [PLANNING_STORAGE_KEY]: JSON.stringify({ version: 1, plans: { [targetCycleId]: createEmptyPlanning(targetCycleId) } }),
+    [EXPENSE_DOMAIN_STORAGE_KEY]: JSON.stringify(imported),
+  });
+  const backup = buildBackup(storage, {});
+  const restored = memoryStorage();
+  applyBackup(restored, backup);
+  assert.deepEqual(JSON.parse(restored.getItem(EXPENSE_DOMAIN_STORAGE_KEY)!), imported);
+
+  // Rejeição atômica: grupo incompatível (diarias) e dayOfMonth inválido (0, 32, 1.5)
+  const validAvulso = {
+    mode: 'avulso' as const,
+    description: 'Não deve ser gravado',
+    amount: 30,
+    group: 'diarias',
+    categoryId: 'category-alimentacao',
+    paymentMethodId: 'payment-pix',
+    date: '2026-11-05',
+  };
+  assert.throws(() => importExpensesBatch(base, targetCycleId, [
+    validAvulso,
+    {
+      mode: 'recorrente',
+      description: 'Incompatível com diarias',
+      amount: 40,
+      group: 'diarias',
+      categoryId: 'category-assinaturas',
+      paymentMethodId: 'payment-credito',
+      date: '2026-11-10',
+      dayOfMonth: 10,
+    },
+  ]));
+  for (const invalidDay of [0, 32, 1.5]) {
+    assert.throws(() => importExpensesBatch(base, targetCycleId, [
+      validAvulso,
+      {
+        mode: 'recorrente',
+        description: 'Dia inválido',
+        amount: 40,
+        group: 'fixos',
+        categoryId: 'category-assinaturas',
+        paymentMethodId: 'payment-credito',
+        date: '2026-11-10',
+        dayOfMonth: invalidDay,
+      },
+    ]));
+  }
+  assert.deepEqual(base.cycles, {});
+  assert.deepEqual(base.recurringDefinitions, {});
+  assert.deepEqual(base.installmentDefinitions, {});
+});
+
+test('buildImportCandidates preenche suggestedNature (avulso, recorrente e parcelado) pelo histórico ativo', () => {
+  let domain = createExpenseDomainState();
+  domain = importExpensesBatch(domain, '2026-10-04', [
+    {
+      mode: 'recorrente',
+      description: 'NETFLIX',
+      amount: 55.9,
+      group: 'fixos',
+      categoryId: 'category-assinaturas',
+      paymentMethodId: 'payment-credito',
+      date: '2026-10-10',
+      dayOfMonth: 10,
+    },
+    {
+      mode: 'avulso',
+      description: 'PADARIA CENTRAL',
+      amount: 18,
+      group: 'diarias',
+      categoryId: 'category-alimentacao',
+      paymentMethodId: 'payment-pix',
+      date: '2026-10-11',
+    },
+    {
+      mode: 'parcelado',
+      description: 'MAGALU',
+      amount: 120,
+      group: 'parcelados',
+      categoryId: 'category-outros',
+      paymentMethodId: 'payment-credito',
+      date: '2026-10-12',
+      firstInstallment: 1,
+      totalInstallments: 6,
+    },
+  ]);
+
+  // Histórico cuja categoria será desativada: não deve sugerir grupo, categoria nem natureza
+  domain = importExpensesBatch(domain, '2026-10-04', [{
+    mode: 'recorrente',
+    description: 'CLUBE INATIVO',
+    amount: 99,
+    group: 'fixos',
+    categoryId: 'category-lazer',
+    paymentMethodId: 'payment-credito',
+    date: '2026-10-15',
+    dayOfMonth: 15,
+  }]);
+  domain = deactivateExpenseCatalogRecord(domain, 'categories', 'category-lazer');
+
+  const parsed = parseBankCsvStatement([
+    'Data,Lançamento,Categoria,Tipo,Valor',
+    '10/11/2026,NETFLIX,Assinaturas,Compra à vista,"R$\u00A055,90"',
+    '11/11/2026,PADARIA CENTRAL,Alimentação,Compra à vista,"R$\u00A020,00"',
+    '12/11/2026,MAGALU,Compras,Parcela 2/6,"R$\u00A0120,00"',
+    '15/11/2026,CLUBE INATIVO,Lazer,Compra à vista,"R$\u00A099,00"',
+    '16/11/2026,NOVO SERVICO,Outros,Compra à vista,"R$\u00A045,00"',
+  ].join('\n'));
+
+  const candidates = buildImportCandidates(parsed.rows, domain, '2026-11-04');
+  assert.equal(candidates.length, 5);
+
+  assert.equal(candidates[0].suggestedGroup, 'fixos');
+  assert.equal(candidates[0].suggestedCategoryId, 'category-assinaturas');
+  assert.equal(candidates[0].suggestedNature, 'recorrente');
+
+  assert.equal(candidates[1].suggestedGroup, 'diarias');
+  assert.equal(candidates[1].suggestedCategoryId, 'category-alimentacao');
+  assert.equal(candidates[1].suggestedNature, 'avulso');
+
+  assert.equal(candidates[2].suggestedGroup, 'parcelados');
+  assert.equal(candidates[2].suggestedCategoryId, 'category-outros');
+  assert.equal(candidates[2].suggestedNature, 'parcelado');
+
+  assert.equal(candidates[3].suggestedGroup, undefined);
+  assert.equal(candidates[3].suggestedCategoryId, undefined);
+  assert.equal(candidates[3].suggestedNature, undefined);
+
+  assert.equal(candidates[4].suggestedNature, undefined);
+});

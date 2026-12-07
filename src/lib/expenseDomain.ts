@@ -584,6 +584,18 @@ export type ImportExpenseBatchItem =
       origin?: ExpenseOrigin;
     }
   | {
+      mode: 'recorrente';
+      description: string;
+      amount: number;
+      group: string;
+      categoryId: string;
+      paymentMethodId: string;
+      date: string;
+      dayOfMonth: number;
+      note?: string;
+      origin?: ExpenseOrigin;
+    }
+  | {
       mode: 'parcelado';
       description: string;
       amount: number;
@@ -607,6 +619,7 @@ export function importExpensesBatch(
 
   const groupsMap = getBudgetGroupsMap(state);
   const newOccurrences: ExpenseOccurrence[] = [];
+  const newRecurring: Record<string, RecurringDefinition> = {};
   const newInstallments: Record<string, InstallmentDefinition> = {};
 
   for (const item of items) {
@@ -633,6 +646,44 @@ export function importExpensesBatch(
         amount: item.amount,
         group: item.group,
         nature: 'avulso',
+        categoryId: item.categoryId,
+        paymentMethodId: item.paymentMethodId,
+        date: item.date,
+        origin,
+        ...(note ? { note } : {}),
+      });
+      continue;
+    }
+
+    if (item.mode === 'recorrente') {
+      if (!groupsMap[item.group] || !groupsMap[item.group].active || !isExpenseNatureCompatible(item.group, 'recorrente', groupsMap)) {
+        throw new Error('Este grupo não aceita despesas recorrentes.');
+      }
+      if (!Number.isInteger(item.dayOfMonth) || item.dayOfMonth < 1 || item.dayOfMonth > 31) {
+        throw new Error('O dia do mês deve estar entre 1 e 31.');
+      }
+      const recordId = crypto.randomUUID();
+      newRecurring[recordId] = {
+        id: recordId,
+        description,
+        amount: item.amount,
+        group: item.group,
+        categoryId: item.categoryId,
+        paymentMethodId: item.paymentMethodId,
+        active: true,
+        status: 'ativa',
+        startDate: targetCycleId,
+        dayOfMonth: item.dayOfMonth,
+        ...(note ? { note } : {}),
+      };
+      newOccurrences.push({
+        id: `commitment:${recordId}:${targetCycleId}`,
+        cycleId: targetCycleId,
+        definitionId: recordId,
+        description,
+        amount: item.amount,
+        group: item.group,
+        nature: 'recorrente',
         categoryId: item.categoryId,
         paymentMethodId: item.paymentMethodId,
         date: item.date,
@@ -692,6 +743,10 @@ export function importExpensesBatch(
     cycles: {
       ...state.cycles,
       [targetCycleId]: [...newOccurrences, ...(state.cycles[targetCycleId] ?? [])],
+    },
+    recurringDefinitions: {
+      ...state.recurringDefinitions,
+      ...newRecurring,
     },
     installmentDefinitions: {
       ...state.installmentDefinitions,
