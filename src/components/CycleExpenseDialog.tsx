@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,7 +37,26 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
   const selectedGroupRecord = orderedGroups.find(g => g.id === editor?.group);
   const allowedNatures = selectedGroupRecord?.allowedNatures ?? ['avulso'];
 
-  const change = (updates: Partial<ManualExpenseInput>) => { if (editor) onChange({ ...editor, input: { ...editor.input, ...updates } }); };
+  type FieldErrors = Partial<Record<'amount' | 'categoryId' | 'paymentMethodId', string>>;
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const change = (updates: Partial<ManualExpenseInput>) => {
+    if (!editor) return;
+    setErrors(current => {
+      const next = { ...current };
+      for (const key of Object.keys(updates)) delete next[key as keyof FieldErrors];
+      return next;
+    });
+    onChange({ ...editor, input: { ...editor.input, ...updates } });
+  };
+  const natureOptions = ([['avulso', 'Avulsa'], ['recorrente', 'Recorrente'], ['parcelado', 'Parcelada']] as const)
+    .filter(([value]) => orderedGroups.some(g => g.allowedNatures.includes(value)));
+  // Ao escolher um tipo que o grupo atual não aceita, move para o primeiro grupo compatível.
+  const pickNature = (value: 'avulso' | CommitmentKind) => {
+    if (!editor) return;
+    const keep = orderedGroups.find(g => g.id === editor.group && g.allowedNatures.includes(value));
+    const target = keep ?? orderedGroups.find(g => g.allowedNatures.includes(value));
+    if (target) onChange({ ...editor, group: target.id, nature: value });
+  };
   const rawNature = editor && !editor.id ? editor.nature ?? allowedNatures[0] : 'avulso';
   const nature: 'avulso' | CommitmentKind = allowedNatures.includes(rawNature) ? rawNature : allowedNatures[0];
   const schedule = editor?.schedule ?? { startCycleId: cycleId, dayOfMonth: 5, totalInstallments: 2 };
@@ -57,6 +77,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
 
   useEffect(() => {
     if (!editor) {
+      setErrors({});
       setTotalAmount(0);
       setLastEditedAmount('total');
       return;
@@ -97,7 +118,8 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
 
   return (
     <Dialog open={editor !== null} onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      {/* Sem foco automático: o teclado só abre quando a pessoa toca em um campo */}
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" onOpenAutoFocus={event => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{editor?.id ? 'Editar despesa' : 'Nova despesa'}</DialogTitle>
           <DialogDescription>
@@ -110,6 +132,16 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
             onSubmit={event => {
               event.preventDefault();
               const { id, group, input } = editor;
+              const found: FieldErrors = {};
+              if (!(input.amount > 0)) found.amount = 'Informe um valor maior que R$ 0,00.';
+              if (!input.categoryId) found.categoryId = 'Selecione uma categoria.';
+              if (!input.paymentMethodId) found.paymentMethodId = 'Selecione a forma de pagamento.';
+              if (Object.keys(found).length) {
+                setErrors(found);
+                const first = found.amount ? 'cycle-expense-amount' : found.categoryId ? 'cycle-expense-category' : 'cycle-expense-payment';
+                document.getElementById(first)?.focus();
+                return;
+              }
               if (domain.mutate(state => {
                 if (id) return updateManualExpense(state, cycleId, id, input);
                 if (nature === 'avulso') return addManualExpense(state, cycleId, group, input);
@@ -122,10 +154,20 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                   group,
                   ...schedule,
                 });
-              })) onClose();
+              })) {
+                toast.success(id ? 'Despesa atualizada.' : 'Despesa salva.');
+                onClose();
+              }
             }}
           >
-            {/* 1. O que é */}
+            {/* 1. Valor (avulsa) e descrição primeiro: é o que se digita no celular */}
+            {nature === 'avulso' && (
+              <div className="form-wide space-y-2">
+                <Label htmlFor="cycle-expense-amount">Valor</Label>
+                <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} aria-invalid={Boolean(errors.amount)} />
+                {errors.amount && <p role="alert" className="text-xs text-destructive">{errors.amount}</p>}
+              </div>
+            )}
             <div className="form-wide">
               <Label htmlFor="cycle-expense-description">Descrição</Label>
               <Input
@@ -135,12 +177,31 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 placeholder="Ex.: Supermercado, Notebook, Internet"
                 value={editor.input.description}
                 onChange={event => change({ description: event.target.value })}
-                autoFocus
               />
             </div>
 
-            {/* 2. Onde entra (Grupo + Tipo) */}
-            <div className={!editor.id && allowedNatures.length > 1 ? 'space-y-2' : 'form-wide space-y-2'}>
+            {/* 2. Tipo sempre visível; o grupo compatível é escolhido automaticamente */}
+            {!editor.id && natureOptions.length > 1 && (
+              <div className="form-wide space-y-2">
+                <Label id="cycle-expense-nature-label">Tipo de despesa</Label>
+                <div role="radiogroup" aria-labelledby="cycle-expense-nature-label" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-secondary/50 p-1">
+                  {natureOptions.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={nature === value}
+                      onClick={() => pickNature(value)}
+                      className={`h-10 rounded-lg text-sm font-medium transition-colors ${nature === value ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="form-wide space-y-2">
               <Label htmlFor="cycle-expense-group">Grupo</Label>
               <Select
                 disabled={Boolean(editor.id)}
@@ -152,7 +213,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                   onChange({ ...editor, group: target.id, nature: nextNature });
                 }}
               >
-                <SelectTrigger className="h-11" id="cycle-expense-group"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11" id="cycle-expense-group" aria-label="Grupo"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {orderedGroups.map(item => (
                     <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
@@ -161,32 +222,11 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
               </Select>
             </div>
 
-            {!editor.id && allowedNatures.length > 1 && (
-              <div className="space-y-2">
-                <Label htmlFor="cycle-expense-nature">Tipo de despesa</Label>
-                <Select
-                  value={nature}
-                  onValueChange={value => {
-                    if (value === 'avulso' || value === 'recorrente' || value === 'parcelado') {
-                      onChange({ ...editor, nature: value });
-                    }
-                  }}
-                >
-                  <SelectTrigger className="h-11" id="cycle-expense-nature"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {allowedNatures.includes('avulso') && <SelectItem value="avulso">Avulsa</SelectItem>}
-                    {allowedNatures.includes('recorrente') && <SelectItem value="recorrente">Recorrente</SelectItem>}
-                    {allowedNatures.includes('parcelado') && <SelectItem value="parcelado">Parcelada</SelectItem>}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
             {/* 3. Classificação (Categoria + Forma de pagamento) */}
             <div className="space-y-2">
               <Label htmlFor="cycle-expense-category">Categoria</Label>
               <Select value={editor.input.categoryId} onValueChange={categoryId => change({ categoryId })}>
-                <SelectTrigger className="h-11" id="cycle-expense-category"><SelectValue placeholder="Selecionar categoria" /></SelectTrigger>
+                <SelectTrigger className="h-11" id="cycle-expense-category" aria-label="Categoria" aria-invalid={Boolean(errors.categoryId)}><SelectValue placeholder="Selecionar categoria" /></SelectTrigger>
                 <SelectContent>
                   {Object.values(domain.state.categories)
                     .filter(item => item.active || item.id === editingItem?.categoryId)
@@ -195,12 +235,13 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                     ))}
                 </SelectContent>
               </Select>
+              {errors.categoryId && <p role="alert" className="text-xs text-destructive">{errors.categoryId}</p>}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="cycle-expense-payment">Forma de pagamento</Label>
               <Select value={editor.input.paymentMethodId} onValueChange={paymentMethodId => change({ paymentMethodId })}>
-                <SelectTrigger className="h-11" id="cycle-expense-payment"><SelectValue placeholder="Selecionar pagamento" /></SelectTrigger>
+                <SelectTrigger className="h-11" id="cycle-expense-payment" aria-label="Forma de pagamento" aria-invalid={Boolean(errors.paymentMethodId)}><SelectValue placeholder="Selecionar pagamento" /></SelectTrigger>
                 <SelectContent>
                   {Object.values(domain.state.paymentMethods)
                     .filter(item => item.active || item.id === editingItem?.paymentMethodId)
@@ -209,27 +250,23 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                     ))}
                 </SelectContent>
               </Select>
+              {errors.paymentMethodId && <p role="alert" className="text-xs text-destructive">{errors.paymentMethodId}</p>}
             </div>
 
             {/* 4. Valores e prazo conforme a natureza */}
             {nature === 'avulso' && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="cycle-expense-amount">Valor</Label>
-                  <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cycle-expense-date">Data</Label>
-                  <Input className="h-11" id="cycle-expense-date" type="date" required value={editor.input.date} onChange={event => change({ date: event.target.value })} />
-                </div>
-              </>
+              <div className="space-y-2">
+                <Label htmlFor="cycle-expense-date">Data</Label>
+                <Input className="h-11" id="cycle-expense-date" type="date" required value={editor.input.date} onChange={event => change({ date: event.target.value })} />
+              </div>
             )}
 
             {nature === 'recorrente' && (
               <>
                 <div className="space-y-2">
                   <Label htmlFor="cycle-expense-amount">Valor por ciclo</Label>
-                  <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} required />
+                  <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} aria-invalid={Boolean(errors.amount)} />
+                  {errors.amount && <p role="alert" className="text-xs text-destructive">{errors.amount}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="cycle-expense-count">Dia do vencimento</Label>
@@ -351,8 +388,9 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                     id="cycle-expense-amount"
                     value={editor.input.amount}
                     onChange={handleInstallmentAmountChange}
-                    required
+                    aria-invalid={Boolean(errors.amount)}
                   />
+                  {errors.amount && <p role="alert" className="text-xs text-destructive">{errors.amount}</p>}
                 </div>
               </>
             )}
