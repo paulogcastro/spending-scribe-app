@@ -14,6 +14,7 @@
 | DEC-005 | Classificação explícita em *Nova despesa* sem defaults automáticos (`F4`) | Aceita | 2026-12-06 |
 | DEC-006 | Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`) | Aceita | 2026-12-06 |
 | DEC-007 | Fila oficial de tarefas (`docs/TASKS.md`) e divisão de responsabilidades com skills | Aceita | 2026-12-07 |
+| DEC-008 | Rodada única de UX P2 da tela *Despesas* (`TASK-FE-003`), remoção do accordion (`F10`) e sem novas dependências (`F19`) | Aceita | 2026-12-07 |
 
 ---
 
@@ -83,10 +84,20 @@
   - Nenhuma tarefa inicia sem aprovação do usuário e nenhuma é concluída sem passar nas validações obrigatórias (`npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build`).
 - **Consequências:** separa planejamento/arquitetura de execução, evita conflitos no diretório local compartilhado e mantém rastreabilidade sem duplicar relatórios longos.
 
+## DEC-008 — Rodada única de UX P2 da tela *Despesas* (`TASK-FE-003`), remoção do accordion (`F10`) e sem novas dependências (`F19`)
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** concluídos `TASK-BE-001` (PR #24) e `TASK-FE-001` (PR #25), todos os 11 itens P1 da crítica da tela *Despesas* foram entregues. Restam 14 achados P2 puramente de interface/acessibilidade (`F10`–`F19`, `F26`–`F29`), com zero impacto em domínio puro, persistência ou Supabase.
+- **Decisão:**
+  - Priorizar uma rodada única de **UX P2 da tela *Despesas*** (`TASK-FE-003`) **antes** do code-splitting (`TASK-FE-002`) e da Automação Android (`TASK-ARQ-001`), ajustando a ordem prática da `DEC-002`.
+  - **F10 (Aprovado):** remover o accordion redundante *Metas por grupo* em `CycleOverview.tsx`, passando a exibir o percentual (`%`) da meta e o valor restante diretamente no cabeçalho de cada grupo em `CycleExpenses.tsx`.
+  - **F19 (Restrição técnica):** implementar ajuda contextual de *Saldo vs Limite* e papel da *Data* usando disclosure/dialog leve com os primitives já presentes no projeto — **sem** instalar novas dependências (ex.: `@radix-ui/react-popover`).
+  - **F16 (Restrição de domínio):** o seletor de ciclos formatados que substitui `<input type="month">` deve respeitar o `startDay` configurável (`cycleIdForMonth(yearMonth, startDay)`) sem restringir ciclos válidos nem mover ocorrências pela data da compra.
+- **Consequências:** fecha o polimento principal da tela mais usada do app em uma entrega coesa, mantendo o `package.json` enxuto e as regras financeiras intactas.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
 - **Lint raiz:** erro `@typescript-eslint/no-require-imports` em `tailwind.config.ts:114` (planejado para etapa 4 da `DEC-002`).
-- **Bundle inicial:** `dist/assets/index-*.js` com ~805 kB (code-splitting planejado para etapa 4 da `DEC-002`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~809 kB (code-splitting planejado para `TASK-FE-002`, após `TASK-FE-003`).
 - *(Resolvidas em 2026-12-07 na branch `fix/offline-sync-and-type-hardening`: 10 erros de `tsconfig.app.json` corrigidos e hipótese `D7` descartada com prova em teste unitário em `cycleOverview.test.ts`.)*

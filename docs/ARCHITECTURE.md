@@ -1,13 +1,13 @@
 # DinDin Flow — Arquitetura Atual
 
 > **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
-> **Última auditoria verificada no código:** 2026-12-07 (branch `fix/offline-sync-and-type-hardening`).
+> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `72e2385` após PRs #23, #24 e #25).
 
 ## 1. Visão Geral
 
 O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local-first híbrida**:
 
-- **Domínio puro (`src/lib/*`):** toda regra matemática financeira, validação Zod, ciclos civis locais, compromissos e backups vivem em funções puras sem dependência de DOM/React, cobertas por 120 testes unitários (`npm test`).
+- **Domínio puro (`src/lib/*`):** toda regra matemática financeira, validação Zod, ciclos civis locais, compromissos e backups vivem em funções puras sem dependência de DOM/React, cobertas por 126 testes unitários (`npm test`).
 - **Camada de estado (`src/hooks/*`):** hooks React finos leem/gravam chaves versionadas no `localStorage` e bloqueiam mutações (`readOnly`) se detectarem corrupção na leitura inicial.
 - **Interface (`src/pages/*`, `src/components/*`):** React 18, Tailwind CSS, shadcn/ui (Radix) e Sonner em uma tela principal (`/` em `src/pages/Index.tsx`) dividida em 3 abas (*Despesas*, *Planejamento*, *Configurações*), responsiva a partir de 320 px.
 - **Nuvem opcional (`Supabase`):** quando `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` estão configuradas, `useCloudAuth` exige autenticação (e-mail/senha ou Google OAuth) e sincroniza os 3 snapshots JSON locais com `public.user_finance_data` (RLS por `auth.uid()`). Sem variáveis de ambiente, o app funciona 100% local.
@@ -38,6 +38,7 @@ O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local
 - `spending-scribe-expense-domain-corrupted-backup`: cópia de contingência ao recuperar domínio corrompido via backup v3.
 - `dindin-cloud-dirty-v1`: pendência local de sincronização offline (`{ userId, baseUpdatedAt, markedAt }`), limpa após sync bem-sucedido ou troca de usuário/logout.
 - `dindin-cloud-conflict-backup-v1`: cópia de contingência do snapshot local caso um push offline conflite com edição mais recente de outro dispositivo.
+- `dindin-migrated-diarias-color-v1`: flag one-shot da migração de cor padrão de `Gastos diários` (`red` → `emerald`, `DEC-004`), limpa em `clearLocalFinanceSession()`.
 - `dindin-cloud-last-user-id`, `dindin-onboarding-done-v1`, `dindin-tour-done-v1`: controle de sessão/onboarding.
 
 ### Chaves no `sessionStorage`
@@ -63,13 +64,13 @@ Tabela única `public.user_finance_data`:
 ## 5. Validação e Qualidade
 
 - **Tipagem:** `npx tsc -p tsconfig.app.json --noEmit` (**0 erros**; atenção: `npx tsc --noEmit` sem `-p` não verifica `src/` porque `tsconfig.json` tem `"files": []`).
-- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **123 testes passando**).
+- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **126 testes passando**).
 - **Lint:** `npx eslint` nos arquivos modificados (0 erros em `src/`; erro preexistente conhecido apenas em `tailwind.config.ts:114` e 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
-- **Build:** `npm run build` (bundle JS atual de ~805 kB em chunk único).
+- **Build:** `npm run build` (bundle JS atual de ~809 kB em chunk único).
 
 ## 6. Riscos e Dívidas Técnicas Conhecidos
 
-- **[Performance] Bundle único (~805 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx`.
+- **[Performance] Bundle único (~809 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx`.
 - **[Lint raiz]** erro `@typescript-eslint/no-require-imports` em `tailwind.config.ts:114`.
 - **[Escalabilidade futura]** Documento único em `user_finance_data` envia o snapshot completo a cada sync (adequado para uso pessoal/familiar; exige revisão caso haja alta concorrência multi-dispositivo).
 - **[Manutenibilidade]** `src/lib/expenseDomain.ts` (873 linhas) e `src/components/CyclePlanningSection.tsx` (~38 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.

@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (branch `feat/despesas-lancamento-rapido` / PR #22 sobre `main` pós-PR #21; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002`).
+> Última atualização: Dezembro/2026 (`main` pós-PRs #23, #24 e #25; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008`).
 
 ## Concluído
 
@@ -28,18 +28,19 @@
 
 ## Próximos Passos (Backlog Priorizado — ver `docs/DECISIONS.md`)
 
-### 1. Melhorias de UX P1 na tela *Despesas* *(prioridade imediata — `DEC-002`)*
-- [x] **Modal *Nova despesa* rápido e acessível (commits `847b791` / `9ef885d`):** valor (avulsa) e descrição no topo, seletor `Tipo de despesa` sempre visível respeitando `allowedNatures` (`F5` / `DEC-006`), validação inline com foco (`F2`), `aria-label` nos selects do modal (`F24` parcial), `toast.success` ao salvar/editar (`F9` parcial) e abertura sem teclado automático no mobile.
-- [ ] **Pacote restante de UX P1 (Frontend):** banner/CTA no estado sem planejamento (`F3`), FAB na zona do polegar no mobile (`F6`), rótulos claros para `Antecipar`/`Editar`/`Suspender`/`Encerrar` e antecipação direto no card (`F7`), contraste WCAG AA nos tokens HSL (`F8`), feedback + `Desfazer` (5s) ao excluir avulsa (`F9`), `aria-label` nos selects restantes (`F24`), correção de quebra de valor em `320px` (`F25`), cores de `Gastos diários` e barras semânticas (`F1` conforme `DEC-004`), mantendo classificação explícita sem defaults automáticos (`DEC-005`).
+### 1. Melhorias de UX na tela *Despesas* *(prioridade imediata — `DEC-002` / `DEC-008`)*
+- [x] **Modal *Nova despesa* rápido e acessível (PR #22):** valor (avulsa) e descrição no topo, seletor `Tipo de despesa` sempre visível respeitando `allowedNatures` (`F5` / `DEC-006`), validação inline com foco (`F2`), `aria-label` nos selects do modal (`F24` parcial), `toast.success` ao salvar/editar (`F9` parcial) e abertura sem teclado automático no mobile.
+- [x] **Pacote restante de UX P1 (`TASK-BE-001` PR #24 + `TASK-FE-001` PR #25):** banner/CTA no estado sem planejamento (`F3`), FAB na zona do polegar no mobile (`F6`), rótulos claros para `Antecipar`/`Editar`/`Suspender`/`Encerrar` e antecipação direto no card (`F7`), contraste WCAG AA nos tokens HSL (`F8`), feedback + `Desfazer` (5s) ao excluir avulsa (`F9`), `aria-label` nos selects restantes (`F24`), correção de quebra de valor em `320px` (`F25`), `Salvar e lançar outra` + atalho `N` (`F4` respeitando `DEC-005`), e cor padrão `'emerald'` + migração one-shot + barras semânticas (`F1` / `DEC-004`).
+- [ ] **Pacote completo de UX P2 (`TASK-FE-003` / `DEC-008`):** remoção do accordion duplicado `Metas por grupo` (`F10`), unificação de barras (`F11`), correção de truncamentos/alvos `44px` no mobile (`F12`, `F13`), sub-views em `CycleCommitments` + atalho `Atual` (`F14`), eliminação de formulário duplicado de parcelamento (`F15`), seletor real de ciclos (`F16`), escopo acessível em edição de parcelas (`F17`), refinamentos no relatório (`F18`, `F27`), ajuda contextual sem novas dependências (`F19`) e higiene tipográfica/viewport (`F26`, `F28`, `F29`).
 
-### 2. Confiabilidade e Performance *(estabilização do núcleo — logo após UX P1)*
+### 2. Confiabilidade e Performance *(estabilização do núcleo — após UX P2)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
 - [x] **Limpeza de código legado órfão e dependências sem uso:** removidos 60 arquivos órfãos (~6,1 mil linhas, incluindo telas mensais antigas, `useFinances`, `useExpenses` e componentes UI não utilizados), 3 providers ociosos e 33 dependências sem uso no `package.json`.
 - [x] **Sincronização atômica na nuvem e correções de auditoria:** update otimista com trigger `updated_at` no Supabase, sync pós-reload de `startDay`/backup, correção de parcelamento em *Nova despesa*, proteção de seletores de mês e testes unitários em `src/lib/cloudSync.test.ts`.
 - [x] **Padronização da suíte de testes:** `tsx` adicionado em `devDependencies` com script `npm test` (commit `9ef885d`).
-- [x] **Blindagem de sincronização offline (`DEC-003`):** marcador persistido de pendência local (`dindin-cloud-dirty-v1`), retry automático ao voltar `online`/foco/reabertura, cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) e testes em `cloudSync.test.ts`.
-- [x] **Tipagem limpa (`tsconfig.app.json`) e verificação de `D7`:** exportado `ExpenseNature`, resolvido narrowing de `SaveCloudResult` (0 erros em `npx tsc -p tsconfig.app.json --noEmit`) e comprovado por teste em `cycleOverview.test.ts` que grupos excluídos/customizados preservam submetas sem distorção.
-- [ ] **Lint raiz e code-splitting do bundle (~805 kB):** corrigir `require()` em `tailwind.config.ts` e dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
+- [x] **Blindagem de sincronização offline (`DEC-003`, PR #23):** marcador persistido de pendência local (`dindin-cloud-dirty-v1`), retry automático ao voltar `online`/foco/reabertura, cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) e testes em `cloudSync.test.ts`.
+- [x] **Tipagem limpa (`tsconfig.app.json`) e verificação de `D7` (PR #23):** exportado `ExpenseNature`, resolvido narrowing de `SaveCloudResult` (0 erros em `npx tsc -p tsconfig.app.json --noEmit`) e comprovado por teste em `cycleOverview.test.ts` que grupos excluídos/customizados preservam submetas sem distorção.
+- [ ] **Lint raiz (`TASK-BE-002`) e code-splitting do bundle (~809 kB, `TASK-FE-002`):** corrigir `require()` em `tailwind.config.ts` e dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
 
 ### 3. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.

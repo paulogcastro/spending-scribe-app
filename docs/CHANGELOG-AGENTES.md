@@ -23,6 +23,21 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #24/#25, registro de `DEC-008` e publicação de `TASK-FE-003` (UX P2)
+- **O que foi alterado:**
+  - Revisada a integração de PR #23, PR #24 (`TASK-BE-001`) e PR #25 (`TASK-FE-001`) na `main` (`72e2385`), confirmando aderência a `DEC-004`/`DEC-005`/`DEC-006` e zero regressões.
+  - Registrada `DEC-008` em `docs/DECISIONS.md` priorizando a rodada única de UX P2 da tela *Despesas* (`TASK-FE-003`), aprovando a remoção do accordion redundante (`F10`) e restringindo `F19` a primitives já instalados (sem novas dependências).
+  - Atualizado `docs/TASKS.md`: corrigidos placeholders acidentalmente preenchidos em `TASK-BE-002`/`TASK-FE-002` (agora únicos por ID de tarefa), movidas `TASK-BE-001`/`TASK-FE-001` para o histórico de concluídas e publicada `TASK-FE-003` no topo da fila ativa.
+  - Sincronizados `docs/ARCHITECTURE.md` (flag `dindin-migrated-diarias-color-v1`, 126 testes, bundle ~809 kB) e `roadmap.md`.
+- **Arquivos envolvidos:** `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npm test` → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-ClpnN0Ws.js`, 808.98 kB).
+  - Nenhum arquivo de código-fonte alterado nesta entrega documental.
+- **Pendências / Observações:**
+  - Próxima execução liberada após aprovação do usuário: **`TASK-FE-003`** (Frontend · skill `impeccable`) e, em paralelo sequencial (não simultâneo no disco), **`TASK-BE-002`** (Backend · skill `ponytail`).
+
 ### 2026-12-07 — [Conversa: Frontend] — Pacote UX P1 da tela Despesas (`TASK-FE-001`)
 - **O que foi alterado:**
   - **F1 (`DEC-004`):** desacopladas as barras de progresso saudáveis da cor do grupo (`bg-primary` em `CycleExpenses.tsx`, `--warning` e `--destructive` reservados para alerta `>=85%` e estouro `>100%`), suavizados os cards de grupo para fundo neutro (`bg-card border-border`) mantendo o acento apenas no ícone (`index.css`, `budgetGroupStyles.ts`).

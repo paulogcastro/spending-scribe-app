@@ -11,7 +11,7 @@
 4. Tarefas de **Backend** devem ser executadas utilizando a skill **Ponytail**.
 5. Antes de implementar, o agente executor deve consultar `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` e ativar sua skill especializada.
 6. As skills continuam responsáveis por orientar a abordagem técnica e a qualidade da implementação.
-7. **Permissão de escrita:** somente a **Arquitetura** cria ou altera objetivo, escopo, dependências e critérios de aceitação. O executor atualiza **apenas** `Status`, `Branch/PR` e a linha resumida `Validação`, registrando o detalhamento completo em `docs/CHANGELOG-AGENTES.md`.
+7. **Permissão de escrita:** somente a **Arquitetura** cria ou altera objetivo, escopo, dependências e critérios de aceitação. O executor atualiza **apenas** `Status`, `Branch/PR` e a linha resumida `Validação` da própria tarefa, registrando o detalhamento completo em `docs/CHANGELOG-AGENTES.md`.
 8. Nenhuma tarefa é considerada **Concluída** sem executar as verificações previstas (`npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build`).
 9. Tarefas que envolvam **Frontend** e **Backend** simultaneamente são decompostas em subtarefas com contratos e dependências explícitos.
 10. A aprovação para iniciar qualquer implementação é sempre do usuário. Como todas as conversas compartilham o mesmo diretório local, não executar duas conversas alterando branches/arquivos simultaneamente.
@@ -23,60 +23,42 @@
 
 ## Fila Ativa
 
-### `TASK-BE-001` — Domínio e migração one-shot de cores de `Gastos diários` (`F1` / `DEC-004`)
-- **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Concluída`
-- **Dependências:** merge da branch `fix/offline-sync-and-type-hardening` em `main`
-- **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-004`
-- **Objetivo:** adequar o domínio de grupos orçamentários para que `Gastos diários` deixe de nascer em vermelho e contas existentes migrem uma única vez sem quebrar backups nem impedir personalização futura.
-- **Escopo e contrato:**
-  - Manter todas as 9 cores aceitas em `groupColorSchema` (`src/lib/expenseDomain.ts`) por retrocompatibilidade com backups v3.
-  - Alterar o padrão de `diarias` em `defaultBudgetGroups()` de `'red'` para `'emerald'`.
-  - Expor função pura/helper idempotente de migração única (`diarias.color === 'red'` → `'emerald'`) protegida por flag local one-shot (ex.: `dindin-migrated-diarias-color-v1`) para que o usuário continue podendo alterar a cor manualmente depois em *Configurações*.
-  - Cobrir o comportamento com testes unitários em `src/lib/`.
-  - **Fora de escopo:** alterações visuais em componentes/CSS (ficam na `TASK-FE-001`).
-- **Critérios de aceitação:**
-  - Novas contas criam `diarias` com `color: 'emerald'`.
-  - Contas existentes com `diarias.color === 'red'` migram para `'emerald'` na primeira carga e não são revertidas se o usuário escolher `'red'` manualmente depois.
-  - Backups v3 existentes continuam válidos e restauráveis.
-  - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/diarias-default-color-migration` (PR mergeado em `main`)
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos alterados (0 erros), `npm test` (126/126), `npm run build` (ok). Detalhes em `docs/CHANGELOG-AGENTES.md`.
-
----
-
-### `TASK-FE-001` — Pacote restante de UX P1 na tela *Despesas*
+### `TASK-FE-003` — Pacote completo de UX P2 na tela *Despesas* (`DEC-008`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Concluída`
-- **Dependências:** merge da branch `fix/offline-sync-and-type-hardening` em `main` (e `TASK-BE-001` para acionar a migração one-shot de `F1`)
+- **Status:** `Pronta` *(próxima prioridade — aguardando aprovação do usuário para iniciar)*
+- **Dependências:** nenhuma (`TASK-BE-001` e `TASK-FE-001` já mergeadas em `main`)
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002`, `DEC-004`, `DEC-005`, `DEC-006`
+- **Decisões aplicáveis:** `DEC-004`, `DEC-005`, `DEC-006`, `DEC-008`
 - **Referência:** `.impeccable/critique/2026-12-07T02-21-26Z__src-components-cycleexpenses-tsx.md`
-- **Objetivo:** resolver os problemas P1 restantes da tela *Despesas* após as entregas de `847b791`/`9ef885d`.
+- **Objetivo:** resolver os 14 itens P2 da tela *Despesas* em uma entrega única e coesa, fechando o polimento visual, ergonômico e de acessibilidade da tela principal.
 - **Escopo:**
-  - **F1 (camada visual, conforme `DEC-004`):** desacoplar barras de progresso da cor do grupo (saudável = cor primária; `--warning` / `--destructive` reservados a alerta/estouro) e acionar o helper one-shot entregue em `TASK-BE-001`.
-  - **F3:** estado sem planejamento com badge clara e CTA levando para a aba *Planejamento*.
-  - **F6:** reposicionar `+ Nova despesa` para FAB na zona do polegar no celular (`< sm`).
-  - **F7:** rótulos explícitos em ações de compromissos (`Antecipar`, `Editar`, `Suspender`, `Encerrar`) e expor *Antecipar parcelas* direto no card parcelado.
-  - **F8:** ajustar contraste WCAG AA (claro e escuro) nos tokens HSL (`--warning`, `--destructive`, tints `/10`).
-  - **F9 (complementar):** feedback via toast nas ações restantes e botão *Desfazer* (5s) ao excluir despesa avulsa.
-  - **F24 (complementar):** nomes acessíveis (`aria-label`) nos selects restantes (ex.: `CycleCommitments`).
-  - **F25:** corrigir quebra no meio do valor monetário em `320px` no ritmo de *Gastos diários*.
-  - **Restrição obrigatória (`DEC-005`):** **não** pré-preencher categoria nem forma de pagamento em *Nova despesa*.
-  - **Fora de escopo:** alterações em regras financeiras puras em `src/lib/*` ou em `useCloudAuth.ts`.
+  - **F10 (`DEC-008`):** remover o accordion redundante *Metas por grupo* em `CycleOverview.tsx`, exibir `%` da meta e valor restante diretamente no cabeçalho de cada grupo em `CycleExpenses.tsx` e eliminar vazios verticais dos KPIs em desktop.
+  - **F11:** unificar barras de progresso em um componente reutilizável (sem `mb-5` hardcoded) com regra cromática semântica única (`primary` / `warning` / `destructive` conforme `DEC-004`).
+  - **F12:** corrigir truncamentos no mobile (`whitespace-nowrap shrink-0`), renomear botões para `Relatório` e `Compromissos`, alinhar `+` no cabeçalho do grupo e tornar trilha `0%` legível (`bg-foreground/10`).
+  - **F13:** garantir alvos tocáveis `>= 44×44px` (`min-h-11 min-w-11`) nos controles móveis e espaçar/consolidar `Editar` e `Excluir` (evitando toque acidental).
+  - **F14:** eliminar empilhamento de modal sobre modal em `CycleCommitments.tsx` (sub-views internas com botão `Voltar`) e adicionar chip/atalho `Atual` no `CycleSelector.tsx` quando `!isCurrent`.
+  - **F15:** eliminar formulário duplicado de parcelamento em `CycleCommitments.tsx` (reutilizando `CycleExpenseDialog` ou mantendo sync bidirecional `Total ↔ Parcela`), sincronizar `totalAmount` ao mudar para `parcelado` e padronizar gênero nos rótulos.
+  - **F16 (`DEC-008`):** renomear botão `Por categoria` para `Relatório` e substituir `<input type="month">` por seletor de ciclos reais formatados respeitando o `startDay` configurável (`cycleIdForMonth(yearMonth, startDay)`).
+  - **F17:** adicionar `role="radiogroup"` / `role="radio"` / `aria-checked` nos botões de escopo de edição de compromissos e habilitar `Total de parcelas` somente quando o escopo `'future'` estiver selecionado (sem troca silenciosa de escopo).
+  - **F18:** ocultar `DeltaBadge` (`Novo no ciclo`) quando `previousTotal === 0`, marcar `<circle>` do donut com `aria-hidden="true"` e manter abas visíveis no drill-down em `CycleCategoryReportDialog.tsx`.
+  - **F19 (`DEC-008`):** adicionar ajuda contextual sobre *Saldo vs Limite* (com rendas extras) em `CycleOverview.tsx` e nota discreta abaixo de *Data* no modal de despesa — **sem adicionar novas dependências** no `package.json` (usar disclosure/dialog leve já disponível).
+  - **F26:** elevar rótulos e badges `text-[11px]` para `text-xs` (`12px`) na superfície de *Despesas*.
+  - **F27 (restante):** substituir classes `emerald-*` hardcoded restantes em `CycleCategoryReportDialog.tsx` por tokens semânticos (`bg-success/10 text-success`). *(Em `CycleCommitments.tsx` já foi corrigido no PR #25.)*
+  - **F28:** corrigir hierarquia de headings (`<h2>`/`<h3>`) nos KPIs de `CycleOverview.tsx` e adicionar `border-b border-border/60` com fundo `bg-background/95` na sticky bar.
+  - **F29 (restante):** trocar `max-h-[90vh]` por `max-h-[90dvh]` em `CycleCommitments.tsx` e confirmar rodapé fixo mobile em `CycleExpenseDialog.tsx`.
+  - **Fora de escopo:** alterações em regras financeiras puras (`src/lib/*`), persistência/nuvem (`useCloudAuth.ts`, `cloudSync.ts`) ou instalação de pacotes no `package.json`.
 - **Critérios de aceitação:**
-  - Todos os itens listados atendidos em desktop e mobile (`320px+`, modo claro e escuro) usando tokens semânticos.
-  - `DEC-004`, `DEC-005` e `DEC-006` preservados.
+  - Todos os 14 itens P2 validados em desktop e mobile (`320px+`, modo claro e escuro) usando exclusivamente tokens semânticos.
+  - `DEC-004`, `DEC-005`, `DEC-006` e `DEC-008` preservados integralmente (sem defaults automáticos de categoria/pagamento e sem novas dependências).
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/despesas-ux-p1` (PR #25 sobre `main`)
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-003)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-003 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
 ### `TASK-BE-002` — Higiene de lint na raiz (`tailwind.config.ts`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(baixa urgência — após UX P1)*
+- **Status:** `Pronta` *(baixa urgência — pode rodar antes ou depois de `TASK-FE-003`, nunca em paralelo no mesmo diretório)*
 - **Dependências:** nenhuma
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-002`
@@ -84,44 +66,46 @@
 - **Critérios de aceitação:**
   - `npx eslint tailwind.config.ts` retorna `0` erros.
   - `npm run build` gera o CSS normalmente sem regressão visual.
-  - Atualizar nota de linter preexistente (abrir observação em `docs/CHANGELOG-AGENTES.md` para a Arquitetura ajustar `AGENTS.md`).
-- **Branch/PR:** `feat/despesas-ux-p1` *(sobre `main`; aguardando ok do usuário para commit/PR)*
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+  - Registrar observação em `docs/CHANGELOG-AGENTES.md` para a Arquitetura remover a exceção de `tailwind.config.ts` no `AGENTS.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-BE-002)*
+- **Validação:** *(a preencher pelo executor de TASK-BE-002 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
-### `TASK-FE-002` — Code-splitting do bundle inicial (~805 kB)
+### `TASK-FE-002` — Code-splitting do bundle inicial (~809 kB)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(após `TASK-FE-001`)*
-- **Dependências:** `TASK-FE-001`
+- **Status:** `Pronta` *(após `TASK-FE-003`)*
+- **Dependências:** `TASK-FE-003`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002`
+- **Decisões aplicáveis:** `DEC-002`, `DEC-008`
 - **Objetivo:** reduzir o tamanho do chunk JS inicial carregado no celular separando abas secundárias (*Planejamento*, *Configurações*) e modais pesados (relatórios, onboarding, tour) sob demanda (`React.lazy` / `manualChunks`), preservando fallback suave e funcionamento offline do Service Worker (`public/sw.js`).
 - **Critérios de aceitação:**
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
   - Transições entre abas e abertura de modais sem quebra nem flicker brusco.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/despesas-ux-p1` (PR #25 sobre `main`)
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 6 arquivos `.tsx/.ts` alterados (0 erros), `npm test` (123/123), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-002)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-002 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
 ### `TASK-ARQ-001` — Especificação de contrato: Automação Android (MacroDroid + Caixa de Entrada)
 - **Responsável:** Arquitetura
-- **Status:** `Bloqueada` *(aguardando conclusão das etapas anteriores da `DEC-002`)*
-- **Dependências:** `TASK-FE-001`, `TASK-FE-002`
+- **Status:** `Bloqueada` *(aguardando conclusão de `TASK-FE-003` e `TASK-FE-002`)*
+- **Dependências:** `TASK-FE-003`, `TASK-FE-002`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002` + regras de LGPD e não duplicação de fatura em `AGENTS.md`
-- **Objetivo:** definir em `docs/DECISIONS.md` o schema `pending_expenses` (com RLS), o contrato de autenticação/payload da Edge Function para o MacroDroid e o fluxo de aprovação/descarte na UI, decompondo em `TASK-BE-003` (Backend) e `TASK-FE-003` (Frontend).
+- **Decisões aplicáveis:** `DEC-002`, `DEC-008` + regras de LGPD e não duplicação de fatura em `AGENTS.md`
+- **Objetivo:** definir em `docs/DECISIONS.md` o schema `pending_expenses` (com RLS), o contrato de autenticação/payload da Edge Function para o MacroDroid e o fluxo de aprovação/descarte na UI, decompondo em `TASK-BE-003` (Backend) e `TASK-FE-004` (Frontend).
 - **Critérios de aceitação:**
   - Decisões registradas em `docs/DECISIONS.md` e aprovadas pelo usuário.
-  - Subtarefas `TASK-BE-003` e `TASK-FE-003` criadas com contratos explícitos.
-- **Branch/PR:** *(somente documentação)*
-- **Validação:** *(a preencher pela Arquitetura)*
+  - Subtarefas `TASK-BE-003` e `TASK-FE-004` criadas com contratos explícitos.
+- **Branch/PR:** *(somente documentação — TASK-ARQ-001)*
+- **Validação:** *(a preencher pela Arquitetura em TASK-ARQ-001)*
 
 ---
 
-## Histórico de Tarefas Concluídas (Pré-`TASKS.md`)
+## Histórico de Tarefas Concluídas
 
+- **`TASK-FE-001` — PR #25 (`feat/despesas-ux-p1`, mergeado em `main`):** pacote restante de UX P1 da tela *Despesas* (`F1`, `F3`, `F6`, `F7`, `F8`, `F9` + Desfazer 5s, `F24`, `F25`, `Salvar e lançar outra` e atalho `N`, respeitando `DEC-004`/`DEC-005`/`DEC-006`). Validação: `tsc` 0 erros, `eslint` 0 erros, `126/126` testes na `main`, `build` ok, inspeção visual 1440/390/320px.
+- **`TASK-BE-001` — PR #24 (`feat/diarias-default-color-migration`, mergeado em `main`):** cor padrão `'emerald'` para `diarias` e migração one-shot `migrateDiariasDefaultColorOnce` (`dindin-migrated-diarias-color-v1`) + 3 testes unitários (`126/126`).
+- **PR #23 (`fix/offline-sync-and-type-hardening`, mergeado em `main`):** criação de `docs/` (`ARCHITECTURE.md`, `DECISIONS.md`, `TASKS.md`, `CHANGELOG-AGENTES.md`), alinhamento de `AGENTS.md`/`README.md`/`roadmap.md`, blindagem offline (`DEC-003`), correção dos 10 erros de `tsconfig.app.json` e verificação por teste de `D7`.
 - **PR #22 (`feat/despesas-lancamento-rapido`, mergeado em `main`):** lançamento rápido no modal *Nova despesa* (`F2`, `F5`, parte de `F4`/`F9`/`F24`) e `npm test` com `tsx`.
-- **Branch `fix/offline-sync-and-type-hardening` (PR novo sobre `main`):** criação de `docs/` (`ARCHITECTURE.md`, `DECISIONS.md`, `TASKS.md`, `CHANGELOG-AGENTES.md`), alinhamento de `AGENTS.md`/`README.md`/`roadmap.md`, blindagem offline (`DEC-003`), correção dos 10 erros de `tsconfig.app.json` e verificação por teste de `D7` (123/123 testes).
