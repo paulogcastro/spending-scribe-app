@@ -660,25 +660,29 @@ export function CyclePlanningSection({
               {invGoal > 0 && (
                 <span
                   className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                    invDiff > 0
-                      ? 'bg-success/10 text-success'
-                      : invDiff === 0
-                        ? 'bg-investment/15 text-investment'
-                        : 'bg-warning/15 text-warning'
+                    investedDraft <= 0
+                      ? 'bg-secondary text-muted-foreground'
+                      : invDiff > 0
+                        ? 'bg-success/10 text-success'
+                        : invDiff === 0
+                          ? 'bg-investment/15 text-investment'
+                          : 'bg-warning/15 text-warning'
                   }`}
                 >
-                  {invDiff > 0
-                    ? `+${invDiffPct}% acima da meta`
-                    : invDiff === 0
-                      ? 'Meta atingida'
-                      : `${invDiffPct}% abaixo da meta`}
+                  {investedDraft <= 0
+                    ? 'Aguardando registro'
+                    : invDiff > 0
+                      ? `+${invDiffPct}% acima da meta`
+                      : invDiff === 0
+                        ? 'Meta atingida'
+                        : `${invDiffPct}% abaixo da meta`}
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
               <div>
-                <div className="flex min-h-5 items-center justify-between gap-2">
+                <div className="flex min-h-8 items-center justify-between gap-2">
                   <label className="text-xs font-medium text-muted-foreground" htmlFor={`base-goal-${cycleId}`}>
                     Meta de investimento
                   </label>
@@ -693,7 +697,7 @@ export function CyclePlanningSection({
                 />
               </div>
               <div>
-                <div className="flex min-h-5 items-center justify-between gap-2">
+                <div className="flex min-h-8 items-center justify-between gap-2">
                   <label className="text-xs font-medium text-muted-foreground" htmlFor={`invested-amount-${cycleId}`}>
                     Investido no ciclo
                   </label>
@@ -756,7 +760,7 @@ export function CyclePlanningSection({
                 </div>
                 <p
                   className={`text-xs font-medium tabular-nums ${
-                    invGoal <= 0
+                    invGoal <= 0 || investedDraft <= 0
                       ? 'text-muted-foreground'
                       : invDiff > 0
                         ? 'text-success'
@@ -767,11 +771,13 @@ export function CyclePlanningSection({
                 >
                   {invGoal <= 0
                     ? 'Defina uma meta para acompanhar o atingimento.'
-                    : invDiff > 0
-                      ? `Investimento extra: ${formatCurrency(invDiff)} acima da meta!`
-                      : invDiff === 0
-                        ? 'Meta exata de investimento atingida.'
-                        : `Faltam ${formatCurrency(Math.abs(invDiff))} para atingir a meta.`}
+                    : investedDraft <= 0
+                      ? 'Informe o valor aplicado no fim do ciclo ou clique em "Igual à meta".'
+                      : invDiff > 0
+                        ? `Investimento extra: ${formatCurrency(invDiff)} acima da meta!`
+                        : invDiff === 0
+                          ? 'Meta exata de investimento atingida.'
+                          : `Faltam ${formatCurrency(Math.abs(invDiff))} para atingir a meta.`}
                 </p>
               </div>
             </div>
