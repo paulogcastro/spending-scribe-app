@@ -6,6 +6,7 @@ import { financialPeriods } from '@/lib/financialPeriods';
 import { useCyclePlanning } from '@/hooks/useCyclePlanning';
 import { Receipt, Target, Plus, Settings2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CycleExpenses } from '@/components/CycleExpenses';
 import { CycleOverview } from '@/components/CycleOverview';
 import { SettingsSection } from '@/components/SettingsSection';
@@ -52,6 +53,8 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<MainTab>(() => (pendingTourFromOnboarding ? 'planning' : 'cycle-expenses'));
   const [tourOpen, setTourOpen] = useState(pendingTourFromOnboarding);
   const [expenseEditor, setExpenseEditor] = useState<CycleExpenseEditor | null>(null);
+  const [planningDirty, setPlanningDirty] = useState(false);
+  const [pendingPlanningLeave, setPendingPlanningLeave] = useState<(() => void) | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
     if (localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1') return false;
@@ -76,7 +79,29 @@ const Index = () => {
     mutateDomain(state => materializePendingCommitments(state, cycle.id, todayCycle));
   }, [mutateDomain, cycle.id, todayCycle, domain.state.recurringDefinitions, domain.state.installmentDefinitions]);
 
-  const navigateCycle = (direction: -1 | 1) => { setExpenseEditor(null); navigate(direction); };
+  const guardPlanningLeave = useCallback((action: () => void) => {
+    if (activeTab === 'planning' && planningDirty) {
+      setPendingPlanningLeave(() => action);
+      return;
+    }
+    action();
+  }, [activeTab, planningDirty]);
+
+  const selectTab = useCallback((nextTab: MainTab) => {
+    if (nextTab === activeTab) return;
+    guardPlanningLeave(() => {
+      setPlanningDirty(false);
+      setActiveTab(nextTab);
+    });
+  }, [activeTab, guardPlanningLeave]);
+
+  const navigateCycle = (direction: -1 | 1) => {
+    guardPlanningLeave(() => {
+      setExpenseEditor(null);
+      setPlanningDirty(false);
+      navigate(direction);
+    });
+  };
   const startExpense = useCallback((group: ManualExpenseGroup = 'diarias') => setExpenseEditor({ group, input: { description: '', amount: 0, categoryId: '', paymentMethodId: '', date: localExpenseDate(), note: '' } }), []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -159,9 +184,19 @@ const Index = () => {
 
       <main className="container space-y-5 pb-24 pt-4 sm:space-y-6 sm:pb-8 sm:pt-6">
         {/* Barra superior: Seletor de ciclo + Segmented Control (Desktop) + Nova despesa */}
-        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-border/60 bg-background/95 py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-border/60 bg-background py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
           <div className="sm:justify-self-start">
-            <CycleSelector cycle={cycle} onNavigate={navigateCycle} onSelectCurrent={() => { setExpenseEditor(null); goToCurrent(); }} />
+            <CycleSelector
+              cycle={cycle}
+              onNavigate={navigateCycle}
+              onSelectCurrent={() => {
+                guardPlanningLeave(() => {
+                  setExpenseEditor(null);
+                  setPlanningDirty(false);
+                  goToCurrent();
+                });
+              }}
+            />
           </div>
 
           <nav
@@ -175,7 +210,7 @@ const Index = () => {
                   key={id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => selectTab(id)}
                   className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
                     active
                       ? 'bg-primary text-primary-foreground shadow-sm'
@@ -234,6 +269,7 @@ const Index = () => {
             budgetGroups={allOrderedGroups}
             availableToInvest={overview.availableToInvest}
             totalDays={overview.pace.totalDays}
+            onDirtyChange={setPlanningDirty}
           />
         )}
 
@@ -262,7 +298,7 @@ const Index = () => {
               key={id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => setActiveTab(id)}
+              onClick={() => selectTab(id)}
               className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs transition-colors ${
                 active
                   ? 'bg-primary/15 font-semibold text-primary'
@@ -302,6 +338,35 @@ const Index = () => {
         onClose={() => setTourOpen(false)}
         onSelectTab={setActiveTab}
       />
+
+      <Dialog open={pendingPlanningLeave !== null} onOpenChange={open => { if (!open) setPendingPlanningLeave(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Alterações pendentes no planejamento</DialogTitle>
+            <DialogDescription>
+              Você editou valores no planejamento deste ciclo e ainda não salvou. Se sair agora, essas alterações serão descartadas.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setPendingPlanningLeave(null)}>
+              Continuar editando
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="h-11 sm:h-10"
+              onClick={() => {
+                const action = pendingPlanningLeave;
+                setPendingPlanningLeave(null);
+                setPlanningDirty(false);
+                action?.();
+              }}
+            >
+              Descartar e sair
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

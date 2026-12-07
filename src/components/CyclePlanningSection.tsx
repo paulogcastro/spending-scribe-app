@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Wallet,
@@ -51,11 +51,13 @@ function formatReceiptDate(isoDate?: string): string {
 }
 
 function PercentInput({
+  id,
   value,
   disabled,
   ariaLabel,
   onCommit,
 }: {
+  id?: string;
   value: number;
   disabled?: boolean;
   ariaLabel: string;
@@ -71,6 +73,7 @@ function PercentInput({
   return (
     <div className="relative">
       <Input
+        id={id}
         type="text"
         inputMode="decimal"
         value={text}
@@ -110,6 +113,49 @@ function PercentInput({
   );
 }
 
+/** Mantém o valor digitado em foco para evitar salto visual de arredondamento em dízimas (F12 / DEC-010). */
+function DistributionAmountInput({
+  id,
+  value,
+  disabled,
+  ariaLabel,
+  onCommit,
+}: {
+  id?: string;
+  value: number;
+  disabled?: boolean;
+  ariaLabel: string;
+  onCommit: (amount: number) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    if (!focused) setDraft(value);
+  }, [value, focused]);
+
+  return (
+    <CurrencyInput
+      id={id}
+      aria-label={ariaLabel}
+      value={focused ? draft : value}
+      disabled={disabled}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(value);
+      }}
+      onChange={amount => {
+        setDraft(amount);
+        onCommit(amount);
+      }}
+      onBlur={() => {
+        setFocused(false);
+      }}
+      className="h-11 text-sm"
+    />
+  );
+}
+
 function CardSaveFooter({
   dirty,
   readOnly,
@@ -129,7 +175,7 @@ function CardSaveFooter({
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5">
       <div className="flex min-w-0 items-center gap-1.5 text-xs">
         {errorMessage ? (
-          <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
+          <span role="alert" className="inline-flex items-center gap-1.5 font-medium text-destructive">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span>{errorMessage}</span>
           </span>
@@ -149,7 +195,7 @@ function CardSaveFooter({
             variant="outline"
             disabled={readOnly}
             onClick={onCancel}
-            className="h-9"
+            className="h-11 sm:h-9"
           >
             Cancelar
           </Button>
@@ -157,10 +203,10 @@ function CardSaveFooter({
         <Button
           type="button"
           size="sm"
-          variant={dirty ? 'default' : 'outline'}
+          variant={dirty && !errorMessage ? 'default' : 'outline'}
           disabled={readOnly || !dirty || Boolean(errorMessage)}
           onClick={onSave}
-          className="h-9 gap-1.5"
+          className="h-11 gap-1.5 sm:h-9"
         >
           <Save className="h-3.5 w-3.5" />
           {saveLabel}
@@ -183,14 +229,19 @@ export function CyclePlanningSection({
   budgetGroups,
   availableToInvest = 0,
   totalDays = 30,
+  onDirtyChange,
 }: {
   cycleId: string;
   cyclePlanning: ReturnType<typeof useCyclePlanning>;
   budgetGroups: BudgetGroupRecord[];
   availableToInvest?: number;
   totalDays?: number;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { planning, derived, mutate, readOnly } = cyclePlanning;
+  // Mantém referência atualizada de mutate para callbacks assíncronos (ex.: Desfazer no toast)
+  const mutateRef = useRef(mutate);
+  mutateRef.current = mutate;
 
   // Draft: Renda do ciclo
   const [salaryDraft, setSalaryDraft] = useState(planning.plannedSalary);
@@ -247,6 +298,11 @@ export function CyclePlanningSection({
   const distributionDirty = editableGroups.some(
     g => roundMoney(distributionDraft[g.id] ?? 0) !== roundMoney(planning.distribution[g.id] ?? 0)
   );
+
+  const anyDirty = incomeDirty || investmentDirty || distributionDirty;
+  useEffect(() => {
+    onDirtyChange?.(anyDirty);
+  }, [anyDirty, onDirtyChange]);
 
   // Live previews using pure functions
   const totalCycleIncomePreview = roundMoney(salaryDraft + derived.extraIncomeTotal);
@@ -392,7 +448,9 @@ export function CyclePlanningSection({
 
   const investmentError =
     investmentBaseDraft > planning.plannedSalary
-      ? 'Meta maior que o salário do ciclo salvo.'
+      ? salaryDraft >= investmentBaseDraft
+        ? 'Salve o novo salário do ciclo antes de aumentar a meta.'
+        : 'Meta maior que o salário do ciclo salvo.'
       : null;
 
   const distributionError = distributionOver100
@@ -401,6 +459,24 @@ export function CyclePlanningSection({
 
   return (
     <section className="space-y-4" aria-label="Planejamento do ciclo">
+      {planning.plannedSalary <= 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-foreground">Passo 1: informe seu Salário do ciclo</p>
+            <p className="text-xs text-muted-foreground">
+              Salve o salário para liberar o limite principal de despesas e distribuir suas metas por grupo.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="h-11 shrink-0 rounded-xl sm:h-9"
+            onClick={() => document.getElementById(`cycle-salary-${cycleId}`)?.focus()}
+          >
+            Informar salário
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Card: Renda do ciclo */}
         <div data-tour="income-card" className="flex min-w-0 flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-card">
@@ -411,7 +487,7 @@ export function CyclePlanningSection({
                   <Wallet className="h-4 w-4 text-primary" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold">Renda do ciclo</h3>
+                  <h2 className="text-sm font-bold">Renda do ciclo</h2>
                   <p className="text-xs text-muted-foreground">Salário e entradas extras que compõem o ciclo</p>
                 </div>
               </div>
@@ -433,6 +509,7 @@ export function CyclePlanningSection({
                   id={`cycle-salary-${cycleId}`}
                   value={salaryDraft}
                   onChange={setSalaryDraft}
+                  aria-invalid={Boolean(incomeError)}
                   className="mt-1.5 h-11 text-sm"
                   disabled={readOnly}
                 />
@@ -453,7 +530,7 @@ export function CyclePlanningSection({
             </div>
 
             <div className="space-y-2.5 border-t border-border pt-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-muted-foreground">Rendas extras do ciclo</span>
                 <Button
                   type="button"
@@ -468,7 +545,7 @@ export function CyclePlanningSection({
                       date: localExpenseDate(),
                     })
                   }
-                  className="h-8 gap-1.5 text-xs"
+                  className="h-11 gap-1.5 text-xs sm:h-9"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Nova renda extra
@@ -484,54 +561,72 @@ export function CyclePlanningSection({
                   {sortedExtraIncomes.map(item => (
                     <li
                       key={item.id}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5"
+                      className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">{item.description}</p>
+                        <p className="break-words text-sm font-medium text-foreground sm:truncate">{item.description}</p>
                         <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                           <CalendarDays className="h-3 w-3 shrink-0" />
                           <span>{formatReceiptDate(item.date)}</span>
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <span className="mr-1 text-sm font-semibold text-success tabular-nums">
+                      <div className="flex items-center justify-between gap-2 sm:shrink-0 sm:justify-end">
+                        <span className="whitespace-nowrap text-sm font-semibold text-success tabular-nums">
                           + {formatCurrency(item.amount)}
                         </span>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Editar ${item.description}`}
-                          title="Editar renda extra"
-                          className="h-8 w-8"
-                          disabled={readOnly}
-                          onClick={() =>
-                            setExtraEditor({
-                              id: item.id,
-                              description: item.description,
-                              amount: item.amount,
-                              date: item.date ?? '',
-                            })
-                          }
-                        >
-                          <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Remover ${item.description}`}
-                          title="Remover renda extra"
-                          className="h-8 w-8"
-                          disabled={readOnly}
-                          onClick={() => {
-                            if (mutate(plan => removeExtraIncome(plan, item.id))) {
-                              toast.success('Renda extra removida.');
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Editar ${item.description}`}
+                            title="Editar renda extra"
+                            className="h-11 w-11 sm:h-9 sm:w-9"
+                            disabled={readOnly}
+                            onClick={() =>
+                              setExtraEditor({
+                                id: item.id,
+                                description: item.description,
+                                amount: item.amount,
+                                date: item.date ?? '',
+                              })
                             }
-                          }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                        </Button>
+                          >
+                            <Pencil className="h-4 w-4 text-muted-foreground" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Remover ${item.description}`}
+                            title="Remover renda extra"
+                            className="h-11 w-11 sm:h-9 sm:w-9"
+                            disabled={readOnly}
+                            onClick={() => {
+                              const snapshot = {
+                                description: item.description,
+                                amount: item.amount,
+                                date: item.date,
+                              };
+                              if (mutate(plan => removeExtraIncome(plan, item.id))) {
+                                let undone = false;
+                                toast.success('Renda extra removida.', {
+                                  duration: 5000,
+                                  action: {
+                                    label: 'Desfazer',
+                                    onClick: () => {
+                                      if (undone) return;
+                                      undone = true;
+                                      mutateRef.current(plan => addExtraIncome(plan, snapshot));
+                                    },
+                                  },
+                                });
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
                       </div>
                     </li>
                   ))}
@@ -558,32 +653,36 @@ export function CyclePlanningSection({
                   <PiggyBank className="h-4 w-4 text-investment" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold">Meta de investimento</h3>
+                  <h2 className="text-sm font-bold">Meta de investimento</h2>
                   <p className="text-xs text-muted-foreground">Planejado vs. investido de fato no ciclo</p>
                 </div>
               </div>
               {invGoal > 0 && (
                 <span
                   className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                    invDiff > 0
-                      ? 'bg-success/10 text-success'
-                      : invDiff === 0
-                        ? 'bg-investment/15 text-investment'
-                        : 'bg-warning/15 text-warning'
+                    investedDraft <= 0
+                      ? 'bg-secondary text-muted-foreground'
+                      : invDiff > 0
+                        ? 'bg-success/10 text-success'
+                        : invDiff === 0
+                          ? 'bg-investment/15 text-investment'
+                          : 'bg-warning/15 text-warning'
                   }`}
                 >
-                  {invDiff > 0
-                    ? `+${invDiffPct}% acima da meta`
-                    : invDiff === 0
-                      ? 'Meta atingida'
-                      : `${invDiffPct}% abaixo da meta`}
+                  {investedDraft <= 0
+                    ? 'Aguardando registro'
+                    : invDiff > 0
+                      ? `+${invDiffPct}% acima da meta`
+                      : invDiff === 0
+                        ? 'Meta atingida'
+                        : `${invDiffPct}% abaixo da meta`}
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
               <div>
-                <div className="flex min-h-5 items-center justify-between gap-2">
+                <div className="flex min-h-8 items-center justify-between gap-2">
                   <label className="text-xs font-medium text-muted-foreground" htmlFor={`base-goal-${cycleId}`}>
                     Meta de investimento
                   </label>
@@ -592,12 +691,13 @@ export function CyclePlanningSection({
                   id={`base-goal-${cycleId}`}
                   value={investmentBaseDraft}
                   onChange={setInvestmentBaseDraft}
+                  aria-invalid={Boolean(investmentError)}
                   className="mt-1.5 h-11 text-sm"
                   disabled={readOnly}
                 />
               </div>
               <div>
-                <div className="flex min-h-5 items-center justify-between gap-2">
+                <div className="flex min-h-8 items-center justify-between gap-2">
                   <label className="text-xs font-medium text-muted-foreground" htmlFor={`invested-amount-${cycleId}`}>
                     Investido no ciclo
                   </label>
@@ -605,7 +705,7 @@ export function CyclePlanningSection({
                     type="button"
                     disabled={readOnly}
                     onClick={() => setInvestedDraft(investmentBaseDraft)}
-                    className="whitespace-nowrap text-xs font-semibold text-investment hover:underline disabled:opacity-50"
+                    className="min-h-8 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold text-investment transition-colors hover:bg-investment/10 disabled:opacity-50"
                   >
                     Igual à meta
                   </button>
@@ -643,7 +743,14 @@ export function CyclePlanningSection({
                   <span className="text-muted-foreground">Atingimento da meta</span>
                   <span className="font-bold tabular-nums">{invGoal > 0 ? `${invPct}% da meta` : 'Sem meta'}</span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
+                <div
+                  role="progressbar"
+                  aria-label="Atingimento da meta de investimento"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.min(100, Math.max(0, invPct))}
+                  className="h-2.5 w-full overflow-hidden rounded-full bg-foreground/10"
+                >
                   <div
                     className={`h-full rounded-full transition-all ${
                       invDiff > 0 ? 'bg-success' : invDiff === 0 ? 'bg-investment' : 'bg-warning'
@@ -653,7 +760,7 @@ export function CyclePlanningSection({
                 </div>
                 <p
                   className={`text-xs font-medium tabular-nums ${
-                    invGoal <= 0
+                    invGoal <= 0 || investedDraft <= 0
                       ? 'text-muted-foreground'
                       : invDiff > 0
                         ? 'text-success'
@@ -664,11 +771,13 @@ export function CyclePlanningSection({
                 >
                   {invGoal <= 0
                     ? 'Defina uma meta para acompanhar o atingimento.'
-                    : invDiff > 0
-                      ? `Investimento extra: ${formatCurrency(invDiff)} acima da meta!`
-                      : invDiff === 0
-                        ? 'Meta exata de investimento atingida.'
-                        : `Faltam ${formatCurrency(Math.abs(invDiff))} para atingir a meta.`}
+                    : investedDraft <= 0
+                      ? 'Informe o valor aplicado no fim do ciclo ou clique em "Igual à meta".'
+                      : invDiff > 0
+                        ? `Investimento extra: ${formatCurrency(invDiff)} acima da meta!`
+                        : invDiff === 0
+                          ? 'Meta exata de investimento atingida.'
+                          : `Faltam ${formatCurrency(Math.abs(invDiff))} para atingir a meta.`}
                 </p>
               </div>
             </div>
@@ -692,27 +801,33 @@ export function CyclePlanningSection({
               <Target className="h-4 w-4 text-primary" />
             </div>
             <div>
-              <h3 className="text-sm font-bold">Distribuição do orçamento</h3>
+              <h2 className="text-sm font-bold">Distribuição do orçamento</h2>
               <p className="text-xs text-muted-foreground">
-                Limite principal de despesas: <strong className="text-foreground tabular-nums">{formatCurrency(derived.mainExpenseGoal)}</strong>
+                Limite principal de despesas: <strong className="text-foreground tabular-nums">{formatCurrency(derived.mainExpenseGoal)}</strong> · Calculado sobre o salário (rendas extras ficam livres no saldo)
               </p>
             </div>
           </div>
           <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${
+            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${
               distributionOver100
                 ? 'bg-destructive/10 text-destructive'
-                : 'bg-primary/10 text-primary'
+                : derived.mainExpenseGoal <= 0
+                  ? 'bg-secondary text-muted-foreground'
+                  : 'bg-primary/10 text-primary'
             }`}
           >
-            {distributionOver100 ? `${editablePercentSum}% (excede 100%)` : `${totalPercent}% alocado`}
+            {distributionOver100
+              ? `${editablePercentSum}% (excede 100%)`
+              : derived.mainExpenseGoal <= 0
+                ? 'Aguardando salário'
+                : `${totalPercent}% alocado`}
           </span>
         </div>
 
         {/* Barra Visual Segmentada */}
         <div className="mb-5 space-y-2">
-          <div className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary" role="img" aria-label="Distribuição percentual do orçamento por grupo">
-            {visibleGroups.map(group => {
+          <div className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full bg-foreground/10" role="img" aria-label="Distribuição percentual do orçamento por grupo">
+            {(derived.mainExpenseGoal > 0 || editablePercentSum > 0) && visibleGroups.map(group => {
               const pct = Math.max(0, subgoals[group.id]?.percent ?? 0);
               if (pct <= 0) return null;
               const styles = getGroupColorStyles(group.color);
@@ -720,7 +835,7 @@ export function CyclePlanningSection({
                 <div
                   key={group.id}
                   title={`${group.name}: ${pct}%`}
-                  className={`h-full transition-all ${styles.barClass}`}
+                  className={`h-full transition-all ${styles.dotClass}`}
                   style={{ width: `${Math.min(100, pct)}%` }}
                 />
               );
@@ -742,6 +857,11 @@ export function CyclePlanningSection({
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
           {/* Esquerda: Tabela de % e R$ */}
           <div className="space-y-3">
+            {derived.mainExpenseGoal <= 0 && (
+              <p className="rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                Defina e salve o salário do ciclo para distribuir por valor em R$. Enquanto isso, você já pode pré-configurar os percentuais (%).
+              </p>
+            )}
             <div className="hidden gap-3 border-b border-border pb-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1.2fr)_7.5rem_9.5rem]">
               <span>Grupo</span>
               <span className="text-right">Percentual (%)</span>
@@ -751,6 +871,8 @@ export function CyclePlanningSection({
               const styles = getGroupColorStyles(group.color);
               const pct = distributionDraft[group.id] ?? 0;
               const amt = subgoals[group.id]?.amount ?? 0;
+              const pctInputId = `dist-pct-${cycleId}-${group.id}`;
+              const amtInputId = `dist-amt-${cycleId}-${group.id}`;
               return (
                 <div
                   key={group.id}
@@ -760,15 +882,18 @@ export function CyclePlanningSection({
                     <span className={`h-2 w-2 rounded-full ${styles.dotClass}`} />
                     <span>{group.name}</span>
                     {!group.active && (
-                      <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground">
                         Inativo
                       </span>
                     )}
                   </span>
-                  <div className="grid grid-cols-2 gap-2.5 sm:contents">
+                  <div className="grid grid-cols-1 items-end gap-2.5 min-[360px]:grid-cols-2 sm:contents">
                     <div>
-                      <span className="mb-1 block text-xs text-muted-foreground sm:hidden">Percentual (%)</span>
+                      <label htmlFor={pctInputId} className="mb-1 block whitespace-nowrap text-xs text-muted-foreground sm:hidden">
+                        Percentual (%)
+                      </label>
                       <PercentInput
+                        id={pctInputId}
                         value={pct}
                         disabled={readOnly}
                         ariaLabel={`Percentual de ${group.name}`}
@@ -778,22 +903,19 @@ export function CyclePlanningSection({
                       />
                     </div>
                     <div>
-                      <span className="mb-1 block text-xs text-muted-foreground sm:hidden">Limite no ciclo (R$)</span>
-                      <CurrencyInput
-                        aria-label={`Limite em reais de ${group.name}`}
+                      <label htmlFor={amtInputId} className="mb-1 block whitespace-nowrap text-xs text-muted-foreground sm:hidden">
+                        Limite (R$)
+                      </label>
+                      <DistributionAmountInput
+                        id={amtInputId}
                         value={amt}
-                        onChange={amount => {
-                          if (derived.mainExpenseGoal <= 0) {
-                            if (amount > 0) {
-                              toast.error('Defina e salve o salário do ciclo antes de distribuir valores.');
-                            }
-                            return;
-                          }
+                        disabled={readOnly || derived.mainExpenseGoal <= 0}
+                        ariaLabel={`Limite em reais de ${group.name}`}
+                        onCommit={amount => {
+                          if (derived.mainExpenseGoal <= 0) return;
                           const nextPct = roundMoney((amount / derived.mainExpenseGoal) * 100);
                           setDistributionDraft(prev => ({ ...prev, [group.id]: nextPct }));
                         }}
-                        className="h-11 text-sm"
-                        disabled={readOnly}
                       />
                     </div>
                   </div>
@@ -801,12 +923,12 @@ export function CyclePlanningSection({
               );
             })}
             <div className="grid grid-cols-1 items-center gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1.2fr)_7.5rem_9.5rem] sm:gap-3">
-              <div className="flex items-center justify-between gap-2 sm:justify-start">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start">
                 <span className="flex items-center gap-2 text-sm font-semibold">
-                  <span className="h-2 w-2 rounded-full bg-destructive" />
+                  <span className={`h-2 w-2 rounded-full ${getGroupColorStyles(residualGroup?.color ?? 'emerald').dotClass}`} />
                   {residualGroup?.name ?? 'Gastos diários'}
                 </span>
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
+                <span className="whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
                   Residual automático
                 </span>
               </div>
@@ -824,29 +946,31 @@ export function CyclePlanningSection({
           {/* Direita: Resumo do fluxo da renda */}
           <aside className="space-y-4 rounded-2xl border border-border bg-secondary/40 p-4">
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Resumo do fluxo da renda</h4>
-              <p className="mt-0.5 text-xs text-muted-foreground">Como sua renda planejada é dividida</p>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Resumo do fluxo da renda</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Como o salário é dividido (Gastos diários recebe o restante)
+              </p>
             </div>
 
             <div className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">Salário do ciclo</span>
-                <span className="font-semibold tabular-nums">{formatCurrency(planning.plannedSalary)}</span>
+                <span className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(planning.plannedSalary)}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">(-) Reserva de investimento</span>
-                <span className="font-semibold text-investment tabular-nums">- {formatCurrency(derived.totalInvestmentGoal)}</span>
+                <span className="whitespace-nowrap font-semibold text-investment tabular-nums">- {formatCurrency(derived.totalInvestmentGoal)}</span>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
                 <span className="font-semibold text-foreground">(=) Limite de despesas</span>
-                <span className="text-sm font-bold tabular-nums">{formatCurrency(derived.mainExpenseGoal)}</span>
+                <span className="whitespace-nowrap text-sm font-bold tabular-nums">{formatCurrency(derived.mainExpenseGoal)}</span>
               </div>
             </div>
 
             <div className="space-y-1.5 border-t border-border pt-3">
-              <div className="flex justify-between text-xs font-medium">
-                <span className="text-investment tabular-nums">{incomeInvestPct}% investimento</span>
-                <span className="text-muted-foreground tabular-nums">{incomeExpensePct}% despesas</span>
+              <div className="flex flex-wrap justify-between gap-2 text-xs font-medium">
+                <span className="whitespace-nowrap text-investment tabular-nums">{incomeInvestPct}% investimento</span>
+                <span className="whitespace-nowrap text-muted-foreground tabular-nums">{incomeExpensePct}% despesas</span>
               </div>
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-border">
                 <div className="h-full bg-investment transition-all" style={{ width: `${incomeInvestPct}%` }} />
@@ -874,7 +998,7 @@ export function CyclePlanningSection({
 
       {/* Modal: Nova / Editar renda extra */}
       <Dialog open={extraEditor !== null} onOpenChange={open => { if (!open) setExtraEditor(null); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto p-4 sm:p-6" onOpenAutoFocus={e => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>{extraEditor?.id ? 'Editar renda extra' : 'Nova renda extra'}</DialogTitle>
             <DialogDescription>
@@ -888,10 +1012,9 @@ export function CyclePlanningSection({
                 <Input
                   id="extra-income-description"
                   required
-                  placeholder="Ex.: Freelance, 13º salário, Venda"
+                  placeholder="Ex.: Freelance, 13º, Venda"
                   value={extraEditor.description}
                   onChange={e => setExtraEditor({ ...extraEditor, description: e.target.value })}
-                  autoFocus
                 />
               </div>
               <div>
@@ -913,10 +1036,10 @@ export function CyclePlanningSection({
                 />
               </div>
               <DialogFooter className="form-actions">
-                <Button type="button" variant="outline" onClick={() => setExtraEditor(null)}>
+                <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setExtraEditor(null)}>
                   Cancelar
                 </Button>
-                <Button type="submit" disabled={readOnly}>
+                <Button type="submit" className="h-11 sm:h-10" disabled={readOnly}>
                   Salvar renda extra
                 </Button>
               </DialogFooter>
