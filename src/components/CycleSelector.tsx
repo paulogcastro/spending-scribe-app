@@ -11,14 +11,22 @@ function cycleMonthLabel(cycleId: string): string {
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
-export function CycleSelector({ cycle, onNavigate }: { cycle: FinancialCycle; onNavigate: (direction: -1 | 1) => void }) {
+export function CycleSelector({
+  cycle,
+  onNavigate,
+  onSelectCurrent,
+}: {
+  cycle: FinancialCycle;
+  onNavigate: (direction: -1 | 1) => void;
+  onSelectCurrent?: () => void;
+}) {
   const isCurrent = cycle.id === getFinancialCycle(new Date(), cycleDayFromId(cycle.id)).id;
   return (
     <nav aria-label="Ciclos financeiros" className="flex w-full items-center justify-between gap-1 rounded-full border border-border bg-card p-1 shadow-card sm:inline-flex sm:w-auto sm:gap-2">
       <Button
         variant="ghost"
         size="icon"
-        className="h-9 w-9 shrink-0 rounded-full"
+        className="h-11 w-11 shrink-0 rounded-full"
         aria-label="Ciclo anterior"
         title="Ciclo anterior"
         onClick={() => onNavigate(-1)}
@@ -31,13 +39,22 @@ export function CycleSelector({ cycle, onNavigate }: { cycle: FinancialCycle; on
           <span className={isCurrent ? 'font-medium text-primary' : 'text-muted-foreground'}>
             {isCurrent ? 'Ciclo atual' : 'Ciclo financeiro'}
           </span>
+          {!isCurrent && onSelectCurrent && (
+            <button
+              type="button"
+              onClick={onSelectCurrent}
+              className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+            >
+              Atual
+            </button>
+          )}
         </div>
         <div className="text-sm font-semibold tracking-tight">{cycleMonthLabel(cycle.id)}</div>
       </div>
       <Button
         variant="ghost"
         size="icon"
-        className="h-9 w-9 rounded-full"
+        className="h-11 w-11 shrink-0 rounded-full"
         aria-label="Próximo ciclo"
         title="Próximo ciclo"
         onClick={() => onNavigate(1)}

@@ -23,6 +23,40 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — Pacote completo de UX P2 da tela Despesas (`TASK-FE-003`)
+- **O que foi alterado:**
+  - **F10 (`DEC-008`):** removido o accordion redundante *Metas por grupo e detalhes do ciclo* em `CycleOverview.tsx`; exibidos `% · % usado` e `Restam / Excedeu` diretamente no cabeçalho de cada grupo em `CycleExpenses.tsx`; removidos vazios verticais dos KPIs em desktop.
+  - **F11:** criado `src/components/BudgetProgressBar.tsx` com regra cromática semântica única (`bg-primary` / `bg-warning` / `bg-destructive`) e trilha visível (`bg-foreground/10`), unificando `CycleOverview.tsx`, `CycleExpenses.tsx` e `GoalProgress.tsx` (sem `mb-5` fixo).
+  - **F12 / F16 (`DEC-008`):** renomeados os botões para `Relatório` e `Compromissos` (sem truncamento em `390px`/`320px`), alinhado o botão `+` (`44×44px` no mobile) no cabeçalho dos grupos, e criado `src/components/CycleMonthSelect.tsx` substituindo `<input type="month">` por seletor de ciclos reais respeitando `startDay`.
+  - **F13:** elevados todos os controles móveis (`Editar`, `Excluir`, `Antecipar`, `Ciclo anterior`/`Próximo ciclo`) para `44×44px` (`h-11 w-11`) com espaçamento `gap-2` entre editar e excluir.
+  - **F14:** eliminados modais aninhados em `CycleCommitments.tsx` (substituídos por sub-views internas com botão `Voltar`) e adicionado chip `Atual` em `CycleSelector.tsx` + `goToCurrent()` em `useFinancialCycles.ts`.
+  - **F15:** adicionada sincronização bidirecional `Valor total ↔ Valor da parcela` em `CycleCommitments.tsx`, sincronização de `totalAmount` ao alternar para `parcelado` em `CycleExpenseDialog.tsx` e padronização de gênero nos filtros/rótulos (`Ativo/Ativos`, `Suspenso/Suspensos`, `Concluído/Concluídos`).
+  - **F17:** adicionados `role="radiogroup"` / `role="radio"` / `aria-checked` no seletor de escopo de edição de compromissos em `CycleExpenses.tsx`, habilitando `Total de parcelas` apenas quando `'Esta e as próximas parcelas'` estiver selecionado.
+  - **F18:** ocultado `DeltaBadge` (`Novo no ciclo`) quando `previousTotal === 0` (inclusive no drill-down), marcado `<circle>` do donut com `aria-hidden="true"` e mantidas as abas `Por categoria / Por pagamento` visíveis no drill-down em `CycleCategoryReportDialog.tsx`.
+  - **F19 (`DEC-008`):** adicionada ajuda contextual inline (sem novas dependências) sobre a fórmula de *Saldo vs Limite* com rendas extras em `CycleOverview.tsx` e nota discreta abaixo de *Data* em `CycleExpenseDialog.tsx`.
+  - **F26 / F27 / F28 / F29:** elevados `text-[11px]`/`text-[10px]` para `text-xs` na superfície de *Despesas* e *Relatório*, trocada classe `emerald-*` restante em `CycleCategoryReportDialog.tsx` por `bg-success/10 text-success`, alinhados os headings dos 3 KPIs em `<h2>` e adicionada `border-b border-border/60` na sticky bar de `Index.tsx`.
+- **Arquivos envolvidos:**
+  - `src/components/BudgetProgressBar.tsx` (criado)
+  - `src/components/CycleMonthSelect.tsx` (criado)
+  - `src/components/GoalProgress.tsx`
+  - `src/hooks/useFinancialCycles.ts`
+  - `src/components/CycleSelector.tsx`
+  - `src/components/CycleOverview.tsx`
+  - `src/components/CycleCategoryReportDialog.tsx`
+  - `src/components/CycleExpenses.tsx`
+  - `src/components/CycleCommitments.tsx`
+  - `src/components/CycleExpenseDialog.tsx`
+  - `src/pages/Index.tsx`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint` nos 11 arquivos alterados/criados → passou (0 erros).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-BY610me5.js` 809.29 kB).
+  - Inspeção visual no navegador (`1440×900`, `390×844` e `320×568`, claro e escuro) → aprovada (com 2 ajustes finais aplicados e revalidados por `tsc`, `eslint`, `npm test` e `build`).
+- **Pendências / Observações:**
+  - Alterações prontas na branch `feat/despesas-ux-p2` aguardando confirmação do usuário para commit e abertura de PR.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #24/#25, registro de `DEC-008` e publicação de `TASK-FE-003` (UX P2)
 - **O que foi alterado:**
   - Revisada a integração de PR #23, PR #24 (`TASK-BE-001`) e PR #25 (`TASK-FE-001`) na `main` (`72e2385`), confirmando aderência a `DEC-004`/`DEC-005`/`DEC-006` e zero regressões.

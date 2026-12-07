@@ -49,7 +49,7 @@ function formatShortDate(isoDate: string): string {
 function DeltaBadge({ deltaAmount, deltaPercent, previousAmount }: { deltaAmount: number; deltaPercent: number | null; previousAmount: number }) {
   if (previousAmount === 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
         <Sparkles className="h-3 w-3" />
         Novo no ciclo
       </span>
@@ -57,7 +57,7 @@ function DeltaBadge({ deltaAmount, deltaPercent, previousAmount }: { deltaAmount
   }
   if (deltaAmount === 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+      <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground">
         <Minus className="h-3 w-3" />
         Estável (0%)
       </span>
@@ -66,10 +66,10 @@ function DeltaBadge({ deltaAmount, deltaPercent, previousAmount }: { deltaAmount
   const increased = deltaAmount > 0;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
         increased
           ? 'bg-destructive/10 text-destructive'
-          : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : 'bg-success/10 text-success'
       }`}
     >
       {increased ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
@@ -225,6 +225,39 @@ export function CycleCategoryReportDialog({
           )}
         </div>
 
+        {/* Alternância: Por Categoria vs Por Forma de Pagamento (sempre visível, F18) */}
+        <div className="grid grid-cols-2 rounded-xl border border-border bg-secondary/40 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('categories');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              viewMode === 'categories'
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <PieChart className="h-3.5 w-3.5" />
+            Por categoria
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCategoryId(null);
+              setViewMode('payments');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              viewMode === 'payments'
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            Por pagamento
+          </button>
+        </div>
+
         {selectedCategory ? (
           /* Drill-down da categoria selecionada */
           <div className="space-y-4">
@@ -240,11 +273,13 @@ export function CycleCategoryReportDialog({
                 Voltar para categorias
               </Button>
               <div className="flex items-center gap-2">
-                <DeltaBadge
-                  deltaAmount={selectedCategory.deltaAmount}
-                  deltaPercent={selectedCategory.deltaPercent}
-                  previousAmount={selectedCategory.previousAmount}
-                />
+                {report.previousTotal > 0 && (
+                  <DeltaBadge
+                    deltaAmount={selectedCategory.deltaAmount}
+                    deltaPercent={selectedCategory.deltaPercent}
+                    previousAmount={selectedCategory.previousAmount}
+                  />
+                )}
                 <span className="text-sm font-bold tabular-nums text-foreground">
                   {formatCurrency(selectedCategory.amount)}
                 </span>
@@ -259,16 +294,16 @@ export function CycleCategoryReportDialog({
                   <div key={item.id} className="flex items-start justify-between gap-3 p-3 text-sm">
                     <div className="min-w-0 space-y-1">
                       <p className="truncate font-medium text-foreground">{item.description}</p>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         <span>{formatShortDate(item.date)}</span>
                         <span>·</span>
-                        <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
+                        <Badge variant="outline" className="px-1.5 py-0 text-xs font-normal">
                           {groupName}
                         </Badge>
-                        <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-normal">
+                        <Badge variant="secondary" className="px-1.5 py-0 text-xs font-normal">
                           {paymentName}
                         </Badge>
-                        <span className="text-[10px]">{NATURE_LABELS[item.nature]}</span>
+                        <span className="text-xs">{NATURE_LABELS[item.nature]}</span>
                       </div>
                     </div>
                     <span className="shrink-0 font-semibold tabular-nums text-foreground">
@@ -299,44 +334,22 @@ export function CycleCategoryReportDialog({
               <div className="rounded-xl border border-border bg-secondary/30 p-3">
                 <p className="text-xs text-muted-foreground">Vs. ciclo anterior</p>
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold tabular-nums text-foreground">
-                    {report.previousTotal > 0 ? formatCurrency(report.previousTotal) : 'Sem base'}
-                  </span>
-                  <DeltaBadge
-                    deltaAmount={report.deltaAmount}
-                    deltaPercent={report.deltaPercent}
-                    previousAmount={report.previousTotal}
-                  />
+                  {report.previousTotal > 0 ? (
+                    <>
+                      <span className="text-sm font-semibold tabular-nums text-foreground">
+                        {formatCurrency(report.previousTotal)}
+                      </span>
+                      <DeltaBadge
+                        deltaAmount={report.deltaAmount}
+                        deltaPercent={report.deltaPercent}
+                        previousAmount={report.previousTotal}
+                      />
+                    </>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Sem ciclo anterior para comparar</span>
+                  )}
                 </div>
               </div>
-            </div>
-
-            {/* Alternância: Por Categoria vs Por Forma de Pagamento */}
-            <div className="grid grid-cols-2 rounded-xl border border-border bg-secondary/40 p-1">
-              <button
-                type="button"
-                onClick={() => setViewMode('categories')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  viewMode === 'categories'
-                    ? 'bg-card text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <PieChart className="h-3.5 w-3.5" />
-                Por categoria
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('payments')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  viewMode === 'payments'
-                    ? 'bg-card text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <CreditCard className="h-3.5 w-3.5" />
-                Por pagamento
-              </button>
             </div>
 
             {report.count === 0 ? (
@@ -358,6 +371,7 @@ export function CycleCategoryReportDialog({
                           return (
                             <circle
                               key={entry.categoryId}
+                              aria-hidden="true"
                               cx="21"
                               cy="21"
                               r="15.915"
@@ -374,13 +388,13 @@ export function CycleCategoryReportDialog({
                       })()}
                     </svg>
                     <div className="pointer-events-none absolute text-center">
-                      <p className="text-[11px] text-muted-foreground">Total</p>
+                      <p className="text-xs text-muted-foreground">Total</p>
                       <p className="text-sm font-bold tabular-nums">{formatCurrency(report.total)}</p>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-center text-[11px] text-muted-foreground">
+                <p className="text-center text-xs text-muted-foreground">
                   Toque em uma categoria para ver os lançamentos
                 </p>
 
@@ -396,19 +410,21 @@ export function CycleCategoryReportDialog({
                         <div className="flex items-center gap-2">
                           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${DONUT_PALETTE[index % DONUT_PALETTE.length].dot}`} />
                           <span className="truncate font-semibold text-foreground">{entry.name}</span>
-                          <span className="shrink-0 text-[11px] text-muted-foreground">({entry.count}x)</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">({entry.count}x)</span>
                         </div>
-                        <DeltaBadge
-                          deltaAmount={entry.deltaAmount}
-                          deltaPercent={entry.deltaPercent}
-                          previousAmount={entry.previousAmount}
-                        />
+                        {report.previousTotal > 0 && (
+                          <DeltaBadge
+                            deltaAmount={entry.deltaAmount}
+                            deltaPercent={entry.deltaPercent}
+                            previousAmount={entry.previousAmount}
+                          />
+                        )}
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1.5">
                         <div className="text-right tabular-nums">
                           <p className="font-semibold text-foreground">{formatCurrency(entry.amount)}</p>
-                          <p className="text-[11px] text-muted-foreground">{entry.percent}%</p>
+                          <p className="text-xs text-muted-foreground">{entry.percent}%</p>
                         </div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </div>

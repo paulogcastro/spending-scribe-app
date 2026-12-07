@@ -24,6 +24,7 @@ import {
   type ManualExpenseGroup,
 } from '@/lib/expenseDomain';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { BudgetProgressBar } from '@/components/BudgetProgressBar';
 import { CycleCommitments } from '@/components/CycleCommitments';
 import { CycleCategoryReportDialog } from '@/components/CycleCategoryReportDialog';
 import { getGroupColorStyles, getGroupIcon } from '@/components/budgetGroupStyles';
@@ -97,13 +98,13 @@ export function CycleExpenses({
           <p className="text-xs text-muted-foreground">{periodLabel}</p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setChartOpen(true)}>
-            <PieChart className="mr-1.5 h-4 w-4 shrink-0" />
-            <span className="truncate">Por categoria</span>
+          <Button variant="outline" className="h-11 w-full whitespace-nowrap px-2 text-xs sm:w-auto sm:px-3 sm:text-sm" onClick={() => setChartOpen(true)}>
+            <PieChart className="mr-1 h-4 w-4 shrink-0 sm:mr-1.5" />
+            <span>Relatório</span>
           </Button>
-          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setCommitmentsOpen(true)}>
-            <Repeat2 className="mr-1.5 h-4 w-4 shrink-0" />
-            <span className="truncate">Recorrências e parcelas</span>
+          <Button variant="outline" className="h-11 w-full whitespace-nowrap px-2 text-xs sm:w-auto sm:px-3 sm:text-sm" onClick={() => setCommitmentsOpen(true)}>
+            <Repeat2 className="mr-1 h-4 w-4 shrink-0 sm:mr-1.5" />
+            <span>Compromissos</span>
           </Button>
         </div>
       </div>
@@ -125,9 +126,10 @@ export function CycleExpenses({
           const total = realized.filter(item => item.group === groupRecord.id).reduce((sum, value) => sum + value.amount, 0);
           const forecast = projected.filter(item => item.group === groupRecord.id).reduce((sum, value) => sum + value.amount, 0);
           const groupGoal = subgoals?.[groupRecord.id]?.amount ?? 0;
+          const groupPercent = subgoals?.[groupRecord.id]?.percent ?? 0;
           const groupRatio = groupGoal > 0 ? Math.min(100, Math.round((total / groupGoal) * 100)) : 0;
+          const groupRemaining = groupGoal - total;
           const isOverGroupGoal = groupGoal > 0 && total > groupGoal;
-          const isNearGroupGoal = !isOverGroupGoal && groupGoal > 0 && groupRatio >= 85;
           const isOddLast = visibleGroups.length % 2 === 1 && index === visibleGroups.length - 1;
 
           return (
@@ -136,14 +138,19 @@ export function CycleExpenses({
               aria-label={`${groupRecord.name} do ciclo`}
               className={`overflow-hidden rounded-2xl border shadow-card transition-shadow hover:shadow-card-hover ${styles.cardClass} ${isOddLast ? 'lg:col-span-2' : ''}`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3.5 sm:px-5 sm:py-4">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="flex items-start justify-between gap-3 border-b border-border/70 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-sm sm:h-10 sm:w-10 ${styles.badgeClass}`}>
                     <Icon className="h-4 w-4" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold">{groupRecord.name}</h3>
+                      {groupGoal > 0 && (
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                          {groupPercent}% · {groupRatio}% usado
+                        </span>
+                      )}
                       {!groupRecord.active && (
                         <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">Inativo</span>
                       )}
@@ -153,20 +160,20 @@ export function CycleExpenses({
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       {groupGoal > 0 && (
-                        <div className="h-1.5 w-20 overflow-hidden rounded-full bg-secondary/80">
-                          <div
-                            className={`h-full rounded-full ${
-                              isOverGroupGoal ? 'bg-destructive' : isNearGroupGoal ? 'bg-warning' : 'bg-primary'
-                            }`}
-                            style={{ width: `${groupRatio}%` }}
-                          />
-                        </div>
+                        <BudgetProgressBar
+                          goal={groupGoal}
+                          actual={total}
+                          ariaLabel={`Uso da meta de ${groupRecord.name}`}
+                          className="h-1.5 w-24 shrink-0"
+                        />
                       )}
                       <span className={`text-xs tabular-nums ${isOverGroupGoal ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
                         <strong className="font-semibold text-foreground">{formatCurrency(total)}</strong>
-                        {groupGoal > 0 ? ` de ${formatCurrency(groupGoal)}` : ' realizado'}
+                        {groupGoal > 0
+                          ? ` de ${formatCurrency(groupGoal)} · ${groupRemaining >= 0 ? `Restam ${formatCurrency(groupRemaining)}` : `Excedeu ${formatCurrency(Math.abs(groupRemaining))}`}`
+                          : ' realizado'}
                       </span>
                     </div>
                   </div>
@@ -175,14 +182,13 @@ export function CycleExpenses({
                 {groupRecord.active && (
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="shrink-0 bg-card/85 hover:bg-card"
+                    className="h-11 w-11 shrink-0 bg-card/85 px-0 hover:bg-card sm:w-auto sm:px-3"
                     disabled={domain.readOnly}
                     onClick={() => onAdd(groupRecord.id)}
                     aria-label={`Adicionar despesa em ${groupRecord.name}`}
                   >
-                    <Plus className="mr-1 h-4 w-4" />
-                    Adicionar
+                    <Plus className="h-4 w-4 sm:mr-1" />
+                    <span className="hidden sm:inline">Adicionar</span>
                   </Button>
                 )}
               </div>
@@ -255,12 +261,12 @@ export function CycleExpenses({
                           <span className={`text-sm font-bold tabular-nums sm:mr-1 ${isProjected ? 'text-muted-foreground' : 'text-foreground'}`}>
                             {formatCurrency(item.amount)}
                           </span>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             {!isProjected && item.nature === 'parcelado' && item.definitionId && item.installment && item.installment.number < item.installment.total && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-9 gap-1 px-2.5 text-xs text-primary"
+                                className="h-11 gap-1 px-3 text-xs text-primary"
                                 disabled={domain.readOnly}
                                 onClick={() => {
                                   setInitialAnticipateId(item.definitionId!);
@@ -273,7 +279,7 @@ export function CycleExpenses({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-10 w-10"
+                              className="h-11 w-11"
                               title={`Editar ${item.description}`}
                               aria-label={`Editar despesa ${item.description}`}
                               disabled={domain.readOnly || isProjected}
@@ -287,7 +293,7 @@ export function CycleExpenses({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-10 w-10"
+                              className="h-11 w-11"
                               title={`Excluir ${item.description}`}
                               aria-label={`Excluir despesa ${item.description}`}
                               disabled={domain.readOnly || isProjected}
@@ -382,10 +388,12 @@ export function CycleExpenses({
               }}
             >
               <div className="space-y-2">
-                <Label>Aplicar alteração em</Label>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Label id="edit-comm-scope-label">Aplicar alteração em</Label>
+                <div role="radiogroup" aria-labelledby="edit-comm-scope-label" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={commitmentEdit.scope === 'single'}
                     onClick={() =>
                       setCommitmentEdit({
                         ...commitmentEdit,
@@ -393,7 +401,7 @@ export function CycleExpenses({
                         totalInstallmentsText: String(commitmentEdit.item.installment?.total ?? 1),
                       })
                     }
-                    className={`rounded-xl border p-3 text-left text-xs transition ${
+                    className={`min-h-11 rounded-xl border p-3 text-left text-xs transition ${
                       commitmentEdit.scope === 'single'
                         ? 'border-primary bg-primary/10 font-semibold text-primary'
                         : 'border-border bg-secondary/40 text-muted-foreground'
@@ -403,8 +411,10 @@ export function CycleExpenses({
                   </button>
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={commitmentEdit.scope === 'future'}
                     onClick={() => setCommitmentEdit({ ...commitmentEdit, scope: 'future' })}
-                    className={`rounded-xl border p-3 text-left text-xs transition ${
+                    className={`min-h-11 rounded-xl border p-3 text-left text-xs transition ${
                       commitmentEdit.scope === 'future'
                         ? 'border-primary bg-primary/10 font-semibold text-primary'
                         : 'border-border bg-secondary/40 text-muted-foreground'
@@ -448,6 +458,7 @@ export function CycleExpenses({
                       type="text"
                       inputMode="numeric"
                       required
+                      disabled={commitmentEdit.scope !== 'future'}
                       value={commitmentEdit.totalInstallmentsText}
                       onFocus={e => e.currentTarget.select()}
                       onChange={e => {
@@ -455,12 +466,13 @@ export function CycleExpenses({
                         setCommitmentEdit({
                           ...commitmentEdit,
                           totalInstallmentsText: digits,
-                          scope: 'future',
                         });
                       }}
                     />
-                    <p className="text-[11px] text-muted-foreground">
-                      Parcela atual: {commitmentEdit.item.installment?.number ?? 1}/{commitmentEdit.totalInstallmentsText || '?'} · Alterar o total ajusta esta e as próximas.
+                    <p className="text-xs text-muted-foreground">
+                      {commitmentEdit.scope === 'future'
+                        ? `Parcela atual: ${commitmentEdit.item.installment?.number ?? 1}/${commitmentEdit.totalInstallmentsText || '?'} · Ajusta esta e as próximas.`
+                        : "Para alterar o total de parcelas, selecione 'Esta e as próximas parcelas'."}
                     </p>
                   </div>
                 )}

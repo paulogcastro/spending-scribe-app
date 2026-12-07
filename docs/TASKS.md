@@ -25,7 +25,7 @@
 
 ### `TASK-FE-003` — Pacote completo de UX P2 na tela *Despesas* (`DEC-008`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(próxima prioridade — aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** nenhuma (`TASK-BE-001` e `TASK-FE-001` já mergeadas em `main`)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-005`, `DEC-006`, `DEC-008`
@@ -51,8 +51,8 @@
   - Todos os 14 itens P2 validados em desktop e mobile (`320px+`, modo claro e escuro) usando exclusivamente tokens semânticos.
   - `DEC-004`, `DEC-005`, `DEC-006` e `DEC-008` preservados integralmente (sem defaults automáticos de categoria/pagamento e sem novas dependências).
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint` nos arquivos alterados, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-003)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-003 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/despesas-ux-p2` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint` nos 11 arquivos alterados/criados (0 erros), `npm test` (126/126), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 

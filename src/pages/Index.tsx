@@ -61,7 +61,7 @@ const Index = () => {
       return false;
     }
   });
-  const { cycle, startDay, navigate, changeStartDay } = useFinancialCycles();
+  const { cycle, startDay, navigate, goToCurrent, changeStartDay } = useFinancialCycles();
   const periods = financialPeriods(cycle.id);
   const cyclePlanning = useCyclePlanning(cycle.id);
   const domain = useExpenseDomain();
@@ -159,9 +159,9 @@ const Index = () => {
 
       <main className="container space-y-5 pb-24 pt-4 sm:space-y-6 sm:pb-8 sm:pt-6">
         {/* Barra superior: Seletor de ciclo + Segmented Control (Desktop) + Nova despesa */}
-        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-border/50 bg-background/95 py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-border/60 bg-background/95 py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
           <div className="sm:justify-self-start">
-            <CycleSelector cycle={cycle} onNavigate={navigateCycle} />
+            <CycleSelector cycle={cycle} onNavigate={navigateCycle} onSelectCurrent={() => { setExpenseEditor(null); goToCurrent(); }} />
           </div>
 
           <nav
@@ -263,7 +263,7 @@ const Index = () => {
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => setActiveTab(id)}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] transition-colors ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs transition-colors ${
                 active
                   ? 'bg-primary/15 font-semibold text-primary'
                   : 'font-medium text-muted-foreground hover:text-foreground'
