@@ -1,7 +1,7 @@
 # DinDin Flow — Arquitetura Atual
 
 > **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
-> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `1d78f1e` após PR #28).
+> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `2ba32e5` após PR #29).
 
 ## 1. Visão Geral
 
@@ -17,7 +17,7 @@ O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local
 
 | Camada | Arquivos | Responsabilidade |
 | :--- | :--- | :--- |
-| **Shell / Rotas** | `src/main.tsx`, `src/App.tsx`, `src/pages/Index.tsx`, `src/pages/NotFound.tsx` | Registro do Service Worker, `ThemeProvider`, `BrowserRouter`, gate de autenticação e orquestração das 3 abas e modais. |
+| **Shell / Rotas** | `src/main.tsx`, `src/App.tsx`, `src/pages/Index.tsx`, `src/pages/NotFound.tsx`, `src/lib/postReloadNotice.ts` | Registro do Service Worker, `ThemeProvider`, `BrowserRouter`, gate de autenticação, orquestração das 3 abas/modais e avisos efêmeros pós-reload. |
 | **Ciclos Financeiros** | `src/lib/financialCycles.ts`, `src/lib/financialPeriods.ts`, `src/hooks/useFinancialCycles.ts` | Intervalos civis locais meio-abertos `[startDate, endDate)`, dia configurável (1–28, padrão 4) e navegação entre ciclos. |
 | **Migração de `startDay`** | `src/lib/cycleStartDayMigration.ts` | Remapeamento atômico de ciclos, planejamentos, definições, revisões e ocorrências ao trocar o dia de abertura, com rollback em falha e reload imediato. |
 | **Planejamento** | `src/lib/cyclePlanning.ts`, `src/hooks/useCyclePlanning.ts` | Salário do ciclo, rendas extras, meta de investimento, distribuição percentual/em reais e cálculo residual de `Gastos diários`. |
@@ -43,6 +43,7 @@ O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local
 
 ### Chaves no `sessionStorage`
 - `dindin-cloud-hydrated-user`, `dindin-cloud-last-updated-at`, `dindin-cloud-force-push-v1`: controle de hidratação e sync otimista.
+- `dindin-post-reload-notice-v1`: aviso efêmero (`{ message, tab }`) gravado antes de `window.location.reload()` na troca de `startDay` ou restauração de backup e consumido na inicialização de `Index.tsx` (`DEC-011`).
 - `dindin-pending-tour-v1` (via `PENDING_TOUR_STORAGE_KEY`): disparo do tour após onboarding.
 
 ### Esquema no Supabase
@@ -66,10 +67,10 @@ Tabela única `public.user_finance_data`:
 - **Tipagem:** `npx tsc -p tsconfig.app.json --noEmit` (**0 erros**; atenção: `npx tsc --noEmit` sem `-p` não verifica `src/` porque `tsconfig.json` tem `"files": []`).
 - **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **126 testes passando**).
 - **Lint:** `npx eslint .` (**0 erros** em todo o repositório; apenas 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
-- **Build:** `npm run build` (bundle JS atual de ~813 kB em chunk único).
+- **Build:** `npm run build` (bundle JS atual de ~821 kB em chunk único).
 
 ## 6. Riscos e Dívidas Técnicas Conhecidos
 
-- **[Performance] Bundle único (~813 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx` (endereçado em `TASK-FE-002`, logo após `TASK-FE-007`).
+- **[Performance] Bundle único (~821 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx` (próxima prioridade em `TASK-FE-002`).
 - **[Escalabilidade futura]** Documento único em `user_finance_data` envia o snapshot completo a cada sync (adequado para uso pessoal/familiar; exige revisão caso haja alta concorrência multi-dispositivo).
 - **[Manutenibilidade]** `src/lib/expenseDomain.ts` (873 linhas) e `src/components/CyclePlanningSection.tsx` (~38 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.

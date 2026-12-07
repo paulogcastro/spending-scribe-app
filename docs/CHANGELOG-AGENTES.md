@@ -23,6 +23,20 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão do PR #29 (`TASK-FE-007`) e liberação de `TASK-FE-002` (*code-splitting*)
+- **O que foi alterado:**
+  - Revisada na `main` (`2ba32e5`) a entrega de `TASK-FE-007` (PR #29): confirmados `src/lib/postReloadNotice.ts` defensivo, ausência de `setState` antes de `window.location.reload()` em `useFinancialCycles.ts`, `package.json`/domínio/nuvem intocados e 100% de aderência a `DEC-004`/`DEC-011`.
+  - Atualizado `docs/ARCHITECTURE.md` com `src/lib/postReloadNotice.ts`, chave `dindin-post-reload-notice-v1` em `sessionStorage` e bundle atual (~821 kB).
+  - Movida `TASK-FE-007` para concluídas em `docs/TASKS.md` e `roadmap.md`, deixando **`TASK-FE-002`** (*code-splitting*) desbloqueada no topo da fila ativa.
+- **Arquivos envolvidos:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros, apenas 3 avisos conhecidos em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-DxJ-M_2g.js`, 820.71 kB; CSS 43.27 kB).
+- **Pendências / Observações:**
+  - Próxima execução liberada após aprovação do usuário: **`TASK-FE-002`** (*code-splitting*, Frontend · skill `impeccable`), seguida por **`TASK-ARQ-001`** (especificação da Automação Android).
+
 ### 2026-12-07 — [Conversa: Frontend] — Polimento completo de UX da aba *Configurações* (`TASK-FE-007`, `F1`–`F18`)
 - **O que foi alterado:**
   - **Fluxo seguro de dia de abertura e feedback pós-reload (`F1`, `F6`, `F13`):** criado `src/lib/postReloadNotice.ts` com a chave efêmera `dindin-post-reload-notice-v1` em `sessionStorage` (`DEC-011`). Em `useFinancialCycles.ts`, `changeStartDay` grava a notificação antes de `window.location.reload()` sem disparar `setState` antes do reload. Em `Index.tsx`, o aviso é consumido na montagem para manter a aba `Configurações` ativa e exibir `toast.success`, além de proteger `settingsDirty` no modal de saída não salva (`F6`).

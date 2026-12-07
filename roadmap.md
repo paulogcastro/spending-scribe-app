@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (`main` pós-PR #28; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002`, `DEC-008`, `DEC-009`, `DEC-010` e `DEC-011`).
+> Última atualização: Dezembro/2026 (`main` pós-PR #29; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002`, `DEC-008`, `DEC-009`, `DEC-010` e `DEC-011`).
 
 ## Concluído
 
@@ -35,7 +35,7 @@
 - [x] **Crítica diagnóstica da aba *Planejamento* (`TASK-FE-004` / `DEC-009`):** auditoria dual-agent concluída (`26/40`, 13 achados `F1`–`F13`, todos em UI pura) e triada em `DEC-010`.
 - [x] **Polimento completo da aba *Planejamento* (`TASK-FE-006` / PR #28 / `DEC-010`):** entregues `F1`–`F13` (cores `DEC-004`, `Desfazer` 5s em renda extra, proteção de rascunho/bloqueio cruzado, inputs `R$` sem spam de toast, layout `320px`, alvos `44px`, ARIA, estado vazio orientativo e `onBlur` em dízimas mantendo persistência em `%`) + ajuste pós-teste (`997b232`: alinhamento de investimento na web e badge **Aguardando registro**).
 - [x] **Crítica diagnóstica da aba *Configurações* (`TASK-FE-005` / `DEC-009`):** auditoria dual-agent concluída (`24/40`, 18 achados `F1`–`F18`, `1 P0`) e triada em `DEC-011`.
-- [ ] **Polimento completo da aba *Configurações* (`TASK-FE-007` / `DEC-011`):** executar `F1`–`F18` (confirmação + `sessionStorage` pós-reload sem `setState` prévio para `startDay` e backup, card `Gastos diários` calmo `DEC-004`, confirmação de exclusões, modais de grupo/catálogo, layout `320px`, previews de ícone/cor, copy simples de backup, acessibilidade e ocultação de `· Outros` em `F15`).
+- [x] **Polimento completo da aba *Configurações* (`TASK-FE-007` / PR #29 / `DEC-011`):** entregues `F1`–`F18` (confirmação + `dindin-post-reload-notice-v1` pós-reload sem `setState` prévio para `startDay` e backup, card `Gastos diários` calmo `DEC-004`, confirmação de exclusões, modais de grupo/catálogo, layout `320px`, previews de ícone/cor, copy simples de backup, acessibilidade e ocultação de `· Outros` em `F15`).
 
 ### 2. Confiabilidade e Performance *(fechamento da estabilização)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
@@ -45,7 +45,7 @@
 - [x] **Blindagem de sincronização offline (`DEC-003`, PR #23):** marcador persistido de pendência local (`dindin-cloud-dirty-v1`), retry automático ao voltar `online`/foco/reabertura, cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) e testes em `cloudSync.test.ts`.
 - [x] **Tipagem limpa (`tsconfig.app.json`) e verificação de `D7` (PR #23):** exportado `ExpenseNature`, resolvido narrowing de `SaveCloudResult` (0 erros em `npx tsc -p tsconfig.app.json --noEmit`) e comprovado por teste em `cycleOverview.test.ts` que grupos excluídos/customizados preservam submetas sem distorção.
 - [x] **Higiene de lint raiz (`TASK-BE-002` / PR #27):** `tailwind.config.ts` convertido para import ESM, zerando erros em `npx eslint .`.
-- [ ] **Code-splitting do bundle (~813 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
+- [ ] **Code-splitting do bundle (~821 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
 
 ### 3. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.
