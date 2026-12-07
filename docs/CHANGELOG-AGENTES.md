@@ -23,6 +23,20 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — Polimento completo de UX da aba *Configurações* (`TASK-FE-007`, `F1`–`F18`)
+- **O que foi alterado:**
+  - **Fluxo seguro de dia de abertura e feedback pós-reload (`F1`, `F6`, `F13`):** criado `src/lib/postReloadNotice.ts` com a chave efêmera `dindin-post-reload-notice-v1` em `sessionStorage` (`DEC-011`). Em `useFinancialCycles.ts`, `changeStartDay` grava a notificação antes de `window.location.reload()` sem disparar `setState` antes do reload. Em `Index.tsx`, o aviso é consumido na montagem para manter a aba `Configurações` ativa e exibir `toast.success`, além de proteger `settingsDirty` no modal de saída não salva (`F6`).
+  - **Hierarquia, confirmações e eliminação de ruído (`F2`, `F3`, `F5`, `F7`, `F8`, `F11`, `F12`, `F14`, `F15`):** em `SettingsSection.tsx`, o card `Gastos diários` passou a usar tokens calmos (`primary`) com badge `Obrigatório · Residual` em linha única; criação e edição de grupos, categorias e formas de pagamento foram movidas para `<Dialog>` com foco controlado e toasts de feedback (`F5`, `F7`); o botão `Excluir grupo` foi movido para dentro do modal de edição (`F8`) com confirmação explícita antes de excluir (`F3`); itens bloqueados exibem microtexto inline (`Em uso no histórico` / `Obrigatória para investimentos`, `F11`), ativos são ordenados antes de inativos (`F14`), e o sufixo `· Outros` foi omitido na UI para `type === 'outros'` (`F15`, sem alterar `paymentMethodSchema`).
+  - **Previews, acessibilidade, mobile 320px+ e copy simples (`F4`, `F9`, `F10`, `F16`, `F17`, `F18`):** adicionados previews visuais de ícones e cores nos `<Select>` de grupo (`F9`), `aria-label` nos seletores e checkboxes de natureza (`F17`), elevação de alvos de toque para `44px` no mobile (`h-11`/`min-h-11`), empilhamento vertical (`flex-col sm:flex-row`) nas linhas de Categorias/Pagamentos para evitar esmagamento em `320px` (`F16`), copy simplificada em `BackupControls.tsx` (`F10`), ajuste responsivo sem scroll horizontal em `OnboardingDialog.tsx` (`F17`) e substituição de `text-[11px]` por `text-xs` (`F18`).
+- **Arquivos envolvidos:** `src/lib/postReloadNotice.ts` (novo), `src/hooks/useFinancialCycles.ts`, `src/pages/Index.tsx`, `src/components/SettingsSection.tsx`, `src/components/BackupControls.tsx`, `src/components/OnboardingDialog.tsx`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (126/126).
+  - `npm run build` → passou (`dist/assets/index-DxJ-M_2g.js`).
+  - Verificação visual no navegador (`http://localhost:4179/`) em `1440×900`, `390×844` e `320×568` (modos claro e escuro) → `PASS` para todos os 18 itens (`F1`–`F18`), zero erros de console e zero overflow horizontal.
+- **Pendências / Observações:** Alterações prontas na branch `feat/configuracoes-ux` (ainda não commitadas), aguardando aprovação do usuário para commit e abertura de PR.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão do PR #28 (`TASK-FE-006` + `997b232`), triagem de `TASK-FE-005`, `DEC-011` e publicação de `TASK-FE-007` (*Configurações*)
 - **O que foi alterado:**
   - Revisada na `main` (`1d78f1e`) a entrega de `TASK-FE-006` (PR #28) incluindo o ajuste pós-teste do usuário (`997b232`: alinhamento de campos de investimento na web e badge **Aguardando registro** quando `investedDraft <= 0`), confirmando aderência total a `DEC-004`/`DEC-010` e zero impacto em domínio/persistência.

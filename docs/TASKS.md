@@ -25,7 +25,7 @@
 
 ### `TASK-FE-007` — Polimento completo de UX da aba *Configurações* (`F1`–`F18` / `DEC-011`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída` *(aguardando aprovação do usuário para commit/PR)*
 - **Dependências:** nenhuma (`TASK-FE-005` concluída e PR #28 mergeado em `main`)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-009`, `DEC-011` + regras de *Configurações*, `startDay`, `allowedNatures` e backups em `AGENTS.md`
@@ -55,8 +55,8 @@
   - Todos os 18 achados (`F1`–`F18`) validados em `1440×900`, `390×844` e `320×568` (claro e escuro), usando exclusivamente tokens semânticos.
   - `DEC-004`, `DEC-011` e regras invioláveis de `AGENTS.md` preservados (nenhum `setState` antes de `reload()`, `applyCycleStartDayChange`/`applyBackup` intactos, `paymentMethodSchema` intacto, zero novas dependências).
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-007)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-007 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/configuracoes-ux` *(PR pendente de aprovação do usuário)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros), `npm test` (126/126), `npm run build` OK e verificação visual no navegador (`1440×900`, `390×844`, `320×568`, claro/escuro) aprovada para `F1`–`F18`. Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
