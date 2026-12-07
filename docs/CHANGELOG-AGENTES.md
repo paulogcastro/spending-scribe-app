@@ -23,6 +23,21 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #26/#27, `DEC-009` e fila de críticas de *Planejamento* e *Configurações*
+- **O que foi alterado:**
+  - Revisadas na `main` (`96c68fa`) as entregas de `TASK-FE-003` (PR #26) e `TASK-BE-002` (PR #27): confirmadas aderência a `DEC-008`, `CycleMonthSelect` respeitando `startDay` em data civil local, `package.json` sem novas dependências e `npx eslint .` com 0 erros.
+  - Removida a menção ao erro preexistente de `tailwind.config.ts` em `AGENTS.md`, `docs/ARCHITECTURE.md` e `docs/DECISIONS.md`.
+  - Registrada `DEC-009` priorizando críticas diagnósticas (somente leitura) com a skill Impeccable nas abas *Planejamento* (`TASK-FE-004`) e *Configurações* (`TASK-FE-005`) antes de `TASK-FE-002` (code-splitting) e `TASK-ARQ-001` (Automação Android).
+  - Movidas `TASK-FE-003` e `TASK-BE-002` para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md`, e publicadas `TASK-FE-004` e `TASK-FE-005` no topo da fila ativa.
+- **Arquivos envolvidos:** `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros, apenas 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-Bvdcb34N.js`, 809.65 kB; CSS 43.23 kB).
+- **Pendências / Observações:**
+  - Próxima execução liberada após aprovação do usuário: **`TASK-FE-004`** (crítica diagnóstica da aba *Planejamento*), seguida de **`TASK-FE-005`** (crítica diagnóstica da aba *Configurações*).
+
 ### 2026-12-07 — [Conversa: Backend] — `TASK-BE-002`: higiene de lint em `tailwind.config.ts` (`DEC-002`)
 - **O que foi alterado:**
   - Substituído `require("tailwindcss-animate")` por `import tailwindcssAnimate from "tailwindcss-animate"` em `tailwind.config.ts`, eliminando o único erro preexistente de `npx eslint .` (`@typescript-eslint/no-require-imports`) sem alterar a configuração nem o CSS gerado.

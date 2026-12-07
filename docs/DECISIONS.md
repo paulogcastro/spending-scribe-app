@@ -15,6 +15,7 @@
 | DEC-006 | Seleção de natureza em *Nova despesa* compatível com `allowedNatures` (`F5`) | Aceita | 2026-12-06 |
 | DEC-007 | Fila oficial de tarefas (`docs/TASKS.md`) e divisão de responsabilidades com skills | Aceita | 2026-12-07 |
 | DEC-008 | Rodada única de UX P2 da tela *Despesas* (`TASK-FE-003`), remoção do accordion (`F10`) e sem novas dependências (`F19`) | Aceita | 2026-12-07 |
+| DEC-009 | Sequência de crítica e polimento de UX nas abas *Planejamento* e *Configurações* antes do code-splitting | Aceita | 2026-12-07 |
 
 ---
 
@@ -94,10 +95,21 @@
   - **F16 (Restrição de domínio):** o seletor de ciclos formatados que substitui `<input type="month">` deve respeitar o `startDay` configurável (`cycleIdForMonth(yearMonth, startDay)`) sem restringir ciclos válidos nem mover ocorrências pela data da compra.
 - **Consequências:** fecha o polimento principal da tela mais usada do app em uma entrega coesa, mantendo o `package.json` enxuto e as regras financeiras intactas.
 
+## DEC-009 — Sequência de crítica e polimento de UX nas abas *Planejamento* e *Configurações* antes do code-splitting
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** após o fechamento completo de UX P1 e P2 da tela *Despesas* (PRs #22, #24, #25 e #26), o usuário decidiu levar o mesmo padrão visual, ergonômico e de acessibilidade às demais abas do app antes de executar o *code-splitting* (`TASK-FE-002`) e a Automação Android (`TASK-ARQ-001`).
+- **Decisão:**
+  - Executar primeiro a fase de **crítica/diagnóstico (somente leitura, sem alteração de código)** com a skill **Impeccable** em sequência:
+    1. `TASK-FE-004` — Aba **Planejamento** (`src/components/CyclePlanningSection.tsx`).
+    2. `TASK-FE-005` — Aba **Configurações** (`src/components/SettingsSection.tsx`, `src/components/BackupControls.tsx`).
+  - Cada crítica gera relatório em `.impeccable/critique/` e registro em `docs/CHANGELOG-AGENTES.md`.
+  - A **Arquitetura** tria os achados (separando melhorias puramente de UI de itens que tocam regras de negócio ou persistência — ex.: salário único, rendas extras, Salvar/Cancelar local, `startDay` atômico, `allowedNatures` e backups v1/v2/v3) antes de abrir tarefas de implementação.
+  - `TASK-FE-002` (code-splitting) e `TASK-ARQ-001` (Automação Android) seguem imediatamente após o fechamento das abas *Planejamento* e *Configurações*.
+- **Consequências:** garante consistência de ponta a ponta nas 3 abas do DinDin Flow com a mesma disciplina arquitetural que funcionou na tela *Despesas*.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Lint raiz:** erro `@typescript-eslint/no-require-imports` em `tailwind.config.ts:114` (planejado para etapa 4 da `DEC-002`).
-- **Bundle inicial:** `dist/assets/index-*.js` com ~809 kB (code-splitting planejado para `TASK-FE-002`, após `TASK-FE-003`).
-- *(Resolvidas em 2026-12-07 na branch `fix/offline-sync-and-type-hardening`: 10 erros de `tsconfig.app.json` corrigidos e hipótese `D7` descartada com prova em teste unitário em `cycleOverview.test.ts`.)*
+- **Bundle inicial:** `dist/assets/index-*.js` com ~810 kB (code-splitting pronto para execução em `TASK-FE-002`).
+- *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*
