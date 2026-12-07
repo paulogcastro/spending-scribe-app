@@ -18,6 +18,7 @@
 | DEC-009 | Sequência de crítica e polimento de UX nas abas *Planejamento* e *Configurações* antes do code-splitting | Aceita | 2026-12-07 |
 | DEC-010 | Triagem de *Planejamento* (`TASK-FE-006`: `F1`–`F13` em UI pura, persistência em `%` e execução antes de `TASK-FE-005`) | Aceita | 2026-12-07 |
 | DEC-011 | Triagem de *Configurações* (`TASK-FE-007`: `F1`–`F18`, `sessionStorage` pós-reload sem `setState` prévio e `F15` em UI pura) | Aceita | 2026-12-07 |
+| DEC-012 | Importação de Fatura/Extrato CSV (foco Banco Inter) + Revisão/De-Para em lote (`TASK-BE-003` + `TASK-FE-008`) | Aceita | 2026-12-07 |
 
 ---
 
@@ -129,6 +130,19 @@
   - **`F15` estritamente em UI pura:** preservar `paymentMethodSchema` (`'cartao_credito' | 'pix' | 'dinheiro' | 'outros'`) sem alterar schema ou backups v3; ocultar o sufixo redundante `· Outros` na lista de *Configurações* quando `type === 'outros'`.
   - Manter intactos `applyCycleStartDayChange`, `applyBackup`, bloqueios de `allowedNatures` com histórico, `Gastos diários` obrigatório, `useCloudAuth.ts` e zero novas dependências no `package.json`.
 - **Consequências:** elimina o P0 de segurança/confiança na alteração de ciclo, preserva 100% da retrocompatibilidade de backups v1/v2/v3 e conclui o polimento das 3 abas do app.
+
+## DEC-012 — Importação de Fatura/Extrato CSV (foco Banco Inter) + Revisão/De-Para em lote (`TASK-BE-003` + `TASK-FE-008`)
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** concluído o polimento das 3 abas principais, o usuário decidiu priorizar a importação de arquivos CSV bancários (banco principal: **Inter**, cobrindo fatura de cartão e extrato de conta corrente) com tela de revisão/de-para antes de `TASK-FE-002` (*code-splitting*) e `TASK-ARQ-001` (Automação Android), permitindo testes práticos com dados reais.
+- **Decisão:**
+  - **Priorização e decomposição:** publicar `TASK-BE-003` (Backend · `ponytail`) e `TASK-FE-008` (Frontend · `impeccable`) no topo da fila ativa, à frente de `TASK-FE-002` e `TASK-ARQ-001`.
+  - **Formato v1:** apenas **CSV** (UTF-8 com/sem BOM e fallback Windows-1252, separador `;` ou `,`), cobrindo **fatura de cartão de crédito** e **extrato de conta corrente** com suporte explícito às variações do **Banco Inter** (metadados no topo do extrato, `Data Lançamento;Histórico;Descrição;Valor;Saldo`, coluna `Tipo` na fatura com `Parcela X/Y`, espaços NBSP em `R$`) e demais bancos brasileiros comuns — sem adicionar novas dependências ao `package.json`.
+  - **Destino e não duplicação:** no topo da revisão o usuário escolhe o **Ciclo de destino** (padrão = ciclo aberto; data da compra nunca move o lançamento de ciclo) e a **Forma de pagamento padrão do arquivo** (ajustável linha a linha). Entradas/créditos, estornos e pagamentos de fatura são filtrados por padrão e exibidos mediante toggle *"Mostrar ignorados"*.
+  - **Parcelamentos `X/Y`:** quando detectada parcela `X/Y` (na descrição ou na coluna `Tipo`), a revisão oferece por item a escolha entre **Avulsa (só este ciclo — padrão seguro)** ou **Parcelado a partir de `X/Y`** (criando compromisso via `addCommitment` com `firstInstallment = X`, `totalInstallments = Y` e materializando o ciclo destino com `origin: 'importacao'`).
+  - **De-para pelo histórico real (sem chave extra no `localStorage`):** sugerir Grupo e Categoria apenas a partir da última ocorrência já salva pelo usuário com mesma descrição normalizada (validando que grupo e categoria continuam ativos). Itens sem histórico ficam vazios para escolha explícita; o botão de importar bloqueia enquanto houver itens selecionados sem grupo, categoria ou forma de pagamento.
+  - **Possíveis duplicatas:** comparar cada item com `domain.cycles[targetCycleId]` por **(valor + data civil)** ou **(valor + descrição normalizada)**, cobrindo parcelas já materializadas. Suspeitas vêm desmarcadas com badge **`Possível duplicata`**, podendo ser marcadas manualmente.
+  - **Contrato desacoplado e atômico:** toda gravação ocorre em lote atômico (`importExpensesBatch` com `origin: 'importacao'`, já previsto em `expenseOccurrenceSchema`), usando um modelo de candidatos desacoplado do CSV para ser reaproveitado na futura Caixa de Entrada do MacroDroid (`origin: 'notificacao'`).
+- **Consequências:** habilita carga rápida e auditável de faturas/extratos reais preservando 100% das regras financeiras, backups v3 e sincronização Supabase, além de antecipar a fundação de revisão da Automação Android.
 
 ---
 

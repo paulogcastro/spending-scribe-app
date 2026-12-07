@@ -23,6 +23,15 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Especificação da Importação CSV (Banco Inter) + Revisão/De-Para (`DEC-012`, `TASK-BE-003` e `TASK-FE-008`)
+- **O que foi alterado:**
+  - Registrada `DEC-012` em `docs/DECISIONS.md` formalizando a importação de Fatura/Extrato CSV (foco Banco Inter + padrão BR, UTF-8/Windows-1252), de-para apenas pelo histórico real do usuário, detecção de duplicatas no ciclo destino, opção Avulsa vs. Parcelado `X/Y`, contrato desacoplado reaproveitável pela futura Caixa de Entrada do MacroDroid e gravação atômica em lote (`importExpensesBatch`).
+  - Publicadas `TASK-BE-003` (Backend · skill `ponytail`) e `TASK-FE-008` (Frontend · skill `impeccable`) no topo da fila ativa em `docs/TASKS.md`, à frente de `TASK-FE-002` (*code-splitting*), e atualizado `roadmap.md`.
+- **Arquivos envolvidos:** `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:** somente documentação (nenhum arquivo de código-fonte alterado; base `main` já validada em `2ba32e5`).
+- **Pendências / Observações:**
+  - Execução em sequência: 1º **`TASK-BE-003`** (Back-End) → merge em `main` → 2º **`TASK-FE-008`** (Front-End).
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão do PR #29 (`TASK-FE-007`) e liberação de `TASK-FE-002` (*code-splitting*)
 - **O que foi alterado:**
   - Revisada na `main` (`2ba32e5`) a entrega de `TASK-FE-007` (PR #29): confirmados `src/lib/postReloadNotice.ts` defensivo, ausência de `setState` antes de `window.location.reload()` em `useFinancialCycles.ts`, `package.json`/domínio/nuvem intocados e 100% de aderência a `DEC-004`/`DEC-011`.
