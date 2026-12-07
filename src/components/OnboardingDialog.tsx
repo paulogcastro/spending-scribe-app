@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BrandLogo } from '@/components/BrandLogo';
+import { PENDING_TOUR_STORAGE_KEY, TOUR_STORAGE_KEY } from '@/components/GuidedTour';
 import { CYCLE_START_DAY, MAX_CYCLE_START_DAY, MIN_CYCLE_START_DAY, getFinancialCycle } from '@/lib/financialCycles';
 import { financialPeriods } from '@/lib/financialPeriods';
 
@@ -68,11 +69,20 @@ export function OnboardingDialog({
   const finish = (goToPlanning = false) => {
     localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
     setStep(0);
-    onClose();
     if (selectedStartDay !== cycleStartDay && onSaveCycleStartDay) {
+      if (goToPlanning && typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(PENDING_TOUR_STORAGE_KEY, '1');
+      } else {
+        localStorage.setItem(TOUR_STORAGE_KEY, '1');
+      }
+      onClose();
       onSaveCycleStartDay(selectedStartDay);
       return;
     }
+    if (!goToPlanning) {
+      localStorage.setItem(TOUR_STORAGE_KEY, '1');
+    }
+    onClose();
     if (goToPlanning && onStartPlanning) onStartPlanning();
   };
 

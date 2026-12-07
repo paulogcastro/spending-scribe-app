@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyBackup, buildBackup, MONTHS_STORAGE_KEY, MERCHANT_STORAGE_KEY, parseBackup } from './backup';
+import { applyBackup, buildBackup, CORRUPTED_DOMAIN_BACKUP_KEY, MONTHS_STORAGE_KEY, MERCHANT_STORAGE_KEY, hasCorruptedExpenseDomain, parseBackup } from './backup';
 import { createExpenseDomainState, EXPENSE_DOMAIN_STORAGE_KEY } from './expenseDomain';
 import { CYCLE_STORAGE_KEY, createFinancialCycle } from './financialCycles';
 import { PLANNING_STORAGE_KEY, createEmptyPlanning } from './cyclePlanning';
@@ -75,12 +75,20 @@ test('backup v3 incompleto, versão desconhecida ou referências inválidas falh
   }
 });
 
-test('domínio armazenado inválido bloqueia exportação e sobrescrita v3, preservando o original', () => {
+test('domínio armazenado inválido bloqueia exportação e sobrescrita v3 padrão, mas permite recuperação explícita com cópia de contingência', () => {
   const target = memory({ ...seed(), [EXPENSE_DOMAIN_STORAGE_KEY]: 'invalid-original' });
   const before = [...target.data];
+  assert.equal(hasCorruptedExpenseDomain(target), true);
   assert.throws(() => buildBackup(target, months));
   assert.throws(() => applyBackup(target, buildBackup(memory(seed()), months)));
   assert.deepEqual([...target.data], before);
+
+  const backup = buildBackup(memory(seed()), months);
+  const res = applyBackup(target, backup, { allowCorruptedOverwrite: true });
+  assert.equal(res.legacy, false);
+  assert.equal(res.savedCorruptedCopy, true);
+  assert.equal(target.getItem(CORRUPTED_DOMAIN_BACKUP_KEY), 'invalid-original');
+  assert.equal(hasCorruptedExpenseDomain(target), false);
 });
 
 test('falha em cada chave reverte todas as gravações v3 com e sem domínio anterior', () => {

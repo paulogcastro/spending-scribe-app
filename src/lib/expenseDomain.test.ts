@@ -14,11 +14,12 @@ function withOccurrence() {
 }
 const parse = (value: unknown) => parseExpenseDomainState(JSON.stringify(value));
 
-test('seeds têm IDs estáveis, três cartões independentes, Pix, Dinheiro e Outros', () => {
+test('seeds têm IDs estáveis com Crédito, Débito, Pix, Dinheiro e Outros', () => {
   const state = createExpenseDomainState();
   assert.deepEqual(state, createExpenseDomainState());
-  assert.equal(Object.keys(state.paymentMethods).length, 6);
-  assert.equal(Object.values(state.paymentMethods).filter(value => value.type === 'cartao_credito').length, 3);
+  assert.equal(Object.keys(state.paymentMethods).length, 5);
+  assert.equal(state.paymentMethods['payment-credito'].type, 'cartao_credito');
+  assert.equal(state.paymentMethods['payment-debito'].type, 'outros');
   assert.equal(state.paymentMethods['payment-pix'].type, 'pix');
   assert.equal(state.paymentMethods['payment-dinheiro'].type, 'dinheiro');
   assert.equal(state.paymentMethods['payment-outros'].type, 'outros');

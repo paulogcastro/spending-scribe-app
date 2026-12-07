@@ -83,12 +83,14 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
   };
 
   const handleInstallmentsCountUpdate = (nextCount: number) => {
-    changeSchedule({ totalInstallments: nextCount });
+    if (!editor) return;
+    const nextSchedule = { ...schedule, totalInstallments: nextCount };
     if (lastEditedAmount === 'total') {
       const perInstallment = Math.round(toCents(totalAmount) / nextCount) / 100;
-      change({ amount: perInstallment });
+      onChange({ ...editor, schedule: nextSchedule, input: { ...editor.input, amount: perInstallment } });
     } else {
-      const nextTotal = Math.round(toCents(editor?.input.amount ?? 0) * nextCount) / 100;
+      onChange({ ...editor, schedule: nextSchedule });
+      const nextTotal = Math.round(toCents(editor.input.amount) * nextCount) / 100;
       setTotalAmount(nextTotal);
     }
   };
@@ -273,7 +275,10 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                     type="month"
                     required
                     value={schedule.startCycleId.slice(0, 7)}
-                    onChange={event => changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) })}
+                    onChange={event => {
+                      if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
+                      changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) });
+                    }}
                   />
                 </div>
               </>
@@ -324,7 +329,10 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                     type="month"
                     required
                     value={schedule.startCycleId.slice(0, 7)}
-                    onChange={event => changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) })}
+                    onChange={event => {
+                      if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
+                      changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) });
+                    }}
                   />
                 </div>
                 <div className="space-y-2">

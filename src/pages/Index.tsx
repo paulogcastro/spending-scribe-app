@@ -1,5 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
-import { useFinances } from '@/hooks/useFinances';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useFinancialCycles } from '@/hooks/useFinancialCycles';
 import { CycleSelector } from '@/components/CycleSelector';
 import { CyclePlanningSection } from '@/components/CyclePlanningSection';
@@ -23,15 +22,17 @@ import {
 } from '@/lib/expenseDomain';
 import { computeCycleOverview } from '@/lib/cycleOverview';
 import { getFinancialCycle } from '@/lib/financialCycles';
+import { applyBackup, buildBackup, MONTHS_STORAGE_KEY, type FinanceBackup } from '@/lib/backup';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { AuthControls } from '@/components/AuthControls';
 import { AuthGateScreen } from '@/components/AuthGateScreen';
 import { BrandLogo } from '@/components/BrandLogo';
 import { InstallAppButton } from '@/components/InstallAppButton';
 import { OnboardingDialog, ONBOARDING_STORAGE_KEY } from '@/components/OnboardingDialog';
-import { GuidedTour, TOUR_STORAGE_KEY } from '@/components/GuidedTour';
+import { GuidedTour, PENDING_TOUR_STORAGE_KEY } from '@/components/GuidedTour';
 import { useCloudAuth } from '@/hooks/useCloudAuth';
 import { hasMeaningfulLocalData, readLocalFinanceSnapshot } from '@/lib/cloudSync';
+import type { MonthlyData } from '@/types/finance';
 
 type MainTab = 'cycle-expenses' | 'planning' | 'settings';
 
@@ -42,8 +43,14 @@ const navItems: { id: MainTab; label: string; icon: typeof Receipt }[] = [
 ];
 
 const Index = () => {
-  const [activeTab, setActiveTab] = useState<MainTab>('cycle-expenses');
-  const [tourOpen, setTourOpen] = useState(false);
+  const [pendingTourFromOnboarding] = useState(() => {
+    if (typeof sessionStorage === 'undefined') return false;
+    if (sessionStorage.getItem(PENDING_TOUR_STORAGE_KEY) !== '1') return false;
+    sessionStorage.removeItem(PENDING_TOUR_STORAGE_KEY);
+    return true;
+  });
+  const [activeTab, setActiveTab] = useState<MainTab>(() => (pendingTourFromOnboarding ? 'planning' : 'cycle-expenses'));
+  const [tourOpen, setTourOpen] = useState(pendingTourFromOnboarding);
   const [expenseEditor, setExpenseEditor] = useState<CycleExpenseEditor | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -65,7 +72,9 @@ const Index = () => {
   );
   const cloudAuth = useCloudAuth(syncTriggerKey);
   const todayCycle = getFinancialCycle(new Date(), startDay).id;
-  useEffect(() => { mutateDomain(state => materializePendingCommitments(state, cycle.id, todayCycle)); }, [mutateDomain, cycle.id, todayCycle, domain.state]);
+  useEffect(() => {
+    mutateDomain(state => materializePendingCommitments(state, cycle.id, todayCycle));
+  }, [mutateDomain, cycle.id, todayCycle, domain.state.recurringDefinitions, domain.state.installmentDefinitions]);
 
   const navigateCycle = (direction: -1 | 1) => { setExpenseEditor(null); navigate(direction); };
   const startExpense = (group: ManualExpenseGroup = 'diarias') => setExpenseEditor({ group, input: { description: '', amount: 0, categoryId: '', paymentMethodId: '', date: localExpenseDate(), note: '' } });
@@ -75,7 +84,22 @@ const Index = () => {
     setExpenseEditor({ group: item.group, id: item.id, input: { description: item.description, amount: item.amount, categoryId: item.categoryId, paymentMethodId: item.paymentMethodId, date: item.date, note: item.note ?? '' } });
   };
 
-  const { exportBackup, restoreBackup } = useFinances();
+  const exportBackup = useCallback((): FinanceBackup => {
+    let legacyMonths: Record<string, MonthlyData> = {};
+    try {
+      const raw = localStorage.getItem(MONTHS_STORAGE_KEY);
+      if (raw) legacyMonths = JSON.parse(raw);
+    } catch {
+      legacyMonths = {};
+    }
+    return buildBackup(localStorage, legacyMonths);
+  }, []);
+
+  const restoreBackup = useCallback(
+    (backup: FinanceBackup, options?: { allowCorruptedOverwrite?: boolean }) =>
+      applyBackup(localStorage, backup, options),
+    []
+  );
 
   if (cloudAuth.isConfigured && cloudAuth.loading) {
     return (
@@ -91,7 +115,7 @@ const Index = () => {
   }
 
   const overview = computeCycleOverview(cyclePlanning.planning, domain.state);
-  const orderedGroups = getOrderedBudgetGroups(domain.state);
+  const allOrderedGroups = getOrderedBudgetGroups(domain.state, true);
 
   return (
     <div className="min-h-screen bg-background">
@@ -175,6 +199,7 @@ const Index = () => {
               domain={domain.state}
               periodLabel={periods.cycle.label}
               readOnly={cyclePlanning.readOnly || domain.readOnly}
+              overview={overview}
             />
             <CycleExpenses
               key={cycle.id}
@@ -193,7 +218,7 @@ const Index = () => {
             key={cycle.id}
             cycleId={cycle.id}
             cyclePlanning={cyclePlanning}
-            budgetGroups={orderedGroups}
+            budgetGroups={allOrderedGroups}
             availableToInvest={overview.availableToInvest}
             totalDays={overview.pace.totalDays}
           />
@@ -252,10 +277,7 @@ const Index = () => {
         open={onboardingOpen && !cloudAuth.pendingMigration}
         cycleStartDay={startDay}
         onSaveCycleStartDay={changeStartDay}
-        onClose={() => {
-          setOnboardingOpen(false);
-          localStorage.setItem(TOUR_STORAGE_KEY, '1');
-        }}
+        onClose={() => setOnboardingOpen(false)}
         onStartPlanning={() => {
           setActiveTab('planning');
           setTourOpen(true);

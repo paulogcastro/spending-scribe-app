@@ -9,6 +9,7 @@ import {
   selectFinancialCycle,
 } from '@/lib/financialCycles';
 import { applyCycleStartDayChange } from '@/lib/cycleStartDayMigration';
+import { markCloudPushPending } from '@/lib/cloudSync';
 
 export function useFinancialCycles() {
   const [initial] = useState(() => {
@@ -51,6 +52,7 @@ export function useFinancialCycles() {
     if (newStartDay === startDay) return true;
     try {
       applyCycleStartDayChange(localStorage, newStartDay);
+      markCloudPushPending();
       toast.success(`Ciclo ajustado para iniciar todo dia ${newStartDay}.`);
       // Recarrega imediatamente sem alterar o state em memória antes,
       // evitando que hooks ainda com chaves antigas sobrescrevam o localStorage migrado.

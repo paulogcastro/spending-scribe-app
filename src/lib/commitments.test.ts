@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addCommitment, anticipateInstallment, commitmentStatus, correctCommitmentOccurrence, createExpenseDomainState, definitionAtCycle, EXPENSE_DOMAIN_STORAGE_KEY, futureChangeCycle, futureCommitmentCycles, generateCycleCommitments, installmentProgress, loadExpenseDomainState, parseExpenseDomainState, plannedCommitments, reviseCommitment, saveBudgetGroup, saveExpenseDomainState, updateCommitmentFromCycle, type CommitmentInput } from './expenseDomain';
+import { addCommitment, anticipateInstallment, cancelCommitmentFromCycle, commitmentStatus, correctCommitmentOccurrence, createExpenseDomainState, definitionAtCycle, EXPENSE_DOMAIN_STORAGE_KEY, futureChangeCycle, futureCommitmentCycles, generateCycleCommitments, installmentProgress, loadExpenseDomainState, parseExpenseDomainState, plannedCommitments, reviseCommitment, saveBudgetGroup, saveExpenseDomainState, updateCommitmentFromCycle, type CommitmentInput } from './expenseDomain';
 import { applyBackup, buildBackup, parseBackup } from './backup';
 import { CYCLE_STORAGE_KEY, createFinancialCycle } from './financialCycles';
 
@@ -323,4 +323,34 @@ test('updateCommitmentFromCycle permite corrigir total de parcelas no ciclo atua
       }),
     /pelo menos 2/
   );
+});
+
+test('cancelCommitmentFromCycle respeita startDay customizado quando startDate cai nos dias 29-31', () => {
+  const base = createExpenseDomainState();
+  const defId = 'rec-end-of-month';
+  let state = parseExpenseDomainState(
+    JSON.stringify({
+      ...base,
+      recurringDefinitions: {
+        [defId]: {
+          id: defId,
+          description: 'Academia',
+          amount: 120,
+          group: 'fixos',
+          categoryId: 'category-saude',
+          paymentMethodId: 'payment-credito',
+          active: true,
+          status: 'ativa',
+          startDate: '2026-03-31',
+          dayOfMonth: 31,
+        },
+      },
+    })
+  );
+  // Ciclo com startDay 16: 2026-03-31 pertence ao ciclo 2026-03-16.
+  // Cancelar em 2026-04-16 deve criar revisão mantendo 2026-03-16 ativo.
+  state = generateCycleCommitments(state, '2026-03-16', '2026-04-16');
+  state = cancelCommitmentFromCycle(state, 'recorrente', defId, '2026-04-16');
+  assert.equal(commitmentStatus(state.recurringDefinitions[defId], '2026-03-16'), 'ativa');
+  assert.equal(commitmentStatus(state.recurringDefinitions[defId], '2026-04-16'), 'concluida');
 });

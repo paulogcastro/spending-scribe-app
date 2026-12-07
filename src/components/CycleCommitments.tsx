@@ -22,6 +22,7 @@ interface AnticipationState {
   installmentAmount: number;
   remaining: number;
   count: number;
+  countText: string;
   paidAmount: number;
   targetCycleId: string;
   note: string;
@@ -64,7 +65,7 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
         const progress = installmentProgress(value, effective);
         remaining = progress.remaining; end = progress.finalCycleId;
       }
-      return <li key={original.id} className="flex flex-wrap items-start justify-between gap-3 py-4"><div className="min-w-0 flex-1 basis-48"><p className="break-words font-medium">{value.description}</p><p className="mt-1 text-xs text-muted-foreground">{kind === 'recorrente' ? 'Recorrente' : 'Parcelado'} · {groupsMap[value.group]?.name ?? value.group} · {formatCurrency(value.amount)}{kind === 'parcelado' ? ' / parcela' : ' / ciclo'}</p><p className={`mt-2 inline-flex items-center rounded-sm px-2 py-1 text-xs font-medium ${state === 'ativa' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{state === 'ativa' ? 'Ativo' : statusLabels[state]}{original.revisions?.some(revision => revision.effectiveCycleId === effective) ? ` a partir de ${cycleLabel(effective)}` : ''}</p>{remaining !== undefined && <p className="mt-1 text-xs text-muted-foreground">{remaining} parcela(s) após o ciclo atual · Última: {end ? cycleLabel(end) : '—'}</p>}</div><div className="flex shrink-0 items-center gap-1">{kind === 'parcelado' && remaining !== undefined && remaining > 0 && state !== 'concluida' && <Button variant="ghost" size="icon" title="Antecipar ou quitar parcelas" aria-label={`Antecipar ou quitar ${value.description}`} disabled={domain.readOnly} onClick={() => setAnticipation({ id: original.id, description: value.description, installmentAmount: value.amount, remaining, count: remaining, paidAmount: roundMoney(value.amount * remaining), targetCycleId: cycleId, note: '' })}><FastForward className="h-4 w-4 text-primary" /></Button>}<Button variant="ghost" size="icon" title="Editar compromisso futuro" aria-label={`Editar compromisso ${value.description}`} disabled={domain.readOnly || state === 'concluida'} onClick={() => start(kind, original)}><Pencil className="h-4 w-4" /></Button>{kind === 'recorrente' && <Button variant="ghost" size="icon" title={state === 'suspensa' ? 'Retomar recorrência' : 'Suspender recorrência'} aria-label={`${state === 'suspensa' ? 'Retomar' : 'Suspender'} ${value.description}`} disabled={domain.readOnly || state === 'concluida'} onClick={() => setPending({ kind, id: original.id, description: value.description, status: state === 'suspensa' ? 'ativa' : 'suspensa' })}>{state === 'suspensa' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>}<Button variant="ghost" size="icon" title="Encerrar compromisso" aria-label={`Encerrar ${value.description}`} disabled={domain.readOnly || state === 'concluida'} onClick={() => setPending({ kind, id: original.id, description: value.description, status: 'concluida' })}><CircleStop className="h-4 w-4 text-destructive" /></Button></div></li>;
+      return <li key={original.id} className="flex flex-wrap items-start justify-between gap-3 py-4"><div className="min-w-0 flex-1 basis-48"><p className="break-words font-medium">{value.description}</p><p className="mt-1 text-xs text-muted-foreground">{kind === 'recorrente' ? 'Recorrente' : 'Parcelado'} · {groupsMap[value.group]?.name ?? value.group} · {formatCurrency(value.amount)}{kind === 'parcelado' ? ' / parcela' : ' / ciclo'}</p><p className={`mt-2 inline-flex items-center rounded-sm px-2 py-1 text-xs font-medium ${state === 'ativa' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{state === 'ativa' ? 'Ativo' : statusLabels[state]}{original.revisions?.some(revision => revision.effectiveCycleId === effective) ? ` a partir de ${cycleLabel(effective)}` : ''}</p>{remaining !== undefined && <p className="mt-1 text-xs text-muted-foreground">{remaining} parcela(s) após o ciclo atual · Última: {end ? cycleLabel(end) : '—'}</p>}</div><div className="flex shrink-0 items-center gap-1">{kind === 'parcelado' && remaining !== undefined && remaining > 0 && state !== 'concluida' && <Button variant="ghost" size="icon" title="Antecipar ou quitar parcelas" aria-label={`Antecipar ou quitar ${value.description}`} disabled={domain.readOnly} onClick={() => setAnticipation({ id: original.id, description: value.description, installmentAmount: value.amount, remaining, count: remaining, countText: String(remaining), paidAmount: roundMoney(value.amount * remaining), targetCycleId: cycleId, note: '' })}><FastForward className="h-4 w-4 text-primary" /></Button>}<Button variant="ghost" size="icon" title="Editar compromisso futuro" aria-label={`Editar compromisso ${value.description}`} disabled={domain.readOnly || state === 'concluida'} onClick={() => start(kind, original)}><Pencil className="h-4 w-4" /></Button>{kind === 'recorrente' && <Button variant="ghost" size="icon" title={state === 'suspensa' ? 'Retomar recorrência' : 'Suspender recorrência'} aria-label={`${state === 'suspensa' ? 'Retomar' : 'Suspender'} ${value.description}`} disabled={domain.readOnly || state === 'concluida'} onClick={() => setPending({ kind, id: original.id, description: value.description, status: state === 'suspensa' ? 'ativa' : 'suspensa' })}>{state === 'suspensa' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>}<Button variant="ghost" size="icon" title="Encerrar compromisso" aria-label={`Encerrar ${value.description}`} disabled={domain.readOnly || state === 'concluida'} onClick={() => setPending({ kind, id: original.id, description: value.description, status: 'concluida' })}><CircleStop className="h-4 w-4 text-destructive" /></Button></div></li>;
     })}</ul>
     {!definitions.length && <p className="text-sm text-muted-foreground">Nenhum compromisso cadastrado.</p>}
     <details className="border-t border-border pt-4"><summary className="cursor-pointer text-sm font-semibold">Previsão dos próximos 12 ciclos</summary><div className="mt-3 space-y-3">{forecasts.filter(value => value.items.length).map(value => <section key={value.cycleId} aria-label={`Previsão ${value.cycleId}`} className="border-l-2 border-border pl-3"><h4 className="text-sm font-medium">{cycleLabel(value.cycleId)} · Previsto: {formatCurrency(value.items.reduce((sum, item) => sum + item.amount, 0))}</h4><ul>{value.items.map(item => <li key={item.id} className="mt-1 break-words text-xs text-muted-foreground">{item.description} · {formatCurrency(item.amount)} · {item.installment ? `Parcela ${item.installment.number}/${item.installment.total}` : 'Recorrente'}</li>)}</ul></section>)}{!forecasts.some(value => value.items.length) && <p className="text-sm text-muted-foreground">Nenhum compromisso previsto neste período.</p>}</div></details>
@@ -74,7 +75,7 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
       <div><Label htmlFor="commitment-group">Grupo</Label><Select value={editor.input.group} onValueChange={group => change({ group: group as CommitmentInput['group'] })}><SelectTrigger id="commitment-group"><SelectValue /></SelectTrigger><SelectContent>{orderedGroups.filter(g => isExpenseNatureCompatible(g.id, editor.kind, groupsMap) || g.id === editor.input.group).map(group => <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="commitment-category">Categoria</Label><Select value={editor.input.categoryId} onValueChange={categoryId => change({ categoryId })}><SelectTrigger id="commitment-category"><SelectValue placeholder="Selecionar categoria" /></SelectTrigger><SelectContent>{Object.values(domain.state.categories).filter(value => value.active || value.id === editor.oldCategory).map(value => <SelectItem key={value.id} value={value.id}>{value.name}{value.active ? '' : ' (inativa)'}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="commitment-payment">Forma de pagamento</Label><Select value={editor.input.paymentMethodId} onValueChange={paymentMethodId => change({ paymentMethodId })}><SelectTrigger id="commitment-payment"><SelectValue placeholder="Selecionar pagamento" /></SelectTrigger><SelectContent>{Object.values(domain.state.paymentMethods).filter(value => value.active || value.id === editor.oldPayment).map(value => <SelectItem key={value.id} value={value.id}>{value.name}{value.active ? '' : ' (inativa)'}</SelectItem>)}</SelectContent></Select></div>
-      {(!editor.id || editor.kind === 'parcelado') && <div><Label htmlFor="commitment-start">{editor.id ? 'Ciclo da próxima parcela' : editor.kind === 'parcelado' ? 'Ciclo da primeira parcela' : 'Primeiro ciclo'}</Label><Input id="commitment-start" type="month" required min={editor.id ? effective.slice(0, 7) : undefined} value={editor.input.startCycleId.slice(0, 7)} onChange={event => change({ startCycleId: cycleIdForMonth(event.target.value, startDay) })} /></div>}
+      {(!editor.id || editor.kind === 'parcelado') && <div><Label htmlFor="commitment-start">{editor.id ? 'Ciclo da próxima parcela' : editor.kind === 'parcelado' ? 'Ciclo da primeira parcela' : 'Primeiro ciclo'}</Label><Input id="commitment-start" type="month" required min={editor.id ? effective.slice(0, 7) : undefined} value={editor.input.startCycleId.slice(0, 7)} onChange={event => { if (!/^\d{4}-\d{2}$/.test(event.target.value)) return; change({ startCycleId: cycleIdForMonth(event.target.value, startDay) }); }} /></div>}
       <div><Label htmlFor="commitment-count">{editor.kind === 'recorrente' ? 'Dia do vencimento' : 'Quantidade total de parcelas'}</Label><Input id="commitment-count" type="text" inputMode="numeric" required value={editor.kind === 'recorrente' ? (editor.input.dayOfMonth || '') : (editor.input.totalInstallments || '')} onFocus={event => event.currentTarget.select()} onChange={event => { const digits = event.target.value.replace(/\D/g, ''); const parsed = digits ? Number(digits) : 0; change(editor.kind === 'recorrente' ? { dayOfMonth: Math.min(31, parsed) } : { totalInstallments: parsed }); }} /></div>
       <div className="form-wide"><Label htmlFor="commitment-note">Observação (opcional)</Label><Input id="commitment-note" value={editor.input.note ?? ''} onChange={event => change({ note: event.target.value })} /></div>
       <DialogFooter className="form-actions"><Button type="button" variant="outline" onClick={() => setEditor(null)}>Cancelar</Button><Button type="submit" disabled={domain.readOnly}>Salvar</Button></DialogFooter>
@@ -124,6 +125,7 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
                       setAnticipation({
                         ...anticipation,
                         count: anticipation.remaining,
+                        countText: String(anticipation.remaining),
                         paidAmount: roundMoney(anticipation.installmentAmount * anticipation.remaining),
                       })
                     }
@@ -134,17 +136,35 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
               </div>
               <Input
                 id="anticipation-count"
-                type="number"
-                min={1}
-                max={anticipation.remaining}
+                type="text"
+                inputMode="numeric"
                 required
-                value={anticipation.count}
+                value={anticipation.countText}
+                onFocus={event => event.currentTarget.select()}
                 onChange={event => {
-                  const nextCount = Math.max(1, Math.min(anticipation.remaining, Number(event.target.value) || 1));
+                  const digits = event.target.value.replace(/\D/g, '');
+                  if (!digits) {
+                    setAnticipation({ ...anticipation, countText: '' });
+                    return;
+                  }
+                  const parsed = Math.min(anticipation.remaining, Math.max(1, Number(digits)));
                   setAnticipation({
                     ...anticipation,
-                    count: nextCount,
-                    paidAmount: roundMoney(anticipation.installmentAmount * nextCount),
+                    count: parsed,
+                    countText: digits,
+                    paidAmount: roundMoney(anticipation.installmentAmount * parsed),
+                  });
+                }}
+                onBlur={() => {
+                  const parsed = Number(anticipation.countText);
+                  const clamped = Number.isInteger(parsed) && parsed >= 1
+                    ? Math.min(anticipation.remaining, parsed)
+                    : 1;
+                  setAnticipation({
+                    ...anticipation,
+                    count: clamped,
+                    countText: String(clamped),
+                    paidAmount: roundMoney(anticipation.installmentAmount * clamped),
                   });
                 }}
               />
@@ -157,7 +177,10 @@ export function CycleCommitments({ domain, cycleId }: { domain: ReturnType<typeo
                 type="month"
                 required
                 value={anticipation.targetCycleId.slice(0, 7)}
-                onChange={event => setAnticipation({ ...anticipation, targetCycleId: cycleIdForMonth(event.target.value, startDay) })}
+                onChange={event => {
+                  if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
+                  setAnticipation({ ...anticipation, targetCycleId: cycleIdForMonth(event.target.value, startDay) });
+                }}
               />
             </div>
 

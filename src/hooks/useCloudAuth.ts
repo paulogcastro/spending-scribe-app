@@ -3,11 +3,13 @@ import type { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
+  CLOUD_FORCE_PUSH_KEY,
   applyCloudSnapshotToLocalStorage,
   clearLocalFinanceSession,
   fetchCloudFinanceData,
   fetchCloudUpdatedAt,
   hasMeaningfulLocalData,
+  isNewerTimestamp,
   readLocalFinanceSnapshot,
   saveCloudFinanceData,
 } from '@/lib/cloudSync';
@@ -29,6 +31,7 @@ export function useCloudAuth(syncTriggerKey: string) {
     typeof window !== 'undefined' ? sessionStorage.getItem(LAST_UPDATED_KEY) : null
   );
   const lastFocusCheckRef = useRef(0);
+  const inFlightUserRef = useRef<string | null>(null);
 
   const recordUpdatedAt = useCallback((value?: string | null) => {
     lastUpdatedRef.current = value ?? null;
@@ -37,14 +40,30 @@ export function useCloudAuth(syncTriggerKey: string) {
   }, []);
 
   const handleSignedInUser = useCallback(async (signedUser: User) => {
+    if (inFlightUserRef.current === signedUser.id) return;
+    inFlightUserRef.current = signedUser.id;
     try {
       const lastUserId = localStorage.getItem(LAST_USER_KEY);
       if (lastUserId && lastUserId !== signedUser.id) {
         clearLocalFinanceSession();
         sessionStorage.removeItem(HYDRATED_KEY);
+        sessionStorage.removeItem(CLOUD_FORCE_PUSH_KEY);
         recordUpdatedAt(null);
       }
       localStorage.setItem(LAST_USER_KEY, signedUser.id);
+
+      // Operações que recarregam após gravar direto no localStorage (ex.: backup ou mudança de startDay)
+      if (sessionStorage.getItem(CLOUD_FORCE_PUSH_KEY) === '1') {
+        sessionStorage.removeItem(CLOUD_FORCE_PUSH_KEY);
+        setSyncStatus('syncing');
+        const localSnapshot = readLocalFinanceSnapshot();
+        const result = await saveCloudFinanceData(signedUser.id, localSnapshot);
+        sessionStorage.setItem(HYDRATED_KEY, signedUser.id);
+        if (!result.conflict) recordUpdatedAt(result.updatedAt);
+        readyToPushRef.current = true;
+        setSyncStatus('synced');
+        return;
+      }
 
       const cloud = await fetchCloudFinanceData(signedUser.id);
       if (cloud && (cloud.cycleState || cloud.cyclePlanning || cloud.expenseDomain)) {
@@ -86,6 +105,10 @@ export function useCloudAuth(syncTriggerKey: string) {
       setSyncStatus('error');
       const detail = err instanceof Error ? err.message : (typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : 'Erro desconhecido');
       toast.error(`Erro ao sincronizar com a nuvem: ${detail}`);
+    } finally {
+      if (inFlightUserRef.current === signedUser.id) {
+        inFlightUserRef.current = null;
+      }
     }
   }, [recordUpdatedAt]);
 
@@ -138,7 +161,7 @@ export function useCloudAuth(syncTriggerKey: string) {
 
       try {
         const serverUpdatedAt = await fetchCloudUpdatedAt(user.id);
-        if (serverUpdatedAt && lastUpdatedRef.current && serverUpdatedAt > lastUpdatedRef.current) {
+        if (isNewerTimestamp(serverUpdatedAt, lastUpdatedRef.current)) {
           const latest = await fetchCloudFinanceData(user.id);
           if (latest) {
             applyCloudSnapshotToLocalStorage(latest);
@@ -244,6 +267,7 @@ export function useCloudAuth(syncTriggerKey: string) {
     if (!user) return;
     try {
       setSyncStatus('syncing');
+      clearLocalFinanceSession();
       const result = await saveCloudFinanceData(user.id, { cycleState: null, cyclePlanning: null, expenseDomain: null });
       sessionStorage.setItem(HYDRATED_KEY, user.id);
       if (!result.conflict) recordUpdatedAt(result.updatedAt);
@@ -251,6 +275,7 @@ export function useCloudAuth(syncTriggerKey: string) {
       setPendingMigration(false);
       setSyncStatus('synced');
       toast.success('Conta inicializada na nuvem.');
+      window.location.reload();
     } catch {
       setSyncStatus('error');
       toast.error('Erro ao inicializar conta na nuvem.');
