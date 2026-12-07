@@ -4,10 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CurrencyInput } from '@/components/ui/currency-input';
+import { CycleMonthSelect } from '@/components/CycleMonthSelect';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { useExpenseDomain } from '@/hooks/useExpenseDomain';
-import { cycleDayFromId, cycleIdForMonth } from '@/lib/financialCycles';
 import {
   addCommitment,
   addManualExpense,
@@ -76,6 +76,8 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
     if (!countFocused) setCountText(String(numericCount));
   }, [numericCount, countFocused, editor]);
 
+  const effectiveInstallments = Math.max(1, schedule.totalInstallments || 1);
+
   useEffect(() => {
     if (!editor) {
       setErrors({});
@@ -83,12 +85,16 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
       setLastEditedAmount('total');
       return;
     }
-    if (nature === 'parcelado' && editor.input.amount === 0) {
-      setTotalAmount(0);
+    if (nature === 'parcelado') {
+      if (editor.input.amount === 0) {
+        setTotalAmount(0);
+      } else if (totalAmount === 0) {
+        // F15: sincroniza totalAmount ao alternar para parcelado com valor já preenchido
+        setLastEditedAmount('installment');
+        setTotalAmount(Math.round(toCents(editor.input.amount) * effectiveInstallments) / 100);
+      }
     }
-  }, [editor, nature]);
-
-  const effectiveInstallments = Math.max(1, schedule.totalInstallments || 1);
+  }, [editor, nature, totalAmount, effectiveInstallments]);
 
   const handleTotalAmountChange = (nextTotal: number) => {
     setLastEditedAmount('total');
@@ -278,6 +284,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
               <div className="space-y-2">
                 <Label htmlFor="cycle-expense-date">Data</Label>
                 <Input className="h-11" id="cycle-expense-date" type="date" required value={editor.input.date} onChange={event => change({ date: event.target.value })} />
+                <p className="text-xs text-muted-foreground">Apenas referência da compra; o gasto continua no ciclo selecionado.</p>
               </div>
             )}
 
@@ -326,16 +333,12 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 </div>
                 <div className="form-wide space-y-2">
                   <Label htmlFor="cycle-expense-start">Primeiro ciclo</Label>
-                  <Input
-                    className="h-11"
+                  <CycleMonthSelect
                     id="cycle-expense-start"
-                    type="month"
-                    required
-                    value={schedule.startCycleId.slice(0, 7)}
-                    onChange={event => {
-                      if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
-                      changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) });
-                    }}
+                    ariaLabel="Primeiro ciclo"
+                    value={schedule.startCycleId}
+                    referenceCycleId={cycleId}
+                    onChange={startCycleId => changeSchedule({ startCycleId })}
                   />
                 </div>
               </>
@@ -380,16 +383,12 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="cycle-expense-start">Ciclo da primeira parcela</Label>
-                  <Input
-                    className="h-11"
+                  <CycleMonthSelect
                     id="cycle-expense-start"
-                    type="month"
-                    required
-                    value={schedule.startCycleId.slice(0, 7)}
-                    onChange={event => {
-                      if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
-                      changeSchedule({ startCycleId: cycleIdForMonth(event.target.value, cycleDayFromId(cycleId)) });
-                    }}
+                    ariaLabel="Ciclo da primeira parcela"
+                    value={schedule.startCycleId}
+                    referenceCycleId={cycleId}
+                    onChange={startCycleId => changeSchedule({ startCycleId })}
                   />
                 </div>
                 <div className="space-y-2">

@@ -1,25 +1,26 @@
+import { useState } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
+  Info,
   PiggyBank,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
 import type { CyclePlanning } from '@/types/finance';
-import { getOrderedBudgetGroups, type ExpenseDomainState } from '@/lib/expenseDomain';
+import type { ExpenseDomainState } from '@/lib/expenseDomain';
 import { computeCycleOverview } from '@/lib/cycleOverview';
 import { formatCurrency } from '@/lib/format';
 import { Button } from '@/components/ui/button';
-import { GoalProgress } from '@/components/GoalProgress';
-import { getGroupIcon } from '@/components/budgetGroupStyles';
+import { BudgetProgressBar } from '@/components/BudgetProgressBar';
 
-export function CycleOverview({ planning, domain, periodLabel, readOnly, overview, onGoToPlanning }: {
-  planning: CyclePlanning; domain: ExpenseDomainState; periodLabel: string; readOnly: boolean;
+export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlanning }: {
+  planning: CyclePlanning; domain: ExpenseDomainState; periodLabel?: string; readOnly: boolean;
   overview?: ReturnType<typeof computeCycleOverview>;
   onGoToPlanning?: () => void;
 }) {
+  const [showFormula, setShowFormula] = useState(false);
   const summary = overview ?? computeCycleOverview(planning, domain);
   const { pace } = summary;
 
@@ -45,8 +46,6 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
   const timeProgress = pace.totalDays > 0 ? Math.min(100, Math.round((pace.daysElapsed / pace.totalDays) * 100)) : 0;
   const hasNoPlanning = planning.plannedSalary === 0 && summary.income === 0;
 
-  const orderedGroups = getOrderedBudgetGroups(domain);
-
   return (
     <section aria-label="Acompanhamento do ciclo" className="space-y-4">
       {hasNoPlanning && (
@@ -66,13 +65,24 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         {/* Hero Card: Saldo disponível no ciclo */}
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-5">
+        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Wallet className="h-3.5 w-3.5 shrink-0" />
-                Saldo disponível no ciclo
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <Wallet className="h-3.5 w-3.5 shrink-0" />
+                  Saldo disponível no ciclo
+                </h2>
+                <button
+                  type="button"
+                  aria-label="Como o saldo é calculado"
+                  aria-expanded={showFormula}
+                  onClick={() => setShowFormula(prev => !prev)}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              </div>
               <p className={`mt-1.5 break-words text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${balanceTone}`}>
                 {formatCurrency(summary.balanceAfterReserve)}
               </p>
@@ -97,6 +107,17 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
             </span>
           </div>
 
+          {showFormula && (
+            <div className="rounded-xl border border-border bg-secondary/40 p-3 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">
+                Renda ({formatCurrency(summary.income)}) − Reserva ({formatCurrency(summary.totalInvestmentGoal)}) − Despesas ({formatCurrency(summary.expenses)})
+              </p>
+              <p className="mt-1">
+                Rendas extras aumentam seu saldo livre neste card, mas não aumentam o limite principal de gastos.
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2.5 border-t border-border pt-3">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -120,7 +141,7 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
                 </span>
                 <span className="shrink-0 font-medium tabular-nums text-muted-foreground">{timeProgress}%</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
                 <div
                   className="h-full rounded-full bg-primary transition-all"
                   style={{ width: `${pace.status === 'future' ? 0 : pace.status === 'closed' ? 100 : timeProgress}%` }}
@@ -131,10 +152,10 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
         </div>
 
         {/* Card: Despesas realizadas vs Limite */}
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-4">
+        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-xs font-medium text-muted-foreground">Despesas realizadas</h3>
+              <h2 className="text-xs font-medium text-muted-foreground">Despesas realizadas</h2>
               <p className={`mt-1.5 break-words text-2xl font-bold tracking-tight tabular-nums ${expenseTone}`}>
                 {formatCurrency(summary.expenses)}
               </p>
@@ -153,14 +174,12 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
           </div>
 
           <div className="space-y-2">
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  isOverExpenseLimit ? 'bg-destructive' : isNearExpenseLimit ? 'bg-warning' : 'bg-primary'
-                }`}
-                style={{ width: `${Math.min(100, expenseRatio)}%` }}
-              />
-            </div>
+            <BudgetProgressBar
+              goal={summary.mainExpenseGoal}
+              actual={summary.expenses}
+              ariaLabel="Uso do limite principal de despesas"
+              className="h-2.5"
+            />
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>
                 Limite do ciclo: <strong className="text-foreground tabular-nums">{formatCurrency(summary.mainExpenseGoal)}</strong>
@@ -177,10 +196,10 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
         {/* Card: Ritmo diário e semanal */}
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold">
+            <h2 className="flex items-center gap-1.5 text-xs font-semibold">
               <TrendingUp className="h-3.5 w-3.5 shrink-0 text-primary" />
               Ritmo · Gastos diários
-            </h3>
+            </h2>
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {pace.daysRemaining} {pace.daysRemaining === 1 ? 'dia' : 'dias'}
             </span>
@@ -204,68 +223,6 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
           </p>
         </div>
       </div>
-
-      {/* Accordion: Metas por grupo e detalhes do ciclo */}
-      <details className="group overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-5 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <span className="flex items-center gap-2">
-            <span>Metas por grupo e detalhes do ciclo</span>
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-normal text-muted-foreground">
-              {orderedGroups.length} {orderedGroups.length === 1 ? 'grupo' : 'grupos'}
-            </span>
-          </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-        </summary>
-
-        <div className="space-y-4 border-t border-border px-5 py-4">
-          <p className="text-xs text-muted-foreground">{periodLabel}</p>
-
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              ['Renda total do ciclo', summary.income],
-              ['Salário do ciclo', planning.plannedSalary],
-              ['Restante da meta', summary.expenseRemaining],
-              ['Meta de investimento', summary.totalInvestmentGoal],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0 rounded-xl bg-secondary/50 p-3">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className={`mt-1 break-words text-base font-semibold tabular-nums ${Number(value) < 0 ? 'text-destructive' : 'text-foreground'}`}>
-                  {formatCurrency(Number(value))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {orderedGroups.map(groupRecord => {
-              const Icon = getGroupIcon(groupRecord.icon);
-              const actual = summary.groupTotals[groupRecord.id] ?? 0;
-              const subgoal = summary.subgoals[groupRecord.id] ?? { percent: 0, amount: 0 };
-              const goal = subgoal.amount;
-              const isOver = actual > 0 && actual > goal;
-              return (
-                <div key={groupRecord.id} className="min-w-0 space-y-2 rounded-xl border border-border bg-secondary/35 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-1.5 truncate text-xs font-semibold">
-                      <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{groupRecord.name}</span>
-                    </h3>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{subgoal.percent}%</span>
-                  </div>
-                  <p className="break-words text-sm font-bold tabular-nums">
-                    {formatCurrency(actual)}
-                    <span className="text-xs font-normal text-muted-foreground"> / {formatCurrency(goal)}</span>
-                  </p>
-                  <GoalProgress goal={goal} actual={actual} period="ciclo" />
-                  <p className={`text-xs tabular-nums ${isOver ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
-                    Restante: {formatCurrency(goal - actual)}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </details>
     </section>
   );
 }

@@ -44,6 +44,15 @@ export function useFinancialCycles() {
     } catch { toast.error('Não foi possível salvar o ciclo. A seleção anterior foi mantida.'); }
   };
 
+  const goToCurrent = () => {
+    if (initial.error) return;
+    const next = selectFinancialCycle(state, getFinancialCycle(new Date(), startDay));
+    try {
+      saveCycleState(localStorage, next);
+      setState(next);
+    } catch { toast.error('Não foi possível salvar o ciclo. A seleção anterior foi mantida.'); }
+  };
+
   const changeStartDay = (newStartDay: number): boolean => {
     if (initial.error) {
       toast.error('Não é possível alterar o dia do ciclo enquanto houver erro de leitura nos dados.');
@@ -64,5 +73,5 @@ export function useFinancialCycles() {
     }
   };
 
-  return { cycle: state.cycles[state.selectedCycleId], startDay, navigate, changeStartDay };
+  return { cycle: state.cycles[state.selectedCycleId], startDay, navigate, goToCurrent, changeStartDay };
 }
