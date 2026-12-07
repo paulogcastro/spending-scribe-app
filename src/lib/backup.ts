@@ -34,6 +34,7 @@ export type FinanceBackup = {
 };
 export const MONTHS_STORAGE_KEY = 'finance-tracker-data';
 export const MERCHANT_STORAGE_KEY = 'finance-import-categories';
+export const CORRUPTED_DOMAIN_BACKUP_KEY = 'spending-scribe-expense-domain-corrupted-backup';
 
 export function parseBackup(text: string): FinanceBackup {
   const parsed = schema.parse(JSON.parse(text));
@@ -79,14 +80,36 @@ export function buildBackup(storage: BackupStorage, months: Record<string, Month
   return parseBackup(JSON.stringify(payload));
 }
 
+export function hasCorruptedExpenseDomain(storage: Pick<Storage, 'getItem'>): boolean {
+  if (storage.getItem(EXPENSE_DOMAIN_STORAGE_KEY) === null) return false;
+  try {
+    loadExpenseDomainState({ getItem: key => storage.getItem(key), setItem: () => undefined });
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Restaura de forma atômica: valida tudo antes, grava, e em qualquer falha
  * devolve todas as chaves ao estado anterior. Backups antigos preservam ciclos e planejamento atuais.
  */
-export function applyBackup(storage: BackupStorage, backup: FinanceBackup): { legacy: boolean } {
+export function applyBackup(
+  storage: BackupStorage,
+  backup: FinanceBackup,
+  options: { allowCorruptedOverwrite?: boolean } = {}
+): { legacy: boolean; savedCorruptedCopy: boolean } {
   const validated = parseBackup(JSON.stringify(backup));
   const legacy = isLegacyBackup(validated);
-  if (validated.expenseDomain !== undefined) loadExpenseDomainState(storage);
+  let corruptedRaw: string | null = null;
+  if (validated.expenseDomain !== undefined) {
+    try {
+      loadExpenseDomainState(storage);
+    } catch (error) {
+      if (!options.allowCorruptedOverwrite) throw error;
+      corruptedRaw = storage.getItem(EXPENSE_DOMAIN_STORAGE_KEY);
+    }
+  }
   const writes: [string, string][] = [
     [MONTHS_STORAGE_KEY, JSON.stringify(validated.months)],
     [MERCHANT_STORAGE_KEY, JSON.stringify(validated.merchantCategories)],
@@ -95,6 +118,7 @@ export function applyBackup(storage: BackupStorage, backup: FinanceBackup): { le
     writes.push([CYCLE_STORAGE_KEY, JSON.stringify(validated.cycleState)]);
     writes.push([PLANNING_STORAGE_KEY, JSON.stringify(validated.cyclePlanning)]);
   }
+  if (corruptedRaw !== null) writes.push([CORRUPTED_DOMAIN_BACKUP_KEY, corruptedRaw]);
   if (validated.expenseDomain !== undefined) writes.push([EXPENSE_DOMAIN_STORAGE_KEY, JSON.stringify(validated.expenseDomain)]);
   const snapshot = writes.map(([key]) => [key, storage.getItem(key)] as const);
   try {
@@ -109,5 +133,5 @@ export function applyBackup(storage: BackupStorage, backup: FinanceBackup): { le
     if (rollbackErrors.length) throw new Error('Falha ao restaurar o backup e ao recuperar parte dos dados anteriores.');
     throw error;
   }
-  return { legacy };
+  return { legacy, savedCorruptedCopy: corruptedRaw !== null };
 }

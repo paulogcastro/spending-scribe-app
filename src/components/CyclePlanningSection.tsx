@@ -219,12 +219,22 @@ export function CyclePlanningSection({
   }, [planning.distribution]);
 
   const editableGroups = useMemo(
-    () => budgetGroups.filter(g => !g.isResidual && g.id !== 'diarias'),
-    [budgetGroups]
+    () =>
+      budgetGroups.filter(
+        g =>
+          !g.isResidual &&
+          g.id !== 'diarias' &&
+          (g.active || (planning.distribution[g.id] ?? 0) > 0 || (distributionDraft[g.id] ?? 0) > 0)
+      ),
+    [budgetGroups, planning.distribution, distributionDraft]
   );
   const residualGroup = useMemo(
     () => budgetGroups.find(g => g.isResidual || g.id === 'diarias'),
     [budgetGroups]
+  );
+  const visibleGroups = useMemo(
+    () => (residualGroup ? [...editableGroups, residualGroup] : editableGroups),
+    [editableGroups, residualGroup]
   );
 
   // Dirty checks
@@ -702,7 +712,7 @@ export function CyclePlanningSection({
         {/* Barra Visual Segmentada */}
         <div className="mb-5 space-y-2">
           <div className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary" role="img" aria-label="Distribuição percentual do orçamento por grupo">
-            {budgetGroups.map(group => {
+            {visibleGroups.map(group => {
               const pct = Math.max(0, subgoals[group.id]?.percent ?? 0);
               if (pct <= 0) return null;
               const styles = getGroupColorStyles(group.color);
@@ -717,7 +727,7 @@ export function CyclePlanningSection({
             })}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-            {budgetGroups.map(group => {
+            {visibleGroups.map(group => {
               const styles = getGroupColorStyles(group.color);
               return (
                 <span key={group.id} className="inline-flex items-center gap-1.5">
@@ -746,9 +756,14 @@ export function CyclePlanningSection({
                   key={group.id}
                   className="grid grid-cols-1 items-center gap-2 rounded-xl border border-border p-3 sm:grid-cols-[minmax(0,1.2fr)_7.5rem_9.5rem] sm:gap-3 sm:rounded-none sm:border-0 sm:p-0"
                 >
-                  <span className="flex items-center gap-2 text-sm font-medium">
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <span className={`h-2 w-2 rounded-full ${styles.dotClass}`} />
-                    {group.name}
+                    <span>{group.name}</span>
+                    {!group.active && (
+                      <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        Inativo
+                      </span>
+                    )}
                   </span>
                   <div className="grid grid-cols-2 gap-2.5 sm:contents">
                     <div>

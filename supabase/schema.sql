@@ -38,3 +38,19 @@ create policy "Users can delete own finance data"
   on public.user_finance_data
   for delete
   using (auth.uid() = user_id);
+
+create or replace function public.set_user_finance_data_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_user_finance_data_updated_at on public.user_finance_data;
+create trigger trg_user_finance_data_updated_at
+  before insert or update on public.user_finance_data
+  for each row
+  execute function public.set_user_finance_data_updated_at();

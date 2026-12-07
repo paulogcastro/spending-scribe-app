@@ -14,10 +14,11 @@ import { formatCurrency } from '@/lib/format';
 import { GoalProgress } from '@/components/GoalProgress';
 import { getGroupIcon } from '@/components/budgetGroupStyles';
 
-export function CycleOverview({ planning, domain, periodLabel, readOnly }: {
+export function CycleOverview({ planning, domain, periodLabel, readOnly, overview }: {
   planning: CyclePlanning; domain: ExpenseDomainState; periodLabel: string; readOnly: boolean;
+  overview?: ReturnType<typeof computeCycleOverview>;
 }) {
-  const summary = computeCycleOverview(planning, domain);
+  const summary = overview ?? computeCycleOverview(planning, domain);
   const { pace } = summary;
 
   if (readOnly) {

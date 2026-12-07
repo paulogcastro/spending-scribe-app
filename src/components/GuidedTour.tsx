@@ -3,6 +3,7 @@ import { Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export const TOUR_STORAGE_KEY = 'dindin-tour-done-v1';
+export const PENDING_TOUR_STORAGE_KEY = 'dindin-pending-tour-v1';
 
 export type TourTab = 'cycle-expenses' | 'planning' | 'settings';
 
@@ -19,7 +20,7 @@ const TOUR_STEPS: TourStep[] = [
     tab: 'planning',
     title: '1. Cadastre sua renda do ciclo',
     description:
-      'Informe o Salário planejado (que define seus limites de gasto) e o Salário recebido (que entra no saldo disponível). Se forem iguais, use o atalho "Igual ao planejado".',
+      'Informe o Salário do ciclo (que define seus limites de gasto) e adicione Rendas extras quando houver. Tudo salvo de forma explícita com o botão Salvar.',
   },
   {
     target: '[data-tour="investment-card"]',

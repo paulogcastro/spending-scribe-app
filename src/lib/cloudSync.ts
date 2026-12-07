@@ -1,14 +1,33 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { CYCLE_STORAGE_KEY, parseCycleState } from '@/lib/financialCycles';
 import { PLANNING_STORAGE_KEY, parsePlanningState } from '@/lib/cyclePlanning';
 import { EXPENSE_DOMAIN_STORAGE_KEY, parseExpenseDomainState, type ExpenseDomainState } from '@/lib/expenseDomain';
 import type { CyclePlanningState, FinancialCycleState } from '@/types/finance';
 
+export const CLOUD_FORCE_PUSH_KEY = 'dindin-cloud-force-push-v1';
+
 export interface CloudFinanceSnapshot {
   cycleState: FinancialCycleState | null;
   cyclePlanning: CyclePlanningState | null;
   expenseDomain: ExpenseDomainState | null;
   updatedAt?: string;
+}
+
+export function markCloudPushPending(): void {
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.setItem(CLOUD_FORCE_PUSH_KEY, '1');
+  }
+}
+
+export function isNewerTimestamp(serverUpdatedAt?: string | null, localUpdatedAt?: string | null): boolean {
+  if (!serverUpdatedAt || !localUpdatedAt || serverUpdatedAt === localUpdatedAt) return false;
+  const serverMs = Date.parse(serverUpdatedAt);
+  const localMs = Date.parse(localUpdatedAt);
+  if (Number.isFinite(serverMs) && Number.isFinite(localMs)) {
+    return serverMs > localMs;
+  }
+  return serverUpdatedAt > localUpdatedAt;
 }
 
 export function readLocalFinanceSnapshot(): CloudFinanceSnapshot {
@@ -54,9 +73,12 @@ export function applyCloudSnapshotToLocalStorage(snapshot: CloudFinanceSnapshot)
   }
 }
 
-export async function fetchCloudFinanceData(userId: string): Promise<CloudFinanceSnapshot | null> {
-  if (!supabase) throw new Error('Supabase não configurado.');
-  const { data, error } = await supabase
+export async function fetchCloudFinanceData(
+  userId: string,
+  client: SupabaseClient | null = supabase
+): Promise<CloudFinanceSnapshot | null> {
+  if (!client) throw new Error('Supabase não configurado.');
+  const { data, error } = await client
     .from('user_finance_data')
     .select('cycle_state, cycle_planning, expense_domain, updated_at')
     .eq('user_id', userId)
@@ -73,9 +95,12 @@ export async function fetchCloudFinanceData(userId: string): Promise<CloudFinanc
   };
 }
 
-export async function fetchCloudUpdatedAt(userId: string): Promise<string | null> {
-  if (!supabase) throw new Error('Supabase não configurado.');
-  const { data, error } = await supabase
+export async function fetchCloudUpdatedAt(
+  userId: string,
+  client: SupabaseClient | null = supabase
+): Promise<string | null> {
+  if (!client) throw new Error('Supabase não configurado.');
+  const { data, error } = await client
     .from('user_finance_data')
     .select('updated_at')
     .eq('user_id', userId)
@@ -92,28 +117,47 @@ export type SaveCloudResult =
 export async function saveCloudFinanceData(
   userId: string,
   snapshot: CloudFinanceSnapshot,
-  expectedUpdatedAt?: string | null
+  expectedUpdatedAt?: string | null,
+  client: SupabaseClient | null = supabase
 ): Promise<SaveCloudResult> {
-  if (!supabase) throw new Error('Supabase não configurado.');
+  if (!client) throw new Error('Supabase não configurado.');
 
-  if (expectedUpdatedAt) {
-    const serverUpdatedAt = await fetchCloudUpdatedAt(userId);
-    if (serverUpdatedAt && serverUpdatedAt > expectedUpdatedAt) {
-      const latest = await fetchCloudFinanceData(userId);
-      if (latest) return { conflict: true, latest };
-    }
-  }
+  const expectedMs = expectedUpdatedAt ? Date.parse(expectedUpdatedAt) : NaN;
+  const fallbackUpdatedAt = new Date(
+    Number.isFinite(expectedMs) ? Math.max(Date.now(), expectedMs + 1) : Date.now()
+  ).toISOString();
 
-  const nextUpdatedAt = new Date().toISOString();
-  const payload = {
-    user_id: userId,
+  const body = {
     cycle_state: snapshot.cycleState ? parseCycleState(JSON.stringify(snapshot.cycleState)) : null,
     cycle_planning: snapshot.cyclePlanning ? parsePlanningState(JSON.stringify(snapshot.cyclePlanning)) : null,
     expense_domain: snapshot.expenseDomain ? parseExpenseDomainState(JSON.stringify(snapshot.expenseDomain)) : null,
-    updated_at: nextUpdatedAt,
+    updated_at: fallbackUpdatedAt,
   };
 
-  const { error } = await supabase.from('user_finance_data').upsert(payload, { onConflict: 'user_id' });
+  // Atualização otimista atômica: só grava se o updated_at do servidor não mudou desde a última leitura.
+  if (expectedUpdatedAt) {
+    const { data, error } = await client
+      .from('user_finance_data')
+      .update(body)
+      .eq('user_id', userId)
+      .eq('updated_at', expectedUpdatedAt)
+      .select('updated_at');
+
+    if (error) throw error;
+    if (data && data.length > 0) {
+      return { conflict: false, updatedAt: data[0].updated_at ?? fallbackUpdatedAt };
+    }
+
+    const latest = await fetchCloudFinanceData(userId, client);
+    if (latest) return { conflict: true, latest };
+  }
+
+  const { data, error } = await client
+    .from('user_finance_data')
+    .upsert({ user_id: userId, ...body }, { onConflict: 'user_id' })
+    .select('updated_at')
+    .single();
+
   if (error) throw error;
-  return { conflict: false, updatedAt: nextUpdatedAt };
+  return { conflict: false, updatedAt: data?.updated_at ?? fallbackUpdatedAt };
 }

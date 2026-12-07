@@ -29,9 +29,10 @@
 ## Próximos Passos (Backlog Priorizado)
 
 ### 1. Confiabilidade e Performance *(manutenção preventiva do núcleo)*
-- [ ] **Recuperação de Backup v3 com `localStorage` corrompido:** ajustar `applyBackup` em `src/lib/backup.ts` para permitir sobrescrever com um backup íntegro (após confirmação e cópia de contingência) caso os dados locais atuais estejam corrompidos.
-- [ ] **Redução de bundle inicial (~850 kB):** aplicar carregamento sob demanda (`React.lazy` + `Suspense`) no módulo mensal legado / `recharts` (`SummaryPanel`) para acelerar o carregamento no celular.
-- [ ] **Limpeza de código legado órfão** (`useExpenses.ts`, `ExpenseForm.tsx`, `ExpenseList.tsx`, `SummaryCards.tsx`, `ExpenseChart.tsx`, `types/expense.ts`) quando decidido descontinuar de vez as telas mensais antigas.
+- [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
+- [x] **Limpeza de código legado órfão e dependências sem uso:** removidos 60 arquivos órfãos (~6,1 mil linhas, incluindo telas mensais antigas, `useFinances`, `useExpenses` e componentes UI não utilizados), 3 providers ociosos e 33 dependências sem uso no `package.json`.
+- [x] **Sincronização atômica na nuvem e correções de auditoria:** update otimista com trigger `updated_at` no Supabase, sync pós-reload de `startDay`/backup, correção de parcelamento em *Nova despesa*, proteção de seletores de mês e testes unitários em `src/lib/cloudSync.test.ts`.
+- [ ] **Code-splitting do bundle (~802 kB):** avaliar divisão de chunks no Vite (`manualChunks` / `React.lazy` em modais pesados como relatórios e configurações) para reduzir o carregamento inicial no celular.
 
 ### 2. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.

@@ -594,7 +594,7 @@ export function cancelCommitmentFromCycle(
   const { revisions: ignored, ...snapshot } = current;
   void ignored;
   let updatedDef: CommitmentDefinition;
-  if (fromCycleId <= startCycle(original)) {
+  if (fromCycleId <= startCycle(original, cycleDayFromId(fromCycleId))) {
     updatedDef = { ...original, status: 'concluida', active: false, revisions: [] };
   } else {
     const revision = { ...snapshot, effectiveCycleId: fromCycleId, status: 'concluida' as const, active: false };

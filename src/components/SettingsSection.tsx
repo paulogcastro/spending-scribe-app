@@ -57,7 +57,7 @@ export function SettingsSection({
   cycleStartDay: number;
   onChangeCycleStartDay: (day: number) => void;
   exportBackup: () => FinanceBackup;
-  restoreBackup: (backup: FinanceBackup) => { legacy: boolean };
+  restoreBackup: (backup: FinanceBackup, options?: { allowCorruptedOverwrite?: boolean }) => { legacy: boolean };
   onOpenOnboarding?: () => void;
 }) {
   const [subTab, setSubTab] = useState<'groups' | 'categories' | 'paymentMethods' | 'backup'>('groups');
