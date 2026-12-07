@@ -17,6 +17,7 @@
 | DEC-008 | Rodada única de UX P2 da tela *Despesas* (`TASK-FE-003`), remoção do accordion (`F10`) e sem novas dependências (`F19`) | Aceita | 2026-12-07 |
 | DEC-009 | Sequência de crítica e polimento de UX nas abas *Planejamento* e *Configurações* antes do code-splitting | Aceita | 2026-12-07 |
 | DEC-010 | Triagem de *Planejamento* (`TASK-FE-006`: `F1`–`F13` em UI pura, persistência em `%` e execução antes de `TASK-FE-005`) | Aceita | 2026-12-07 |
+| DEC-011 | Triagem de *Configurações* (`TASK-FE-007`: `F1`–`F18`, `sessionStorage` pós-reload sem `setState` prévio e `F15` em UI pura) | Aceita | 2026-12-07 |
 
 ---
 
@@ -119,9 +120,19 @@
   - Manter zero novas dependências no `package.json` e zero alterações em `src/lib/cyclePlanning.ts` ou `useCloudAuth.ts`.
 - **Consequências:** fecha o polimento completo da aba *Planejamento* preservando todas as regras financeiras e contratos de persistência.
 
+## DEC-011 — Triagem de *Configurações* (`TASK-FE-007`: `F1`–`F18`, `sessionStorage` pós-reload sem `setState` prévio e `F15` em UI pura)
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** a crítica diagnóstica `TASK-FE-005` (`.impeccable/critique/2026-12-07T14-43-26Z__src-components-settingssection-tsx.md`) obteve score `24/40` com 18 achados (`1 P0`, `6 P1`, `8 P2`, `3 P3`), destacando `F1` (P0: troca de `startDay` sem confirmação perdendo toast e aba no reload), `F13` (toast cortado no reload de backup) e `F15` (`Cartão de débito` exibindo `Ativo · Outros`).
+- **Decisão:**
+  - Publicar **`TASK-FE-007`** agrupando todos os 18 achados (`F1`–`F18`) em uma entrega única na aba *Configurações*, fechando as 3 abas principais antes do *code-splitting* (`TASK-FE-002`).
+  - **`F1` (P0) e `F13` (orquestração pós-reload):** exigir diálogo de confirmação detalhado antes de `applyCycleStartDayChange` (`onChangeCycleStartDay`) e adotar chave efêmera única em **`sessionStorage`** (`dindin-post-reload-notice-v1` com `{ message: string; tab?: 'settings' }`), gravada logo antes do `window.location.reload()` em `useFinancialCycles.ts` e `BackupControls.tsx` e consumida/removida na inicialização de `Index.tsx`. **Invariante mantido:** nunca disparar `setState` antes de `window.location.reload()` após alterar chaves financeiras no `localStorage`.
+  - **`F15` estritamente em UI pura:** preservar `paymentMethodSchema` (`'cartao_credito' | 'pix' | 'dinheiro' | 'outros'`) sem alterar schema ou backups v3; ocultar o sufixo redundante `· Outros` na lista de *Configurações* quando `type === 'outros'`.
+  - Manter intactos `applyCycleStartDayChange`, `applyBackup`, bloqueios de `allowedNatures` com histórico, `Gastos diários` obrigatório, `useCloudAuth.ts` e zero novas dependências no `package.json`.
+- **Consequências:** elimina o P0 de segurança/confiança na alteração de ciclo, preserva 100% da retrocompatibilidade de backups v1/v2/v3 e conclui o polimento das 3 abas do app.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Bundle inicial:** `dist/assets/index-*.js` com ~810 kB (code-splitting pronto para execução em `TASK-FE-002`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~813 kB (code-splitting pronto para execução em `TASK-FE-002`, logo após `TASK-FE-007`).
 - *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*

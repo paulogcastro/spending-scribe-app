@@ -23,63 +23,49 @@
 
 ## Fila Ativa
 
-### `TASK-FE-006` — Polimento completo de UX da aba *Planejamento* (`F1`–`F13` / `DEC-010`)
+### `TASK-FE-007` — Polimento completo de UX da aba *Configurações* (`F1`–`F18` / `DEC-011`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Concluída`
-- **Dependências:** nenhuma (`TASK-FE-004` concluída)
+- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Dependências:** nenhuma (`TASK-FE-005` concluída e PR #28 mergeado em `main`)
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-004`, `DEC-009`, `DEC-010` + regras de *Planejamento* em `AGENTS.md`
-- **Referência:** `.impeccable/critique/2026-12-07T05-53-38Z__src-components-cycleplanningsection-tsx.md`
-- **Objetivo:** resolver todos os 13 achados (`5 P1`, `5 P2`, `3 P3`) da aba **Planejamento** (`CyclePlanningSection.tsx`, modal *Nova renda extra* e integração em `Index.tsx`) em uma entrega única, 100% em camada de interface.
+- **Decisões aplicáveis:** `DEC-004`, `DEC-009`, `DEC-011` + regras de *Configurações*, `startDay`, `allowedNatures` e backups em `AGENTS.md`
+- **Referência:** `.impeccable/critique/2026-12-07T14-43-26Z__src-components-settingssection-tsx.md`
+- **Objetivo:** resolver todos os 18 achados (`1 P0`, `6 P1`, `8 P2`, `3 P3`) da aba **Configurações** (`SettingsSection.tsx`, `BackupControls.tsx`, `OnboardingDialog.tsx`, `useFinancialCycles.ts` e integração em `Index.tsx`) em uma entrega única, protegendo ações críticas e fechando o padrão visual das 3 abas do app.
 - **Escopo:**
-  - **F1 (`DEC-004`):** corrigir barra segmentada (`styles.dotClass` em vez de `styles.barClass`, tirando `Casa` do verde) e dot de *Gastos diários* (`getGroupColorStyles(residualGroup?.color ?? 'emerald').dotClass`, tirando `bg-destructive`).
-  - **F2 (`DEC-010`):** proteger exclusão de renda extra contra toque acidental (preferencialmente `toast` com botão **Desfazer** 5s, consistente com *Despesas*, restaurando descrição, valor e data).
-  - **F3 (`DEC-010`):** alertar/confirmar ao tentar trocar de aba ou ciclo com rascunho modificado em *Planejamento* (**sem** exibir texto fixo *"Alterações não salvas"* nos cards, preservando `AGENTS.md`), e orientar salvar o salário antes quando `salaryDraft >= investmentBaseDraft > plannedSalary`.
-  - **F4:** desabilitar inputs em `R$` na distribuição quando `mainExpenseGoal <= 0` (mantendo `%` editável) com dica inline, eliminando spam de `toast.error` por tecla.
-  - **F5:** corrigir legibilidade em `320×568` — empilhar descrição/valor/ações nas rendas extras em `< 420px`, adicionar `whitespace-nowrap`, evitar corte de dígitos nos inputs `R$` e garantir que o modal *Nova renda extra* fique acima da barra inferior mobile (`z-index`/padding).
-  - **F6:** alinhar inputs `%` e `R$` em `320px` (evitando desalinhamento de 16px por quebra de label).
-  - **F7:** elevar alvos interativos móveis para `>= 44×44px` (`min-h-11` / `h-10`–`h-11` nos ícones e área clicável adequada em *Igual à meta*).
-  - **F8:** acessibilidade completa — `role="progressbar"` na barra de investimento, `role="alert"` + `aria-invalid` nos erros, estilo `outline` no botão `Salvar` bloqueado, `<label htmlFor>` nos 8 inputs sem associação e headings `<h2>` nos 3 cards.
-  - **F9:** estado vazio orientativo quando `Salário = R$ 0,00` (banner *"Passo 1: informe seu Salário do ciclo"* e badge neutra *"Aguardando salário"* em vez de `"100% alocado"`).
-  - **F10:** explicar em 1 linha visível no Resumo/Distribuição que o limite principal usa apenas o salário e rendas extras ficam livres no caixa.
-  - **F11:** ajustar fundo da barra sticky (`bg-background/98`) sem quebrar o FAB `fixed` e revisar transição lenta de tema em `CurrencyInput`.
-  - **F12 (`DEC-010`):** estabilizar digitação de dízimas em `R$` mantendo o valor em foco até `onBlur` — **sem alterar a persistência em percentuais (`CyclePlanning.distribution`)**.
-  - **F13:** elevar badge `Inativo` de `text-[10px]` para `text-xs` (`12px`).
-  - **Fora de escopo:** alterações em `src/lib/cyclePlanning.ts`, persistência, backups v1/v2/v3, `useCloudAuth.ts` ou instalação de pacotes no `package.json`.
+  - **F1 (`P0` / `DEC-011`):** abrir `<Dialog>` de confirmação detalhado antes de executar `onChangeCycleStartDay` (informando dia atual vs. novo dia, preservação do histórico/planejamento e recarregamento da página). Gravar aviso efêmero em `sessionStorage` (`dindin-post-reload-notice-v1` com `{ message, tab: 'settings' }`) logo antes de `window.location.reload()` em `useFinancialCycles.ts` — **nunca disparar `setState` antes do reload** — e consumir/remover essa chave na inicialização de `Index.tsx` para manter a aba *Configurações* e exibir o `toast.success` pós-reload.
+  - **F13 (`DEC-011`):** reutilizar a mesma chave efêmera `dindin-post-reload-notice-v1` em `BackupControls.tsx` antes de `window.location.reload()` para que o `toast.success` da restauração de backup apareça após o reload.
+  - **F2 (`DEC-004`):** trocar o card informativo de `Gastos diários` em `SettingsSection.tsx` de `destructive` (vermelho) para tokens calmos (`border-primary/25 bg-primary/5` e `bg-primary/15 text-primary` ou cor do grupo residual).
+  - **F3:** abrir `<Dialog>` de confirmação explícita antes de chamar `deleteUnusedCatalogRecord` (grupos, categorias e formas de pagamento).
+  - **F4:** elevar alvos interativos móveis para `>= 44×44px` (`h-11 w-11 sm:h-9 sm:w-9`, `min-h-11` em abas/botões e área confortável em switches e checkboxes).
+  - **F5:** emitir `toast.success` contextual em todas as mutações de catálogo (criar, editar, reordenar, ativar/inativar e excluir) quando `domain.mutate` retornar `true`.
+  - **F6:** confirmar descarte ao tentar trocar de sub-aba ou aba principal com rascunho ativo (`groupDraft`, `catalogDraft` ou `cycleDayDraft !== cycleStartDay`), integrando com a guarda de navegação de `Index.tsx`.
+  - **F16:** corrigir compressão de nomes a `59px` em `320×568` nas listas de Categorias e Pagamentos empilhando nome acima e ações abaixo em `< sm` (`flex-col gap-2 sm:flex-row sm:items-center`).
+  - **F7:** mover os formulários `groupDraft` e `catalogDraft` para `<Dialog>` modal (evitando abrir fora da viewport no mobile ao editar itens inferiores).
+  - **F8:** reduzir controles diretos na linha de grupo (ex.: mover `Excluir` para dentro do modal de edição do grupo).
+  - **F9:** exibir preview visual (`<Icon>` e bolinha `dotClass`) nos selects de *Ícone* e *Cor do card* (`SelectItem` e `SelectValue`).
+  - **F10:** simplificar copy de backup em `SettingsSection.tsx` e `BackupControls.tsx` removendo jargão técnico (*JSON*, *v1/v2/v3*, *novo domínio*) e deixando claro em linguagem humana o que é substituído vs. preservado.
+  - **F11:** exibir microtexto inline discreto explicando o motivo quando ações estiverem bloqueadas (item usado no histórico / categoria Investimento desativada), sem depender só de `title`.
+  - **F12:** adicionar `flex-wrap` no título e `whitespace-nowrap` na badge `Obrigatório · Residual`.
+  - **F14:** ordenar Categorias e Formas de pagamento com itens ativos primeiro e inativos ao final.
+  - **F15 (`DEC-011`):** manter `paymentMethodSchema` inalterado e ocultar o sufixo redundante `· Outros` na lista de *Configurações* quando `type === 'outros'`.
+  - **F17:** adicionar `aria-label` explícito nos `SelectTrigger` (`#group-icon`, `#group-color`) e `Checkbox` de naturezas, e corrigir overflow horizontal interno do `OnboardingDialog` em `320×568`.
+  - **F18:** elevar os dois textos `text-[11px]` (`SettingsSection.tsx:140,315`) para `text-xs` (`12px`).
+  - **Fora de escopo:** alterações em `src/lib/expenseDomain.ts`, `src/lib/cycleStartDayMigration.ts`, `src/lib/backup.ts`, `src/lib/cloudSync.ts`, `src/hooks/useCloudAuth.ts` ou instalação de pacotes no `package.json`.
 - **Critérios de aceitação:**
-  - Todos os 13 achados (`F1`–`F13`) validados em `1440×900`, `390×844` e `320×568` (claro e escuro), usando exclusivamente tokens semânticos.
-  - `DEC-004`, `DEC-009`, `DEC-010` e regras de *Planejamento* em `AGENTS.md` preservados (rascunho explícito Salvar/Cancelar sem texto "Alterações não salvas", persistência em `%` e zero novas dependências).
+  - Todos os 18 achados (`F1`–`F18`) validados em `1440×900`, `390×844` e `320×568` (claro e escuro), usando exclusivamente tokens semânticos.
+  - `DEC-004`, `DEC-011` e regras invioláveis de `AGENTS.md` preservados (nenhum `setState` antes de `reload()`, `applyCycleStartDayChange`/`applyBackup` intactos, `paymentMethodSchema` intacto, zero novas dependências).
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/planejamento-ux` (PR #28 sobre `main`)
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros), `npm test` (126/126), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-007)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-007 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
-### `TASK-FE-005` — Crítica de Design & UX da aba *Configurações* *(somente diagnóstico)* (`DEC-009`)
-- **Responsável:** Frontend *(skill: `impeccable` — comando `critique`)*
-- **Status:** `Pronta` *(2ª prioridade — após `TASK-FE-006`, aguardando aprovação do usuário)*
-- **Dependências:** `TASK-FE-006` *(execução sequencial no diretório local)*
-- **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-004`, `DEC-009` + regras de *Configurações*, `startDay`, `allowedNatures` e backups em `AGENTS.md`
-- **Objetivo:** realizar auditoria crítica completa de UX, acessibilidade, responsividade (`1440px`, `390px`, `320px`, claro/escuro) e coerência visual da aba **Configurações** (`src/components/SettingsSection.tsx`, `src/components/BackupControls.tsx` e fluxos de *Ciclo financeiro*, *Grupos orçamentários*, *Categorias*, *Formas de pagamento*, *Backups* e *Onboarding*), **sem modificar nenhum código-fonte**.
-- **Escopo e restrições:**
-  - Avaliar organização das seções, fluxos destrutivos/críticos (troca de `startDay`, restauração de backup com recuperação de corrupção, exclusão/inativação de grupos e catálogos), contraste WCAG AA, alvos tocáveis `>= 44×44px` e consistência visual com a tela *Despesas*.
-  - Respeitar as regras invioláveis (`applyCycleStartDayChange` atômico + reload, bloqueio de remoção de `allowedNatures` com histórico, `Gastos diários` obrigatório, validação/rollback de backups v1/v2/v3).
-  - **Proibido alterar código-fonte nesta tarefa:** entrega estritamente diagnóstica para triagem da Arquitetura.
-- **Critérios de aceitação:**
-  - Relatório salvo em `.impeccable/critique/` com achados classificados (`P0`/`P1`/`P2`/`P3`) e separando o que é UI pura do que eventualmente toque domínio/persistência.
-  - Resumo registrado em `docs/CHANGELOG-AGENTES.md`.
-- **Branch/PR:** *(somente relatório — a preencher pelo executor de TASK-FE-005)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-005 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
-
----
-
-### `TASK-FE-002` — Code-splitting do bundle inicial (~810 kB)
+### `TASK-FE-002` — Code-splitting do bundle inicial (~813 kB)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(após fechamento de UX de *Planejamento* e *Configurações* — `DEC-009`)*
-- **Dependências:** fechamento das rodadas de *Planejamento* (`TASK-FE-004`) e *Configurações* (`TASK-FE-005`)
+- **Status:** `Pronta` *(após `TASK-FE-007` — `DEC-009` / `DEC-011`)*
+- **Dependências:** `TASK-FE-007`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`
+- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`
 - **Objetivo:** reduzir o tamanho do chunk JS inicial carregado no celular separando abas secundárias (*Planejamento*, *Configurações*) e modais pesados (relatórios, onboarding, tour) sob demanda (`React.lazy` / `manualChunks`), preservando fallback suave e funcionamento offline do Service Worker (`public/sw.js`).
 - **Critérios de aceitação:**
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
@@ -107,6 +93,8 @@
 
 ## Histórico de Tarefas Concluídas
 
+- **`TASK-FE-005` (diagnóstico em `main`, 2026-12-07):** crítica dual-agent da aba *Configurações* (`24/40`, 18 achados: `1 P0`, `6 P1`, `8 P2`, `3 P3`, nenhum código alterado), salva em `.impeccable/critique/2026-12-07T14-43-26Z__src-components-settingssection-tsx.md` e triada em `DEC-011` → `TASK-FE-007`.
+- **`TASK-FE-006` — PR #28 (`feat/planejamento-ux`, mergeado em `main`):** polimento completo da aba *Planejamento* (`F1`–`F13`, `DEC-010`) + ajuste pós-teste do usuário (`997b232`: alinhamento de campos de investimento na web e troca de `-100% abaixo da meta` por **Aguardando registro** quando `investedDraft <= 0`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `126/126` testes, `build` ok (`813.37 kB`), inspeção visual 1440/390/320px.
 - **`TASK-FE-004` (diagnóstico em `main`, 2026-12-07):** crítica dual-agent da aba *Planejamento* (`26/40`, 13 achados: `5 P1`, `5 P2`, `3 P3`, nenhum código alterado), salva em `.impeccable/critique/2026-12-07T05-53-38Z__src-components-cycleplanningsection-tsx.md` e triada em `DEC-010` → `TASK-FE-006`.
 
 - **`TASK-BE-002` — PR #27 (`chore/tailwind-esm-import`, mergeado em `main`):** substituído `require("tailwindcss-animate")` por import ESM em `tailwind.config.ts`, zerando erros em `npx eslint .`.

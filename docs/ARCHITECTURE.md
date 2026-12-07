@@ -1,7 +1,7 @@
 # DinDin Flow — Arquitetura Atual
 
 > **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
-> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `96c68fa` após PRs #26 e #27).
+> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `1d78f1e` após PR #28).
 
 ## 1. Visão Geral
 
@@ -66,10 +66,10 @@ Tabela única `public.user_finance_data`:
 - **Tipagem:** `npx tsc -p tsconfig.app.json --noEmit` (**0 erros**; atenção: `npx tsc --noEmit` sem `-p` não verifica `src/` porque `tsconfig.json` tem `"files": []`).
 - **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **126 testes passando**).
 - **Lint:** `npx eslint .` (**0 erros** em todo o repositório; apenas 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
-- **Build:** `npm run build` (bundle JS atual de ~810 kB em chunk único).
+- **Build:** `npm run build` (bundle JS atual de ~813 kB em chunk único).
 
 ## 6. Riscos e Dívidas Técnicas Conhecidos
 
-- **[Performance] Bundle único (~810 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx` (endereçado em `TASK-FE-002`).
+- **[Performance] Bundle único (~813 kB):** abas e modais pesados ainda são importados estaticamente em `src/pages/Index.tsx` (endereçado em `TASK-FE-002`, logo após `TASK-FE-007`).
 - **[Escalabilidade futura]** Documento único em `user_finance_data` envia o snapshot completo a cada sync (adequado para uso pessoal/familiar; exige revisão caso haja alta concorrência multi-dispositivo).
 - **[Manutenibilidade]** `src/lib/expenseDomain.ts` (873 linhas) e `src/components/CyclePlanningSection.tsx` (~38 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.

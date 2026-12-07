@@ -23,6 +23,38 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão do PR #28 (`TASK-FE-006` + `997b232`), triagem de `TASK-FE-005`, `DEC-011` e publicação de `TASK-FE-007` (*Configurações*)
+- **O que foi alterado:**
+  - Revisada na `main` (`1d78f1e`) a entrega de `TASK-FE-006` (PR #28) incluindo o ajuste pós-teste do usuário (`997b232`: alinhamento de campos de investimento na web e badge **Aguardando registro** quando `investedDraft <= 0`), confirmando aderência total a `DEC-004`/`DEC-010` e zero impacto em domínio/persistência.
+  - Triada a crítica da aba *Configurações* (`TASK-FE-005`, score `24/40`, 18 achados `F1`–`F18`, `1 P0`).
+  - Registrada `DEC-011` em `docs/DECISIONS.md` definindo o escopo completo `F1`–`F18` em `TASK-FE-007`, chave efêmera `dindin-post-reload-notice-v1` em `sessionStorage` para `F1`/`F13` (sem `setState` antes de `reload()`), e resolução de `F15` em UI pura (ocultar `· Outros` sem alterar `paymentMethodSchema`).
+  - Movidas `TASK-FE-006` e `TASK-FE-005` para concluídas e publicada `TASK-FE-007` no topo da fila ativa em `docs/TASKS.md`; sincronizados `docs/ARCHITECTURE.md` e `roadmap.md`.
+- **Arquivos envolvidos:** `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros, apenas 3 avisos conhecidos em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-Bs5kpn4E.js`, 813.37 kB; CSS 43.43 kB).
+- **Pendências / Observações:**
+  - Próxima execução liberada após aprovação do usuário: **`TASK-FE-007`** (Frontend · skill `impeccable`), fechando o polimento das 3 abas principais antes de **`TASK-FE-002`** (*code-splitting*).
+
+### 2026-12-07 — [Conversa: Frontend] — Crítica diagnóstica da aba *Configurações* (`TASK-FE-005` / `DEC-009`)
+- **O que foi alterado:**
+  - Executada auditoria completa de UX, acessibilidade, responsividade (`1440×900`, `390×844`, `320×568`, claro/escuro) e coerência visual (`DEC-004`) da aba **Configurações** (`src/components/SettingsSection.tsx`, `src/components/BackupControls.tsx` e fluxos de *Ciclo financeiro*, *Grupos*, *Categorias*, *Pagamentos*, *Backups* e *Onboarding*), em modo **somente diagnóstico** (nenhum código-fonte alterado).
+  - **Score obtido:** **24/40** (*Acceptable* / *Needs Work*, 60%) com **18 achados** (`1 P0`, `6 P1`, `8 P2`, `3 P3`).
+  - **Separação de escopo para triagem da Arquitetura:**
+    - **UI pura (15 achados):** `F2` (card `Gastos diários` em `destructive` violando `DEC-004`), `F3` (exclusão imediata sem confirmação), `F4` (alvos `< 44×44px` em Grupos, abas, switches e checkboxes), `F5` (mutações de catálogo sem `toast.success`), `F6` (perda de rascunhos ao trocar de sub-aba/aba), `F16` (nomes de Categorias e Pagamentos comprimidos a `59px` em `320×568`), `F7` (form inline abre no topo fora da visão mobile), `F8` (5 ações na mesma linha de grupo), `F9` (selects de ícone/cor sem preview visual), `F10` (jargão técnico no Backup), `F11` (motivo de bloqueio escondido em `title`), `F12` (quebra de `Obrigatório · Residual`), `F17` (nomes acessíveis de `SelectTrigger`/`Checkbox` no `ariaSnapshot` e overflow horizontal no `OnboardingDialog` em `320px`), `F18` (`text-[11px]` em `SettingsSection.tsx:140,315`) e `F14` (ordenar ativos antes de inativos).
+    - **Toca domínio/persistência / orquestração de sessão (3 achados):** `F1` (`P0` — confirmação antes de `applyCycleStartDayChange` + reload em `SettingsSection.tsx`/`useFinancialCycles.ts`, com sinalização efêmera via `sessionStorage` para preservar toast e aba após o reload sem chamar `setState` antes do reload), `F13` (`P3` — toast pós-reload na restauração de `BackupControls.tsx`) e `F15` (`P3` — inclusão opcional de `'cartao_debito'` em `PaymentMethod['type']` no domínio, ou apenas ocultar `· Outros` em UI pura).
+- **Arquivos envolvidos:**
+  - `.impeccable/critique/2026-12-07T14-43-26Z__src-components-settingssection-tsx.md` (relatório completo salvo)
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+  - *(Nenhum arquivo em `src/` foi modificado.)*
+- **Validações executadas:**
+  - `impeccable detect --json src/components/SettingsSection.tsx src/components/BackupControls.tsx` (`0` achados) e `http://localhost:4178/` (`4` achados globais/Onboarding; `text-[11px]` em `SettingsSection.tsx:140,315`).
+  - Inspeção dual-agent (A + B) no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro), `0` erros de console.
+- **Pendências / Observações:**
+  - Relatório pronto para triagem da Arquitetura (abertura da tarefa de implementação de UX de *Configurações* antes de `TASK-FE-002`, conforme `DEC-009`).
+
 ### 2026-12-07 — [Conversa: Frontend] — Polimento completo de UX da aba *Planejamento* (`TASK-FE-006` / `DEC-010`)
 - **O que foi alterado:**
   - **F1 (`DEC-004`):** corrigida a barra segmentada de distribuição (`styles.dotClass` em vez de `styles.barClass`, tirando `Casa` do verde) e o dot de *Gastos diários* (`getGroupColorStyles(residualGroup?.color ?? 'emerald').dotClass` em vez de `bg-destructive`).
