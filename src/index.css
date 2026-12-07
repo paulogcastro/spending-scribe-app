@@ -15,7 +15,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 220 20% 10%;
 
-    --primary: 162 72% 29%;
+    --primary: 162 76% 26%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 220 14% 96%;
@@ -27,18 +27,18 @@
     --accent: 220 14% 93%;
     --accent-foreground: 220 20% 20%;
 
-    --destructive: 0 72% 55%;
+    --destructive: 0 74% 46%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 162 72% 29%;
+    --success: 162 76% 26%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
+    --warning: 32 95% 33%;
     --warning-foreground: 0 0% 100%;
 
     --border: 220 13% 91%;
     --input: 215 16% 81%;
-    --ring: 162 72% 29%;
+    --ring: 162 76% 26%;
 
     --radius: 0.5rem;
 
@@ -95,8 +95,8 @@
     --accent: 217 20% 18%;
     --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 62% 50%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 78% 66%;
+    --destructive-foreground: 222 20% 8%;
 
     --success: 158 60% 45%;
     --success-foreground: 222 20% 8%;
@@ -162,77 +162,17 @@
   .finance-form [role="combobox"], .finance-form input { @apply h-11; }
   .finance-form > .form-actions { @apply mt-2 gap-2 border-t border-border pt-4 sm:col-span-2 sm:space-x-0; }
 
-  /* Tinted budget group cards */
-  .group-card-diarias {
-    background: linear-gradient(135deg, hsl(0 72% 55% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(0 72% 55% / 0.28);
-  }
-  .dark .group-card-diarias {
-    background: linear-gradient(135deg, hsl(0 65% 52% / 0.16) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(0 65% 52% / 0.30);
-  }
-  .group-card-casa {
-    background: linear-gradient(135deg, hsl(38 92% 50% / 0.10) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(38 92% 50% / 0.28);
-  }
-  .dark .group-card-casa {
-    background: linear-gradient(135deg, hsl(38 90% 55% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(38 90% 55% / 0.28);
-  }
-  .group-card-carro {
-    background: linear-gradient(135deg, hsl(217 91% 60% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(217 91% 60% / 0.26);
-  }
-  .dark .group-card-carro {
-    background: linear-gradient(135deg, hsl(217 91% 60% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(217 91% 60% / 0.28);
-  }
-  .group-card-fixos {
-    background: linear-gradient(135deg, hsl(280 68% 60% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(280 68% 60% / 0.26);
-  }
-  .dark .group-card-fixos {
-    background: linear-gradient(135deg, hsl(280 68% 60% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(280 68% 60% / 0.28);
-  }
-  .group-card-parcelados {
-    background: linear-gradient(135deg, hsl(340 82% 52% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(340 82% 52% / 0.26);
-  }
-  .dark .group-card-parcelados {
-    background: linear-gradient(135deg, hsl(340 82% 52% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(340 82% 52% / 0.28);
-  }
-  .group-card-emerald {
-    background: linear-gradient(135deg, hsl(158 64% 40% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(158 64% 40% / 0.26);
-  }
-  .dark .group-card-emerald {
-    background: linear-gradient(135deg, hsl(158 64% 45% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(158 64% 45% / 0.28);
-  }
-  .group-card-cyan {
-    background: linear-gradient(135deg, hsl(190 75% 42% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(190 75% 42% / 0.26);
-  }
-  .dark .group-card-cyan {
-    background: linear-gradient(135deg, hsl(190 75% 50% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(190 75% 50% / 0.28);
-  }
-  .group-card-indigo {
-    background: linear-gradient(135deg, hsl(235 75% 58% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(235 75% 58% / 0.26);
-  }
-  .dark .group-card-indigo {
-    background: linear-gradient(135deg, hsl(235 75% 65% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(235 75% 65% / 0.28);
-  }
+  /* Cards de grupo neutros e calmos (F1 / DEC-004): acento visual fica no ícone */
+  .group-card-diarias,
+  .group-card-casa,
+  .group-card-carro,
+  .group-card-fixos,
+  .group-card-parcelados,
+  .group-card-emerald,
+  .group-card-cyan,
+  .group-card-indigo,
   .group-card-orange {
-    background: linear-gradient(135deg, hsl(25 95% 53% / 0.09) 0%, hsl(var(--card)) 55%);
-    border-color: hsl(25 95% 53% / 0.26);
-  }
-  .dark .group-card-orange {
-    background: linear-gradient(135deg, hsl(25 95% 58% / 0.15) 0%, hsl(var(--card)) 60%);
-    border-color: hsl(25 95% 58% / 0.28);
+    background-color: hsl(var(--card));
+    border-color: hsl(var(--border));
   }
 }

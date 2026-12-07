@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, Repeat2, CreditCard, PieChart, Receipt } from 'lucide-react';
+import { toast } from 'sonner';
+import { Plus, Pencil, Trash2, Repeat2, CreditCard, PieChart, Receipt, FastForward } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import type { useExpenseDomain } from '@/hooks/useExpenseDomain';
 import {
+  addManualExpense,
   cancelCommitmentFromCycle,
   getBudgetGroupsMap,
   getOrderedBudgetGroups,
@@ -58,6 +60,7 @@ export function CycleExpenses({
   const [commitmentEdit, setCommitmentEdit] = useState<CommitmentEditState | null>(null);
   const [chartOpen, setChartOpen] = useState(false);
   const [commitmentsOpen, setCommitmentsOpen] = useState(false);
+  const [initialAnticipateId, setInitialAnticipateId] = useState<string | null>(null);
 
   const todayCycle = getFinancialCycle(new Date(), cycleDayFromId(cycleId)).id;
   const realized = domain.state.cycles[cycleId] ?? [];
@@ -155,7 +158,7 @@ export function CycleExpenses({
                         <div className="h-1.5 w-20 overflow-hidden rounded-full bg-secondary/80">
                           <div
                             className={`h-full rounded-full ${
-                              isOverGroupGoal ? 'bg-destructive' : isNearGroupGoal ? 'bg-warning' : styles.barClass
+                              isOverGroupGoal ? 'bg-destructive' : isNearGroupGoal ? 'bg-warning' : 'bg-primary'
                             }`}
                             style={{ width: `${groupRatio}%` }}
                           />
@@ -252,11 +255,25 @@ export function CycleExpenses({
                           <span className={`text-sm font-bold tabular-nums sm:mr-1 ${isProjected ? 'text-muted-foreground' : 'text-foreground'}`}>
                             {formatCurrency(item.amount)}
                           </span>
-                          <div className="flex items-center gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            {!isProjected && item.nature === 'parcelado' && item.definitionId && item.installment && item.installment.number < item.installment.total && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-9 gap-1 px-2.5 text-xs text-primary"
+                                disabled={domain.readOnly}
+                                onClick={() => {
+                                  setInitialAnticipateId(item.definitionId!);
+                                }}
+                              >
+                                <FastForward className="h-3.5 w-3.5" />
+                                Antecipar
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-9 w-9 sm:h-10 sm:w-10"
+                              className="h-10 w-10"
                               title={`Editar ${item.description}`}
                               aria-label={`Editar despesa ${item.description}`}
                               disabled={domain.readOnly || isProjected}
@@ -270,7 +287,7 @@ export function CycleExpenses({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-9 w-9 sm:h-10 sm:w-10"
+                              className="h-10 w-10"
                               title={`Excluir ${item.description}`}
                               aria-label={`Excluir despesa ${item.description}`}
                               disabled={domain.readOnly || isProjected}
@@ -314,6 +331,16 @@ export function CycleExpenses({
         </DialogContent>
       </Dialog>
 
+      {/* Antecipação direta a partir do card parcelado (sem modal empilhado) */}
+      {initialAnticipateId && (
+        <CycleCommitments
+          domain={domain}
+          cycleId={cycleId}
+          initialAnticipateId={initialAnticipateId}
+          onCloseStandaloneAnticipate={() => setInitialAnticipateId(null)}
+        />
+      )}
+
       {/* Modal: Editar Recorrente ou Parcelado com escolha de escopo */}
       <Dialog open={commitmentEdit !== null} onOpenChange={open => { if (!open) setCommitmentEdit(null); }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
@@ -348,7 +375,10 @@ export function CycleExpenses({
                   const kind = item.nature === 'parcelado' ? 'parcelado' : 'recorrente';
                   return updateCommitmentFromCycle(state, kind, item.definitionId, cycleId, updates);
                 });
-                if (ok) setCommitmentEdit(null);
+                if (ok) {
+                  toast.success('Alteração salva.');
+                  setCommitmentEdit(null);
+                }
               }}
             >
               <div className="space-y-2">
@@ -443,7 +473,7 @@ export function CycleExpenses({
                     value={commitmentEdit.categoryId}
                     onValueChange={categoryId => setCommitmentEdit({ ...commitmentEdit, categoryId })}
                   >
-                    <SelectTrigger id="edit-comm-cat"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="edit-comm-cat" aria-label="Categoria"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {Object.values(domain.state.categories)
                         .filter(c => c.active || c.id === commitmentEdit.item.categoryId)
@@ -460,7 +490,7 @@ export function CycleExpenses({
                     value={commitmentEdit.paymentMethodId}
                     onValueChange={paymentMethodId => setCommitmentEdit({ ...commitmentEdit, paymentMethodId })}
                   >
-                    <SelectTrigger id="edit-comm-pay"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="edit-comm-pay" aria-label="Forma de pagamento"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {Object.values(domain.state.paymentMethods)
                         .filter(p => p.active || p.id === commitmentEdit.item.paymentMethodId)
@@ -508,6 +538,7 @@ export function CycleExpenses({
               onClick={() => {
                 if (!pendingCommitmentDelete) return;
                 if (domain.mutate(state => removeCommitmentOccurrenceInCycle(state, cycleId, pendingCommitmentDelete.id))) {
+                  toast.success('Ocorrência excluída deste ciclo.');
                   setPendingCommitmentDelete(null);
                 }
               }}
@@ -521,6 +552,7 @@ export function CycleExpenses({
                 if (!pendingCommitmentDelete?.definitionId) return;
                 const kind = pendingCommitmentDelete.nature === 'parcelado' ? 'parcelado' : 'recorrente';
                 if (domain.mutate(state => cancelCommitmentFromCycle(state, kind, pendingCommitmentDelete.definitionId!, cycleId))) {
+                  toast.success('Compromisso excluído a partir deste ciclo.');
                   setPendingCommitmentDelete(null);
                 }
               }}
@@ -549,7 +581,29 @@ export function CycleExpenses({
               variant="destructive"
               disabled={domain.readOnly}
               onClick={() => {
-                if (pendingManual && domain.mutate(state => removeManualExpense(state, cycleId, pendingManual.id))) setPendingManual(null);
+                if (!pendingManual) return;
+                const snapshot = pendingManual;
+                if (domain.mutate(state => removeManualExpense(state, cycleId, snapshot.id))) {
+                  setPendingManual(null);
+                  toast.success('Despesa excluída.', {
+                    duration: 5000,
+                    action: {
+                      label: 'Desfazer',
+                      onClick: () => {
+                        domain.mutate(state =>
+                          addManualExpense(state, cycleId, snapshot.group, {
+                            description: snapshot.description,
+                            amount: snapshot.amount,
+                            categoryId: snapshot.categoryId,
+                            paymentMethodId: snapshot.paymentMethodId,
+                            date: snapshot.date,
+                            note: snapshot.note ?? '',
+                          })
+                        );
+                      },
+                    },
+                  });
+                }
               }}
             >
               Confirmar exclusão

@@ -11,12 +11,14 @@ import type { CyclePlanning } from '@/types/finance';
 import { getOrderedBudgetGroups, type ExpenseDomainState } from '@/lib/expenseDomain';
 import { computeCycleOverview } from '@/lib/cycleOverview';
 import { formatCurrency } from '@/lib/format';
+import { Button } from '@/components/ui/button';
 import { GoalProgress } from '@/components/GoalProgress';
 import { getGroupIcon } from '@/components/budgetGroupStyles';
 
-export function CycleOverview({ planning, domain, periodLabel, readOnly, overview }: {
+export function CycleOverview({ planning, domain, periodLabel, readOnly, overview, onGoToPlanning }: {
   planning: CyclePlanning; domain: ExpenseDomainState; periodLabel: string; readOnly: boolean;
   overview?: ReturnType<typeof computeCycleOverview>;
+  onGoToPlanning?: () => void;
 }) {
   const summary = overview ?? computeCycleOverview(planning, domain);
   const { pace } = summary;
@@ -41,11 +43,27 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
   const expenseTone = isOverExpenseLimit ? 'text-destructive' : isNearExpenseLimit ? 'text-warning' : 'text-foreground';
 
   const timeProgress = pace.totalDays > 0 ? Math.min(100, Math.round((pace.daysElapsed / pace.totalDays) * 100)) : 0;
+  const hasNoPlanning = planning.plannedSalary === 0 && summary.income === 0;
 
   const orderedGroups = getOrderedBudgetGroups(domain);
 
   return (
     <section aria-label="Acompanhamento do ciclo" className="space-y-4">
+      {hasNoPlanning && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-foreground">Ciclo sem planejamento definido</p>
+            <p className="text-xs text-muted-foreground">
+              Informe seu salário e distribua suas metas para liberar o saldo disponível e o ritmo diário.
+            </p>
+          </div>
+          {onGoToPlanning && (
+            <Button type="button" size="sm" className="h-10 shrink-0 rounded-xl" onClick={onGoToPlanning}>
+              Definir salário e metas
+            </Button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         {/* Hero Card: Saldo disponível no ciclo */}
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-5">
@@ -70,10 +88,12 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
             >
               {isNegativeBalance ? (
                 <AlertTriangle className="h-3.5 w-3.5" />
+              ) : hasNoPlanning ? (
+                <CalendarDays className="h-3.5 w-3.5" />
               ) : (
                 <CheckCircle2 className="h-3.5 w-3.5" />
               )}
-              {isNegativeBalance ? 'No vermelho' : isPositiveBalance ? 'Folga no ciclo' : 'Equilibrado'}
+              {isNegativeBalance ? 'No vermelho' : isPositiveBalance ? 'Folga no ciclo' : hasNoPlanning ? 'Sem planejamento' : 'Equilibrado'}
             </span>
           </div>
 
@@ -165,16 +185,16 @@ export function CycleOverview({ planning, domain, periodLabel, readOnly, overvie
               {pace.daysRemaining} {pace.daysRemaining === 1 ? 'dia' : 'dias'}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
+          <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 md:grid-cols-1">
             <div className="rounded-xl bg-secondary/70 p-3">
               <p className="text-xs text-muted-foreground">Disponível por dia</p>
-              <p className="mt-0.5 break-words text-base font-bold tabular-nums text-foreground sm:text-lg">
+              <p className="mt-0.5 whitespace-nowrap text-base font-bold tabular-nums text-foreground sm:text-lg">
                 {pace.hasGoal ? formatCurrency(pace.daily) : '—'}
               </p>
             </div>
             <div className="rounded-xl bg-secondary/70 p-3">
               <p className="text-xs text-muted-foreground">Próximos 7 dias</p>
-              <p className="mt-0.5 break-words text-base font-bold tabular-nums text-foreground sm:text-lg">
+              <p className="mt-0.5 whitespace-nowrap text-base font-bold tabular-nums text-foreground sm:text-lg">
                 {pace.hasGoal ? formatCurrency(pace.weekly) : '—'}
               </p>
             </div>

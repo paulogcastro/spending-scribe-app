@@ -23,6 +23,37 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — Pacote UX P1 da tela Despesas (`TASK-FE-001`)
+- **O que foi alterado:**
+  - **F1 (`DEC-004`):** desacopladas as barras de progresso saudáveis da cor do grupo (`bg-primary` em `CycleExpenses.tsx`, `--warning` e `--destructive` reservados para alerta `>=85%` e estouro `>100%`), suavizados os cards de grupo para fundo neutro (`bg-card border-border`) mantendo o acento apenas no ícone (`index.css`, `budgetGroupStyles.ts`).
+  - **F8:** ajustados tokens HSL de contraste WCAG AA em `src/index.css` para `--primary`/`--success`, `--destructive` (claro e escuro) e `--warning` (claro), além de substituir classe `emerald-*` hardcoded por `bg-success/10 text-success` em `CycleCommitments.tsx`.
+  - **F3:** adicionado estado explícito `"Sem planejamento"` e banner com CTA `"Definir salário e metas"` navegando para a aba *Planejamento* em `CycleOverview.tsx` e `Index.tsx`.
+  - **F6:** reposicionado o botão `+ Nova despesa` como FAB fixo na zona do polegar (`bottom-20 right-4`) em `< sm` em `Index.tsx` (removido `backdrop-blur-sm` da barra sticky para não criar containing block e manter o FAB visível durante o scroll).
+  - **F4 (`DEC-005`):** adicionado botão `"Salvar e lançar outra"` (mantendo categoria e pagamento vazios conforme `DEC-005`), rodapé fixo no mobile em `CycleExpenseDialog.tsx` e atalho de teclado `N` em `Index.tsx`.
+  - **F7:** adicionados rótulos explícitos (`Antecipar`, `Editar`, `Suspender`/`Retomar`, `Encerrar`) em `CycleCommitments.tsx` e exposto o botão `"Antecipar"` direto nos lançamentos parcelados de `CycleExpenses.tsx` (abrindo o modal de antecipação sem empilhamento).
+  - **F9 (complementar):** adicionados `toast.success` nas ações de compromissos/edições/exclusões e botão **Desfazer** (5s) ao excluir despesa avulsa em `CycleExpenses.tsx`.
+  - **F24 (complementar):** adicionados `aria-label` nos selects restantes de `CycleCommitments.tsx` e `CycleExpenses.tsx`.
+  - **F25:** corrigida quebra no meio de valores monetários em `320px` no card *Ritmo · Gastos diários* (`CycleOverview.tsx`).
+- **Arquivos envolvidos:**
+  - `src/index.css`
+  - `src/components/budgetGroupStyles.ts`
+  - `src/components/CycleOverview.tsx`
+  - `src/components/CycleExpenseDialog.tsx`
+  - `src/components/CycleCommitments.tsx`
+  - `src/components/CycleExpenses.tsx`
+  - `src/pages/Index.tsx`
+  - `docs/TASKS.md`
+  - `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint src/components/budgetGroupStyles.ts src/components/CycleOverview.tsx src/components/CycleExpenseDialog.tsx src/components/CycleCommitments.tsx src/components/CycleExpenses.tsx src/pages/Index.tsx` → passou (0 erros).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (123/123 testes).
+  - `npm run build` → passou (`dist/assets/index-C9jYJbv6.js` 808.59 kB).
+  - Inspeção visual no navegador (`1440x900`, `390x844` e `320x568`, modos claro e escuro) → aprovada.
+- **Pendências / Observações:**
+  - A migração one-shot do padrão `diarias: 'red' → 'emerald'` foi entregue em `TASK-BE-001` (`feat/diarias-default-color-migration`); após o merge de ambas as branches em `main`, o fluxo `F1` fica completo de ponta a ponta.
+  - PR #25 aberto a partir da branch `feat/despesas-ux-p1` sobre `main`.
+
 ### 2026-12-07 — [Conversa: Backend] — `TASK-BE-001`: cor padrão `emerald` e migração one-shot de `Gastos diários` (`F1` / `DEC-004`)
 - **O que foi alterado:**
   - Alterado o padrão de `diarias.color` em `defaultBudgetGroups()` de `'red'` para `'emerald'` (`src/lib/expenseDomain.ts`), mantendo todas as 9 cores em `groupColorSchema` por retrocompatibilidade com backups v3.
