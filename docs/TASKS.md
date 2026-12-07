@@ -58,7 +58,7 @@
 
 ### `TASK-BE-002` — Higiene de lint na raiz (`tailwind.config.ts`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(baixa urgência — pode rodar antes ou depois de `TASK-FE-003`, nunca em paralelo no mesmo diretório)*
+- **Status:** `Concluída`
 - **Dependências:** nenhuma
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-002`
@@ -67,8 +67,8 @@
   - `npx eslint tailwind.config.ts` retorna `0` erros.
   - `npm run build` gera o CSS normalmente sem regressão visual.
   - Registrar observação em `docs/CHANGELOG-AGENTES.md` para a Arquitetura remover a exceção de `tailwind.config.ts` no `AGENTS.md`.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-002)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-002 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `chore/tailwind-esm-import` (PR aberto sobre `main`)
+- **Validação:** `npx eslint tailwind.config.ts` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npm test` (126/126), `npm run build` (ok, CSS `43.23 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 

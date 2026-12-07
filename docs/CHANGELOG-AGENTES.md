@@ -23,6 +23,22 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Backend] — `TASK-BE-002`: higiene de lint em `tailwind.config.ts` (`DEC-002`)
+- **O que foi alterado:**
+  - Substituído `require("tailwindcss-animate")` por `import tailwindcssAnimate from "tailwindcss-animate"` em `tailwind.config.ts`, eliminando o único erro preexistente de `npx eslint .` (`@typescript-eslint/no-require-imports`) sem alterar a configuração nem o CSS gerado.
+- **Arquivos envolvidos:**
+  - `tailwind.config.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx eslint tailwind.config.ts` → passou (0 erros, 0 avisos).
+  - `npx eslint .` → passou (0 erros; restam apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npx tsc -p tsconfig.app.json --noEmit` e `npx tsc --noEmit` → passaram (0 erros).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-BDUr8_QK.css` `43.23 kB`, `dist/assets/index-Bvdcb34N.js` `809.65 kB`).
+- **Pendências / Observações:**
+  - **Nota para a Arquitetura:** após o merge desta tarefa, remover a menção ao erro preexistente em `tailwind.config.ts` (`@typescript-eslint/no-require-imports`) do `AGENTS.md`, `docs/ARCHITECTURE.md` e `docs/DECISIONS.md` (mantendo apenas os 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - PR aberto a partir da branch `chore/tailwind-esm-import` sobre `main`.
+
 ### 2026-12-07 — [Conversa: Frontend] — Pacote completo de UX P2 da tela Despesas (`TASK-FE-003`)
 - **O que foi alterado:**
   - **F10 (`DEC-008`):** removido o accordion redundante *Metas por grupo e detalhes do ciclo* em `CycleOverview.tsx`; exibidos `% · % usado` e `Restam / Excedeu` diretamente no cabeçalho de cada grupo em `CycleExpenses.tsx`; removidos vazios verticais dos KPIs em desktop.
