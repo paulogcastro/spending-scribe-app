@@ -23,6 +23,33 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Triagem de `TASK-FE-004`, registro de `DEC-010` e publicação de `TASK-FE-006` (*Planejamento*)
+- **O que foi alterado:**
+  - Triada a crítica da aba *Planejamento* (`TASK-FE-004`, score `26/40`, 13 achados `F1`–`F13`), confirmando zero impacto em domínio puro, persistência ou Supabase.
+  - Registrada `DEC-010` em `docs/DECISIONS.md` definindo o escopo completo `F1`–`F13` em `TASK-FE-006`, execução imediata antes de `TASK-FE-005`, `F12` restrito à UI (`onBlur` mantendo persistência em `%`), `F3` sem texto fixo *"Alterações não salvas"* nos cards e zero novas dependências.
+  - Movida `TASK-FE-004` para concluídas e publicada `TASK-FE-006` no topo da fila ativa em `docs/TASKS.md`, atualizando `roadmap.md`.
+- **Arquivos envolvidos:** `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:** somente documentação (nenhum arquivo de código-fonte alterado); confirmado `git status` limpo de alterações em `src/`.
+- **Pendências / Observações:**
+  - Próxima execução liberada após aprovação do usuário: **`TASK-FE-006`** (Frontend · skill `impeccable`), seguida de **`TASK-FE-005`** (crítica diagnóstica de *Configurações*).
+
+### 2026-12-07 — [Conversa: Frontend] — Crítica diagnóstica da aba *Planejamento* (`TASK-FE-004` / `DEC-009`)
+- **O que foi alterado:**
+  - Executada auditoria completa de UX, acessibilidade, responsividade (`1440×900`, `390×844`, `320×568`, claro/escuro) e coerência visual (`DEC-004`, `DEC-005`) da aba **Planejamento** (`src/components/CyclePlanningSection.tsx`, modal *Nova renda extra* e integração em `Index.tsx`), em modo **somente diagnóstico** (nenhum código-fonte alterado).
+  - **Score obtido:** **26/40** (*Acceptable*, 65%) com **13 achados** (`0 P0`, `5 P1`, `5 P2`, `3 P3`).
+  - **Separação de escopo para triagem da Arquitetura:**
+    - **UI pura (12 achados completos + parte de `F12`):** `F1` (`Casa` verde na barra e `Gastos diários` com dot vermelho violando `DEC-004`), `F2` (exclusão imediata de renda extra sem confirmação/desfazer), `F3` (perda silenciosa de rascunhos ao trocar aba/ciclo + bloqueio cruzado entre Salário e Meta), `F4` (toast repetido por tecla em `R$` sem salário), `F5` (truncamento `"F..."`, cortes dentro dos inputs `R$` e modal sob a bottom nav em `320px`), `F6` (desalinhamento de 16px entre `%` e `R$` em `320px`), `F7` (alvos `< 44×44px`), `F8` (ARIA `progressbar`/`role="alert"`/`<label htmlFor>`/headings `h2`), `F9` (estado vazio `"100% alocado"`), `F10` (regra de rendas extras oculta fora do modal), `F11` (sticky bar e transição de tema nos inputs), `F12` (estabilizar campo em foco até `onBlur`) e `F13` (`text-[10px]` no badge `Inativo`).
+    - **Toca domínio/persistência (apenas opcional):** `F12` tocaria persistência **somente** se fosse alterado para salvar metas em `R$` fixos em vez de `%` (recomendado manter como **UI pura** no `onBlur` sem mudar o domínio).
+- **Arquivos envolvidos:**
+  - `.impeccable/critique/2026-12-07T05-53-38Z__src-components-cycleplanningsection-tsx.md` (relatório completo salvo)
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+  - *(Nenhum arquivo em `src/` foi modificado.)*
+- **Validações executadas:**
+  - `impeccable detect --json src/components/CyclePlanningSection.tsx` (`0` achados) e `http://localhost:4176/` (`4` achados globais/Onboarding; `text-[10px]` em `#L763`).
+  - Inspeção dual-agent (A + B) no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro), `0` erros de console.
+- **Pendências / Observações:**
+  - Relatório pronto para triagem da Arquitetura (abertura de tarefa de implementação após `TASK-FE-005`, conforme `DEC-009`).
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #26/#27, `DEC-009` e fila de críticas de *Planejamento* e *Configurações*
 - **O que foi alterado:**
   - Revisadas na `main` (`96c68fa`) as entregas de `TASK-FE-003` (PR #26) e `TASK-BE-002` (PR #27): confirmadas aderência a `DEC-008`, `CycleMonthSelect` respeitando `startDay` em data civil local, `package.json` sem novas dependências e `npx eslint .` com 0 erros.

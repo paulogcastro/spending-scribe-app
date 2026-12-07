@@ -23,29 +23,42 @@
 
 ## Fila Ativa
 
-### `TASK-FE-004` — Crítica de Design & UX da aba *Planejamento* *(somente diagnóstico)* (`DEC-009`)
-- **Responsável:** Frontend *(skill: `impeccable` — comando `critique`)*
+### `TASK-FE-006` — Polimento completo de UX da aba *Planejamento* (`F1`–`F13` / `DEC-010`)
+- **Responsável:** Frontend *(skill: `impeccable`)*
 - **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
-- **Dependências:** nenhuma
+- **Dependências:** nenhuma (`TASK-FE-004` concluída)
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-004`, `DEC-005`, `DEC-009` + regras de *Planejamento* em `AGENTS.md`
-- **Objetivo:** realizar auditoria crítica completa de UX, acessibilidade, responsividade (`1440px`, `390px`, `320px`, claro/escuro) e coerência visual da aba **Planejamento** (`src/components/CyclePlanningSection.tsx` e modais relacionados, como *Renda extra*), **sem modificar nenhum código-fonte**.
-- **Escopo e restrições:**
-  - Avaliar clareza e ergonomia dos 3 cards (*Renda do ciclo*, *Meta de investimento* e *Distribuição do orçamento*), modal de *Rendas extras*, estados vazios, validação de entrada (`CurrencyInput`), contraste WCAG AA, alvos tocáveis `>= 44×44px` e consistência com o novo padrão visual da tela *Despesas* (PRs #25 e #26).
-  - Respeitar as regras de produto vigentes (salário único do ciclo, rendas extras sem inflar `mainExpenseGoal`, residual obrigatório em `Gastos diários`, rascunho local com botões explícitos *Salvar* / *Cancelar* sem texto "Alterações não salvas").
-  - **Proibido alterar código-fonte nesta tarefa:** entrega estritamente diagnóstica para triagem da Arquitetura.
+- **Decisões aplicáveis:** `DEC-004`, `DEC-009`, `DEC-010` + regras de *Planejamento* em `AGENTS.md`
+- **Referência:** `.impeccable/critique/2026-12-07T05-53-38Z__src-components-cycleplanningsection-tsx.md`
+- **Objetivo:** resolver todos os 13 achados (`5 P1`, `5 P2`, `3 P3`) da aba **Planejamento** (`CyclePlanningSection.tsx`, modal *Nova renda extra* e integração em `Index.tsx`) em uma entrega única, 100% em camada de interface.
+- **Escopo:**
+  - **F1 (`DEC-004`):** corrigir barra segmentada (`styles.dotClass` em vez de `styles.barClass`, tirando `Casa` do verde) e dot de *Gastos diários* (`getGroupColorStyles(residualGroup?.color ?? 'emerald').dotClass`, tirando `bg-destructive`).
+  - **F2 (`DEC-010`):** proteger exclusão de renda extra contra toque acidental (preferencialmente `toast` com botão **Desfazer** 5s, consistente com *Despesas*, restaurando descrição, valor e data).
+  - **F3 (`DEC-010`):** alertar/confirmar ao tentar trocar de aba ou ciclo com rascunho modificado em *Planejamento* (**sem** exibir texto fixo *"Alterações não salvas"* nos cards, preservando `AGENTS.md`), e orientar salvar o salário antes quando `salaryDraft >= investmentBaseDraft > plannedSalary`.
+  - **F4:** desabilitar inputs em `R$` na distribuição quando `mainExpenseGoal <= 0` (mantendo `%` editável) com dica inline, eliminando spam de `toast.error` por tecla.
+  - **F5:** corrigir legibilidade em `320×568` — empilhar descrição/valor/ações nas rendas extras em `< 420px`, adicionar `whitespace-nowrap`, evitar corte de dígitos nos inputs `R$` e garantir que o modal *Nova renda extra* fique acima da barra inferior mobile (`z-index`/padding).
+  - **F6:** alinhar inputs `%` e `R$` em `320px` (evitando desalinhamento de 16px por quebra de label).
+  - **F7:** elevar alvos interativos móveis para `>= 44×44px` (`min-h-11` / `h-10`–`h-11` nos ícones e área clicável adequada em *Igual à meta*).
+  - **F8:** acessibilidade completa — `role="progressbar"` na barra de investimento, `role="alert"` + `aria-invalid` nos erros, estilo `outline` no botão `Salvar` bloqueado, `<label htmlFor>` nos 8 inputs sem associação e headings `<h2>` nos 3 cards.
+  - **F9:** estado vazio orientativo quando `Salário = R$ 0,00` (banner *"Passo 1: informe seu Salário do ciclo"* e badge neutra *"Aguardando salário"* em vez de `"100% alocado"`).
+  - **F10:** explicar em 1 linha visível no Resumo/Distribuição que o limite principal usa apenas o salário e rendas extras ficam livres no caixa.
+  - **F11:** ajustar fundo da barra sticky (`bg-background/98`) sem quebrar o FAB `fixed` e revisar transição lenta de tema em `CurrencyInput`.
+  - **F12 (`DEC-010`):** estabilizar digitação de dízimas em `R$` mantendo o valor em foco até `onBlur` — **sem alterar a persistência em percentuais (`CyclePlanning.distribution`)**.
+  - **F13:** elevar badge `Inativo` de `text-[10px]` para `text-xs` (`12px`).
+  - **Fora de escopo:** alterações em `src/lib/cyclePlanning.ts`, persistência, backups v1/v2/v3, `useCloudAuth.ts` ou instalação de pacotes no `package.json`.
 - **Critérios de aceitação:**
-  - Relatório salvo em `.impeccable/critique/` com achados classificados (`P0`/`P1`/`P2`/`P3`) e separando o que é UI pura do que eventualmente toque domínio/persistência.
-  - Resumo registrado em `docs/CHANGELOG-AGENTES.md` (e eventual **Pedido de decisão** se algum achado sugerir alteração de regra de negócio).
-- **Branch/PR:** *(somente relatório — a preencher pelo executor de TASK-FE-004)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-004 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+  - Todos os 13 achados (`F1`–`F13`) validados em `1440×900`, `390×844` e `320×568` (claro e escuro), usando exclusivamente tokens semânticos.
+  - `DEC-004`, `DEC-009`, `DEC-010` e regras de *Planejamento* em `AGENTS.md` preservados (rascunho explícito Salvar/Cancelar sem texto "Alterações não salvas", persistência em `%` e zero novas dependências).
+  - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-006)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-006 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
 ### `TASK-FE-005` — Crítica de Design & UX da aba *Configurações* *(somente diagnóstico)* (`DEC-009`)
 - **Responsável:** Frontend *(skill: `impeccable` — comando `critique`)*
-- **Status:** `Pronta` *(2ª prioridade — após `TASK-FE-004`, aguardando aprovação do usuário)*
-- **Dependências:** `TASK-FE-004` *(execução sequencial no diretório local)*
+- **Status:** `Pronta` *(2ª prioridade — após `TASK-FE-006`, aguardando aprovação do usuário)*
+- **Dependências:** `TASK-FE-006` *(execução sequencial no diretório local)*
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-009` + regras de *Configurações*, `startDay`, `allowedNatures` e backups em `AGENTS.md`
 - **Objetivo:** realizar auditoria crítica completa de UX, acessibilidade, responsividade (`1440px`, `390px`, `320px`, claro/escuro) e coerência visual da aba **Configurações** (`src/components/SettingsSection.tsx`, `src/components/BackupControls.tsx` e fluxos de *Ciclo financeiro*, *Grupos orçamentários*, *Categorias*, *Formas de pagamento*, *Backups* e *Onboarding*), **sem modificar nenhum código-fonte**.
@@ -93,6 +106,8 @@
 ---
 
 ## Histórico de Tarefas Concluídas
+
+- **`TASK-FE-004` (diagnóstico em `main`, 2026-12-07):** crítica dual-agent da aba *Planejamento* (`26/40`, 13 achados: `5 P1`, `5 P2`, `3 P3`, nenhum código alterado), salva em `.impeccable/critique/2026-12-07T05-53-38Z__src-components-cycleplanningsection-tsx.md` e triada em `DEC-010` → `TASK-FE-006`.
 
 - **`TASK-BE-002` — PR #27 (`chore/tailwind-esm-import`, mergeado em `main`):** substituído `require("tailwindcss-animate")` por import ESM em `tailwind.config.ts`, zerando erros em `npx eslint .`.
 - **`TASK-FE-003` — PR #26 (`feat/despesas-ux-p2`, mergeado em `main`):** pacote completo de UX P2 da tela *Despesas* (`F10`–`F19`, `F26`–`F29`, `BudgetProgressBar`, `CycleMonthSelect` respeitando `startDay`, ajuda contextual sem novas dependências, `DEC-008`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `126/126` testes, `build` ok, inspeção visual 1440/390/320px.

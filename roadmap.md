@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (`main` pós-PRs #26 e #27; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002`, `DEC-008` e `DEC-009`).
+> Última atualização: Dezembro/2026 (`main` pós-PRs #26 e #27; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002`, `DEC-008`, `DEC-009` e `DEC-010`).
 
 ## Concluído
 
@@ -32,7 +32,8 @@
 - [x] **Modal *Nova despesa* rápido e acessível (PR #22):** valor (avulsa) e descrição no topo, seletor `Tipo de despesa` sempre visível respeitando `allowedNatures` (`F5` / `DEC-006`), validação inline com foco (`F2`), `aria-label` nos selects do modal (`F24` parcial), `toast.success` ao salvar/editar (`F9` parcial) e abertura sem teclado automático no mobile.
 - [x] **Pacote restante de UX P1 da tela *Despesas* (`TASK-BE-001` PR #24 + `TASK-FE-001` PR #25):** banner/CTA no estado sem planejamento (`F3`), FAB na zona do polegar no mobile (`F6`), rótulos claros para `Antecipar`/`Editar`/`Suspender`/`Encerrar` e antecipação direto no card (`F7`), contraste WCAG AA nos tokens HSL (`F8`), feedback + `Desfazer` (5s) ao excluir avulsa (`F9`), `aria-label` nos selects restantes (`F24`), correção de quebra de valor em `320px` (`F25`), `Salvar e lançar outra` + atalho `N` (`F4` respeitando `DEC-005`), e cor padrão `'emerald'` + migração one-shot + barras semânticas (`F1` / `DEC-004`).
 - [x] **Pacote completo de UX P2 da tela *Despesas* (`TASK-FE-003` / PR #26 / `DEC-008`):** remoção do accordion duplicado `Metas por grupo` (`F10`), unificação de barras (`BudgetProgressBar`, `F11`), correção de truncamentos/alvos `44px` no mobile (`F12`, `F13`), sub-views em `CycleCommitments` + atalho `Atual` (`F14`), eliminação de formulário duplicado de parcelamento (`F15`), seletor real de ciclos (`CycleMonthSelect`, `F16`), escopo acessível em edição de parcelas (`F17`), refinamentos no relatório (`F18`, `F27`), ajuda contextual sem novas dependências (`F19`) e higiene tipográfica/viewport (`F26`, `F28`, `F29`).
-- [ ] **Crítica e polimento da aba *Planejamento* (`TASK-FE-004` / `DEC-009`):** auditoria diagnóstica com Impeccable seguida de triagem arquitetural e execução aprovada.
+- [x] **Crítica diagnóstica da aba *Planejamento* (`TASK-FE-004` / `DEC-009`):** auditoria dual-agent concluída (`26/40`, 13 achados `F1`–`F13`, todos em UI pura) e triada em `DEC-010`.
+- [ ] **Polimento completo da aba *Planejamento* (`TASK-FE-006` / `DEC-010`):** executar `F1`–`F13` (cores `DEC-004`, `Desfazer` em renda extra, proteção de rascunho/bloqueio cruzado, inputs `R$` sem spam de toast, layout `320px`, alvos `44px`, ARIA, estado vazio orientativo e `onBlur` em dízimas mantendo persistência em `%`).
 - [ ] **Crítica e polimento da aba *Configurações* (`TASK-FE-005` / `DEC-009`):** auditoria diagnóstica com Impeccable seguida de triagem arquitetural e execução aprovada.
 
 ### 2. Confiabilidade e Performance *(fechamento da estabilização)*

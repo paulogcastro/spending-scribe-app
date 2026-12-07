@@ -16,6 +16,7 @@
 | DEC-007 | Fila oficial de tarefas (`docs/TASKS.md`) e divisão de responsabilidades com skills | Aceita | 2026-12-07 |
 | DEC-008 | Rodada única de UX P2 da tela *Despesas* (`TASK-FE-003`), remoção do accordion (`F10`) e sem novas dependências (`F19`) | Aceita | 2026-12-07 |
 | DEC-009 | Sequência de crítica e polimento de UX nas abas *Planejamento* e *Configurações* antes do code-splitting | Aceita | 2026-12-07 |
+| DEC-010 | Triagem de *Planejamento* (`TASK-FE-006`: `F1`–`F13` em UI pura, persistência em `%` e execução antes de `TASK-FE-005`) | Aceita | 2026-12-07 |
 
 ---
 
@@ -106,6 +107,17 @@
   - A **Arquitetura** tria os achados (separando melhorias puramente de UI de itens que tocam regras de negócio ou persistência — ex.: salário único, rendas extras, Salvar/Cancelar local, `startDay` atômico, `allowedNatures` e backups v1/v2/v3) antes de abrir tarefas de implementação.
   - `TASK-FE-002` (code-splitting) e `TASK-ARQ-001` (Automação Android) seguem imediatamente após o fechamento das abas *Planejamento* e *Configurações*.
 - **Consequências:** garante consistência de ponta a ponta nas 3 abas do DinDin Flow com a mesma disciplina arquitetural que funcionou na tela *Despesas*.
+
+## DEC-010 — Triagem de *Planejamento* (`TASK-FE-006`: `F1`–`F13` em UI pura, persistência em `%` e execução antes de `TASK-FE-005`)
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** a crítica diagnóstica `TASK-FE-004` (`.impeccable/critique/2026-12-07T05-53-38Z__src-components-cycleplanningsection-tsx.md`) obteve score `26/40` com 13 achados (`5 P1`, `5 P2`, `3 P3`), todos solucionáveis em UI pura sem mexer no domínio puro ou persistência.
+- **Decisão:**
+  - Publicar **`TASK-FE-006`** agrupando todos os 13 achados (`F1`–`F13`) em uma entrega única na aba *Planejamento*, executada **antes** da crítica de *Configurações* (`TASK-FE-005`) para fechar a aba *Planejamento* por completo.
+  - **`F12` estritamente em UI:** estabilizar dízimas no input `R$` mantendo o valor digitado em foco até `onBlur`, preservando integralmente a persistência em percentuais (`CyclePlanning.distribution`) e a compatibilidade de backups v2/v3.
+  - **`F3` respeitando `AGENTS.md`:** não adicionar texto fixo *"Alterações não salvas"* nos cards; confirmar/alertar apenas ao tentar trocar de aba/ciclo com rascunho modificado e orientar salvar o salário antes de aumentar a meta quando o rascunho do salário for maior.
+  - **`F2` coerente com *Despesas*:** proteger exclusão de renda extra preferencialmente via `toast` com botão **Desfazer** (5s), sem modal bloqueante desnecessário.
+  - Manter zero novas dependências no `package.json` e zero alterações em `src/lib/cyclePlanning.ts` ou `useCloudAuth.ts`.
+- **Consequências:** fecha o polimento completo da aba *Planejamento* preservando todas as regras financeiras e contratos de persistência.
 
 ---
 
