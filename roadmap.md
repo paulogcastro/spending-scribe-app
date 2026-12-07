@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (`main` pós-PRs #30 e #31; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-012`).
+> Última atualização: Dezembro/2026 (`main` pós-PRs #30 e #31; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-013`).
 
 ## Concluído
 
@@ -37,9 +37,10 @@
 - [x] **Crítica diagnóstica da aba *Configurações* (`TASK-FE-005` / `DEC-009`):** auditoria dual-agent concluída (`24/40`, 18 achados `F1`–`F18`, `1 P0`) e triada em `DEC-011`.
 - [x] **Polimento completo da aba *Configurações* (`TASK-FE-007` / PR #29 / `DEC-011`):** entregues `F1`–`F18` (confirmação + `dindin-post-reload-notice-v1` pós-reload sem `setState` prévio para `startDay` e backup, card `Gastos diários` calmo `DEC-004`, confirmação de exclusões, modais de grupo/catálogo, layout `320px`, previews de ícone/cor, copy simples de backup, acessibilidade e ocultação de `· Outros` em `F15`).
 
-### 2. Importação de Fatura/Extrato CSV + Revisão/De-Para *(concluído — `DEC-012`)*
+### 2. Importação de Fatura/Extrato CSV + Revisão/De-Para *(refinamento pós-teste real — `DEC-012` / `DEC-013`)*
 - [x] **Motor puro de importação CSV (`TASK-BE-003` / PR #30 — Backend):** parser UTF-8/Windows-1252 para Fatura e Extrato CSV (com foco no Banco Inter e padrão BR), filtros transparentes (pagamento de fatura, estorno, entradas), detecção de parcelas `X/Y`, de-para pelo histórico real do usuário, detecção de possíveis duplicatas no ciclo destino e gravação atômica em lote (`importExpensesBatch` com `origin: 'importacao'`).
 - [x] **Tela de revisão e de-para (`TASK-FE-008` / PR #31 — Frontend):** modal de importação CSV na aba *Despesas* com ciclo de destino, forma de pagamento padrão do arquivo, toggle de ignorados, classificação rápida (*Aplicar às iguais*), opção Avulsa vs. Parcelado `X/Y` e validação antes de importar.
+- [ ] **Classificação completa `Avulsa | Recorrente | Parcelada` na revisão CSV (`TASK-BE-004` + `TASK-FE-009` / `DEC-013`):** adicionar `mode: 'recorrente'` em `importExpensesBatch`, `suggestedNature` pelo histórico e acesso bidirecional a todos os grupos ativos (incluindo *Gastos fixos* e *Parcelados* com campos editáveis de dia do mês e parcela atual/total mesmo sem `X/Y` no CSV).
 
 ### 3. Confiabilidade e Performance *(fechamento da estabilização)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.

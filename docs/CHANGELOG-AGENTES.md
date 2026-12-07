@@ -23,6 +23,16 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Refinamento pós-teste real do CSV do Inter (`DEC-013`, `TASK-BE-004` e `TASK-FE-009`)
+- **O que foi alterado:**
+  - Diagnosticada a causa raiz relatada no teste real com o CSV do Inter: ausência de `mode: 'recorrente'` em `importExpensesBatch` (impedindo classificar em *Gastos fixos*) e filtro de grupos em `CycleCsvImportDialog.tsx` ocultando *Parcelados* quando o CSV não trazia `X/Y` detectado.
+  - Registrada `DEC-013` em `docs/DECISIONS.md` estendendo a regra bidirecional de `DEC-006` à revisão CSV com todas as 3 naturezas (`Avulsa | Recorrente | Parcelada`) e todos os grupos ativos visíveis.
+  - Publicadas `TASK-BE-004` (Backend · `ponytail`) e `TASK-FE-009` (Frontend · `impeccable`) no topo da fila ativa em `docs/TASKS.md` e atualizado `roadmap.md`.
+- **Arquivos envolvidos:** `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:** somente documentação (nenhum arquivo de código-fonte alterado; base `main` já validada em `f5145cb`).
+- **Pendências / Observações:**
+  - Execução em sequência: 1º **`TASK-BE-004`** (Back-End) → merge em `main` → 2º **`TASK-FE-009`** (Front-End).
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #30/#31 (`TASK-BE-003` + `TASK-FE-008`) e liberação para teste prático real
 - **O que foi alterado:**
   - Auditadas na `main` (`f5145cb`) as entregas de `TASK-BE-003` (PR #30) e `TASK-FE-008` (PR #31): confirmados zero usos de `toISOString`/`new Date(` no módulo de importação, atomicidade completa de `importExpensesBatch` (incluindo IDs `commitment:${recordId}:${targetCycleId}` idempotentes), zero novas dependências e aderência integral a `DEC-012`.

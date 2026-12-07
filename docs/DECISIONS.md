@@ -19,6 +19,7 @@
 | DEC-010 | Triagem de *Planejamento* (`TASK-FE-006`: `F1`–`F13` em UI pura, persistência em `%` e execução antes de `TASK-FE-005`) | Aceita | 2026-12-07 |
 | DEC-011 | Triagem de *Configurações* (`TASK-FE-007`: `F1`–`F18`, `sessionStorage` pós-reload sem `setState` prévio e `F15` em UI pura) | Aceita | 2026-12-07 |
 | DEC-012 | Importação de Fatura/Extrato CSV (foco Banco Inter) + Revisão/De-Para em lote (`TASK-BE-003` + `TASK-FE-008`) | Aceita | 2026-12-07 |
+| DEC-013 | Classificação bidirecional `Avulsa \| Recorrente \| Parcelada` e acesso a todos os grupos ativos na Importação CSV (`TASK-BE-004` + `TASK-FE-009`) | Aceita | 2026-12-07 |
 
 ---
 
@@ -143,6 +144,14 @@
   - **Possíveis duplicatas:** comparar cada item com `domain.cycles[targetCycleId]` por **(valor + data civil)** ou **(valor + descrição normalizada)**, cobrindo parcelas já materializadas. Suspeitas vêm desmarcadas com badge **`Possível duplicata`**, podendo ser marcadas manualmente.
   - **Contrato desacoplado e atômico:** toda gravação ocorre em lote atômico (`importExpensesBatch` com `origin: 'importacao'`, já previsto em `expenseOccurrenceSchema`), usando um modelo de candidatos desacoplado do CSV para ser reaproveitado na futura Caixa de Entrada do MacroDroid (`origin: 'notificacao'`).
 - **Consequências:** habilita carga rápida e auditável de faturas/extratos reais preservando 100% das regras financeiras, backups v3 e sincronização Supabase, além de antecipar a fundação de revisão da Automação Android.
+
+## DEC-013 — Classificação bidirecional `Avulsa | Recorrente | Parcelada` e acesso a todos os grupos ativos na Importação CSV (`TASK-BE-004` + `TASK-FE-009`)
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** no teste prático com o CSV real do Banco Inter, constatou-se que na revisão do CSV não era possível classificar despesas no grupo *Gastos fixos* (ausência de `mode: 'recorrente'` em `importExpensesBatch`) nem no grupo *Parcelados* quando o arquivo não trazia `X/Y` detectado automaticamente (o dropdown de Grupo filtrava apenas grupos compatíveis com `avulso`).
+- **Decisão:**
+  - **Backend (`TASK-BE-004`):** estender `ImportExpenseBatchItem` e `importExpensesBatch` (`src/lib/expenseDomain.ts`) para suportar também `mode: 'recorrente'` (com `dayOfMonth` 1..31), criando `RecurringDefinition` + ocorrência materializada no `targetCycleId` com `origin: 'importacao'` de forma atômica e idempotente; e retornar `suggestedNature?: ExpenseNature` em `buildImportCandidates` (`src/lib/csvStatementImport.ts`) a partir do histórico ativo.
+  - **Frontend (`TASK-FE-009`):** estender a regra bidirecional de `DEC-006` à revisão do CSV — exibir **todos os grupos ativos** no dropdown de **Grupo** e exibir em **toda linha** o seletor `Avulsa | Recorrente | Parcelada` (filtrado pelas naturezas aceitas por ao menos um grupo ativo). Escolher um grupo que não aceita a natureza atual ajusta automaticamente para a primeira natureza aceita pelo grupo (e escolher uma natureza incompatível ajusta para o primeiro grupo compatível). Exibir campo editável *Dia do mês* (`1..31`, default = dia da compra) quando `Recorrente`, e campos editáveis *Parcela atual* e *Total de parcelas* (pré-preenchidos por `detectedInstallment` quando houver, ou editáveis manualmente) quando `Parcelada`, respeitando `type="text" inputMode="numeric"` (`AGENTS.md`).
+- **Consequências:** permite classificar qualquer despesa importada em *Gastos fixos*, *Parcelados* ou qualquer grupo customizado sem violar `allowedNatures` nem a integridade dos compromissos futuros.
 
 ---
 

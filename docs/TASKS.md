@@ -23,10 +23,66 @@
 
 ## Fila Ativa
 
+### `TASK-BE-004` — Suporte a `mode: 'recorrente'` em `importExpensesBatch` e `suggestedNature` pelo histórico (`DEC-013`)
+- **Responsável:** Backend *(skill: `ponytail`)*
+- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Dependências:** nenhuma
+- **Branch base esperada:** `main`
+- **Decisões aplicáveis:** `DEC-006`, `DEC-012`, `DEC-013` + regras de recorrências e `allowedNatures` em `AGENTS.md`
+- **Objetivo:** habilitar o cadastro de despesas recorrentes (ex.: *Gastos fixos*) no lote atômico de importação CSV e sugerir a natureza a partir do histórico ativo do usuário.
+- **Escopo e contrato:**
+  - **Em `src/lib/expenseDomain.ts`:**
+    - Estender `ImportExpenseBatchItem` para aceitar também:
+      - `{ mode: 'recorrente'; description: string; amount: number; group: string; categoryId: string; paymentMethodId: string; date: string; dayOfMonth: number; note?: string; origin?: ExpenseOrigin }`.
+    - Em `importExpensesBatch(state, targetCycleId, items)`:
+      - Validar que o grupo existe, está ativo e aceita `'recorrente'` (`isExpenseNatureCompatible(item.group, 'recorrente', groupsMap)`), e que `dayOfMonth` é inteiro entre `1` e `31`.
+      - Criar `RecurringDefinition` em `newRecurring[recordId]` (`startDate: targetCycleId`, `dayOfMonth`, `active: true`, `status: 'ativa'`) e materializar imediatamente a ocorrência no `targetCycleId` com `id: commitment:${recordId}:${targetCycleId}`, `nature: 'recorrente'`, `origin` (`'importacao'`), mantendo atomicidade total do lote e idempotência com `generateCycleCommitments` / `materializePendingCommitments`.
+  - **Em `src/lib/csvStatementImport.ts`:**
+    - Em `ImportCandidateItem` e `buildImportCandidates`: incluir `suggestedNature?: ExpenseNature` derivada da mesma ocorrência mais recente do histórico que gerou `suggestedGroup`/`suggestedCategoryId` (somente se o grupo sugerido aceitar essa natureza).
+  - **Testes unitários em `src/lib/csvStatementImport.test.ts`:**
+    - Lote misto com `avulso`, `recorrente` (ex.: grupo `fixos`) e `parcelado` validando atomicidade, `origin: 'importacao'`, idempotência no ciclo destino e geração/projeção correta no ciclo seguinte.
+    - Rejeição atômica se `mode: 'recorrente'` for enviado para grupo incompatível (ex.: `diarias`) ou com `dayOfMonth` inválido (`0`/`32`), sem gravar nenhum item do lote.
+    - `buildImportCandidates` preenchendo `suggestedNature: 'recorrente'` + `suggestedGroup: 'fixos'` a partir do histórico ativo.
+  - **Fora de escopo:** alterações em componentes React / UI (ficam na `TASK-FE-009`), novas dependências ou novas chaves no `localStorage`.
+- **Critérios de aceitação:**
+  - `importExpensesBatch` suporta `avulso`, `recorrente` e `parcelado` de forma 100% atômica e retrocompatível com backups v3.
+  - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
+- **Branch/PR:** *(a preencher pelo executor de TASK-BE-004)*
+- **Validação:** *(a preencher pelo executor de TASK-BE-004 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+
+---
+
+### `TASK-FE-009` — Seleção bidirecional de todos os grupos ativos e `Avulsa | Recorrente | Parcelada` na revisão CSV (`DEC-013`)
+- **Responsável:** Frontend *(skill: `impeccable`)*
+- **Status:** `Pronta` *(2ª prioridade — iniciar após merge de `TASK-BE-004` em `main`)*
+- **Dependências:** `TASK-BE-004`
+- **Branch base esperada:** `main`
+- **Decisões aplicáveis:** `DEC-004`, `DEC-006`, `DEC-012`, `DEC-013` + regras de campos numéricos inteiros (`type="text" inputMode="numeric"`) em `AGENTS.md`
+- **Objetivo:** permitir classificar qualquer item da importação CSV como **Avulsa**, **Recorrente** (*Gastos fixos*, etc.) ou **Parcelada** (*Parcelados*, etc.) — mesmo quando o CSV não traz `X/Y` — exibindo todos os grupos ativos com sincronização bidirecional entre Grupo e Natureza.
+- **Escopo:**
+  - **Em `src/components/CycleCsvImportDialog.tsx`:**
+    - **Todos os grupos ativos visíveis no seletor de Grupo** (incluindo *Gastos fixos* e *Parcelados*). Ao selecionar um grupo que não aceita a natureza atual da linha, ajustar automaticamente para a primeira natureza permitida por esse grupo (ex.: escolher *Gastos fixos* muda para `recorrente`; escolher *Parcelados* muda para `parcelado`).
+    - **Seletor `Avulsa | Recorrente | Parcelada` disponível em toda linha** (filtrado apenas pelas naturezas aceitas por pelo menos um grupo ativo, igual a `DEC-006`). Ao trocar a natureza para uma incompatível com o grupo atual, ajustar automaticamente para o primeiro grupo ativo compatível.
+    - **Pré-seleção inteligente do histórico:** respeitar `candidate.suggestedNature` (da `TASK-BE-004`) junto com `suggestedGroup`/`suggestedCategoryId` quando disponível.
+    - **Campos condicionais por natureza** (usando `type="text" inputMode="numeric"` com estado de texto para apagar/digitar livremente conforme `AGENTS.md`, e validação clara antes de importar):
+      - `recorrente`: campo editável **Dia do mês** (`1..31`, pré-preenchido com o dia da data civil do lançamento).
+      - `parcelado`: campos editáveis **Parcela atual** (`>= 1`) e **Total de parcelas** (`>= Parcela atual`), pré-preenchidos com `detectedInstallment` quando detectado, ou valores iniciais editáveis (ex.: `1` e `2`) quando ativado manualmente.
+    - **Atalho *"Aplicar às X iguais"*:** propagar também natureza (e grupo compatível) de forma consistente quando aplicado no lote, preservando dados válidos de parcela/dia de cada linha.
+    - **Envio ao domínio:** enviar `mode: 'avulso' | 'recorrente' | 'parcelado'` para `importExpensesBatch` e refletir no `toast.success` o resumo do lote (avulsas, recorrências e parcelamentos).
+  - **Fora de escopo:** alterações em `src/lib/*`, `useCloudAuth.ts` ou instalação de pacotes no `package.json`.
+- **Critérios de aceitação:**
+  - Usuário consegue jogar qualquer linha do CSV para *Gastos fixos* (como recorrente) ou para *Parcelados* (com parcela atual/total editáveis mesmo sem `X/Y` no CSV) sem travamento de teclado numérico.
+  - Validado no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro), `>= 44px` no mobile, zero overflow horizontal.
+  - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-009)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-009 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+
+---
+
 ### `TASK-FE-002` — Code-splitting do bundle inicial (~854 kB)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(próxima prioridade — aguardando aprovação do usuário para iniciar)*
-- **Dependências:** nenhuma (`TASK-BE-003` e `TASK-FE-008` já mergeadas em `main`)
+- **Status:** `Pronta` *(após `TASK-FE-009` — `DEC-013`)*
+- **Dependências:** `TASK-FE-009`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`
 - **Objetivo:** reduzir o tamanho do chunk JS inicial carregado no celular separando abas secundárias (*Planejamento*, *Configurações*) e modais pesados (relatórios, compromissos, importação CSV, onboarding, tour) sob demanda (`React.lazy` / `manualChunks`), preservando fallback suave e funcionamento offline do Service Worker (`public/sw.js`).
