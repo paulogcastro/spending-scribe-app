@@ -118,7 +118,8 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
 
   return (
     <Dialog open={editor !== null} onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      {/* Sem foco automático: o teclado só abre quando a pessoa toca em um campo */}
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" onOpenAutoFocus={event => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{editor?.id ? 'Editar despesa' : 'Nova despesa'}</DialogTitle>
           <DialogDescription>
@@ -163,7 +164,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
             {nature === 'avulso' && (
               <div className="form-wide space-y-2">
                 <Label htmlFor="cycle-expense-amount">Valor</Label>
-                <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} aria-invalid={Boolean(errors.amount)} autoFocus />
+                <CurrencyInput className="h-11" id="cycle-expense-amount" value={editor.input.amount} onChange={amount => change({ amount })} aria-invalid={Boolean(errors.amount)} />
                 {errors.amount && <p role="alert" className="text-xs text-destructive">{errors.amount}</p>}
               </div>
             )}
@@ -176,7 +177,6 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 placeholder="Ex.: Supermercado, Notebook, Internet"
                 value={editor.input.description}
                 onChange={event => change({ description: event.target.value })}
-                autoFocus={nature !== 'avulso'}
               />
             </div>
 
