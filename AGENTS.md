@@ -1,18 +1,42 @@
-# Architecture
-- Keep financial data in the existing browser storage for this local-only workflow; backups must include all months and merchant category preferences without introducing a hosted service.
-- Centralize spending pace calculations and backup validation in pure library functions so financial rules can be tested independently of presentation.
-- Use semantic color tokens and shared goal indicators across financial sections for consistent theming and budget status.
-- Store cycle metadata and selected cycle in a separate versioned local key; never migrate, delete, or reinterpret legacy monthly records automatically.
-- Represent cycles as local civil-date half-open intervals and centralize date navigation and storage validation in pure functions to avoid timezone shifts and overlapping boundaries.
-- Until financial modules are explicitly restructured, bridge cycle selection to its start calendar month and label those records as monthly; existing finance rules, imports and copying remain monthly.
-- Derive displayed monthly and cycle periods with financialPeriods; never compare cycle investment goals to monthly actuals or subtract them from monthly results, because the civil-date intervals differ.
-- Store per-cycle planning (salary, extra incomes, investment base goal, budget distribution) in its own versioned local key indexed by cycleId, with all formulas centralized in pure library functions; legacy MonthlyData stays untouched.
-- Keep the independent expense domain's schemas, inferred types, reference validation and storage access in expenseDomain; occurrences are indexed by cycle, with one budget group and separate nature/category/payment IDs, so legacy records remain untouched.
-- Manual expense and catalog mutations stay in expenseDomain, with useExpenseDomain owning validated persistence and CycleExpenses keyed by the selected cycle; occurrence dates do not choose or restrict cycle membership, preventing accidental reassignment and mixed-cycle edits.
-- Backups v3 include the independent expense domain alongside all previous data; validate before writes and rollback on failure, while v1/v2 restore only their included domains to preserve newer data.
-- Keep commitment generation, schedule progress and corrections in expenseDomain; optional cycle-effective definition snapshots preserve unvisited history and backup v3 compatibility, while future projections remain unpersisted and edits start after the current cycle to protect materialized occurrences.
-- Keep cycle expenses and planning in primary navigation and monthly modules behind the secondary menu; presentation changes must not alter monthly calculations, cycle persistence or backup structure.
-- Share one expense-domain hook at the page level and materialize commitments there so both cycle tabs and the always-visible overview read live identical occurrences; compute civil-day pace and reserve-based balances in cycleOverview without monthly actuals or future projections.
-- Own the cycle expense editor at page level and reuse CycleExpenseDialog for global and per-group actions; create Car/Home commitments through addCommitment, while keeping manual edits group-locked and commitment management in its existing flow to preserve domain constraints.
+# DinDin Flow — Regras do Projeto e Arquitetura
 
-- Scope cycle presentation to semantic theme tokens, shared controls, cycle-tabs and finance-form patterns; keep financial mutation handlers and domain libraries unchanged during visual redesigns.
+## Comunicação e Fluxo de Trabalho
+- **Idioma:** toda comunicação com o usuário, textos de interface, mensagens de erro e documentação devem ser em **português (pt-BR)**, explicados de forma clara para visão de produto (PO / Analista de Requisitos).
+- **Alinhamento antes de PRs:** conversar e alinhar decisões de regra de negócio/UX com o usuário antes de abrir novos Pull Requests, salvo quando o usuário pedir explicitamente para subir o PR.
+- **Validação obrigatória:** antes de commitar/abrir PR, executar `npx tsc --noEmit`, `npx eslint` nos arquivos alterados/criados, os testes unitários relevantes (`npx tsx --test src/lib/*.test.ts`) e `npm run build`.
+- **Linter preexistente:** existem erros/avisos preexistentes de ESLint em arquivos gerados pelo shadcn/legado (`src/components/ui/command.tsx`, `src/components/ui/textarea.tsx`, `tailwind.config.ts`, `src/components/SummaryPanel.tsx`). Sempre escopar `npx eslint` aos arquivos modificados.
+
+## Regras de Produto e Domínio Financeiro
+- **Propósito do app:** o DinDin Flow é uma ferramenta de **planejamento e acompanhamento de orçamento por ciclos**, não um sistema de conciliação bancária. O pagamento da fatura do cartão não deve duplicar compras já registradas.
+- **Ciclos financeiros configuráveis (dia 1 a 28, padrão 4):**
+  - Representar ciclos como intervalos meio-abertos de **data civil local** (`[startDate, endDate)`), sem conversões UTC via `toISOString().split('T')[0]`.
+  - O usuário escolhe o dia de abertura (`startDay`, 1–28) no passo 1 do Onboarding ou em **Configurações → Ciclo financeiro**.
+  - Mudanças de `startDay` devem usar a migração atômica (`applyCycleStartDayChange` em `src/lib/cycleStartDayMigration.ts`) com validação prévia, preservação de planejamento/histórico e rollback em falha. Nunca disparar `setState` antes de `window.location.reload()` após migrar chaves no `localStorage`, para evitar que hooks com estado antigo sobrescrevam a migração.
+  - A data da compra **não** escolhe nem restringe o ciclo ao qual uma despesa pertence; o usuário decide a qual ciclo a despesa pertence.
+- **Salário único do ciclo e rendas extras:**
+  - Na aba **Planejamento**, o usuário informa um único **Salário do ciclo** (que sincroniza internamente `plannedSalary` e `receivedSalary` por compatibilidade com backups) e cadastra **Rendas extras** (com descrição, valor e data civil opcional de recebimento) via modal dedicado.
+  - Em `computeCycleOverview`, o saldo disponível usa `receivedSalary > 0 ? receivedSalary : plannedSalary` + rendas extras, para que ciclos novos copiados do ciclo anterior não fiquem negativos antes do dia do pagamento.
+  - Rendas extras aumentam o saldo/caixa livre do ciclo e **não** aumentam o limite principal de despesas (`mainExpenseGoal = plannedSalary - investmentBaseGoal`).
+  - Os 3 cards de **Planejamento** (*Renda do ciclo*, *Meta de investimento* e *Distribuição do orçamento*) usam rascunho local com botões explícitos **Salvar** / **Cancelar** e feedback via toast (sem texto "Alterações não salvas").
+- **Grupos orçamentários dinâmicos, naturezas e categorias:**
+  - Grupo orçamentário, natureza (`avulso`, `recorrente`, `parcelado`) e categoria são três dimensões independentes.
+  - O usuário pode criar, editar, reordenar, inativar ou excluir (se não usado) grupos em **Configurações**, e definir por checkboxes quais naturezas cada grupo aceita (`allowedNatures`, mínimo 1), bloqueando a remoção de tipos que já possuam lançamentos/compromissos no histórico.
+  - `Gastos diários` (`diarias`) é o grupo residual obrigatório e alimenta o ritmo diário/semanal.
+- **Recorrências, parcelamentos e antecipação:**
+  - Manter geração idempotente, progresso de parcelas, edições futuras, antecipação/quitação (`anticipateInstallment`) e edição do total de parcelas (`updateCommitmentFromCycle`) em funções puras em `src/lib/expenseDomain.ts`.
+  - Projeções futuras nunca são persistidas nem somadas ao realizado do ciclo atual.
+  - Edições no total de parcelas preservam ciclos anteriores intactos (criando revisão a partir do ciclo editado quando há ocorrência anterior).
+  - No modal **Nova despesa** (`CycleExpenseDialog`), despesas parceladas exibem ambos os campos editáveis e sincronizados bidirecionalmente (**Valor total da compra** ↔ **Valor da parcela**).
+
+## Regras de UX/UI e Entrada de Dados
+- **Máscara de moeda (`CurrencyInput`):** todos os campos de valor monetário devem usar máscara automática `0,00` estilo app bancário (`inputMode="numeric"`), sem exigir digitação manual de vírgula/centavos e sem arredondar o valor digitado pelo usuário.
+- **Campos numéricos inteiros (parcelas / dia de vencimento):** usar `type="text" inputMode="numeric"` com estado de texto para permitir apagar e digitar livremente sem travar no `0` ou no mínimo.
+- **Design System:** usar exclusivamente tokens semânticos de tema (`bg-card`, `text-primary`, `border-border`, `text-success`, `text-warning`, `text-destructive`, `text-investment`, etc.), respeitando modo claro e escuro e responsividade mobile (320px+) com barra inferior fixa no celular.
+- **PWA e Onboarding:** botão **Baixar / Baixar app** (`InstallAppButton`) só aparece quando o app não está em modo standalone; Onboarding + Tour Guiado (`GuidedTour`) só abrem automaticamente para contas novas sem dados significativos.
+
+## Persistência, Nuvem (Supabase) e Backups
+- **Arquitetura híbrida local + nuvem:** os hooks trabalham sobre chaves versionadas no `localStorage` (`spending-scribe-financial-cycles-v1`, `spending-scribe-cycle-planning-v1`, `spending-scribe-expense-domain-v1`) e o `useCloudAuth` sincroniza automaticamente com o Supabase (`public.user_finance_data` com RLS) quando configurado via `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. Sem `.env.local`, o app funciona 100% local.
+- **Início limpo para novas contas:** novas contas autenticadas (e-mail ou Google) iniciam zeradas e limpam dados locais de sessões anteriores (`clearLocalFinanceSession`).
+- **Privacidade (LGPD):** recursos futuros administrativos nunca devem expor lançamentos, saldos ou renda dos usuários.
+- **Cálculos puros:** toda regra matemática financeira vive em funções puras em `src/lib/*`, testáveis com `node:test` (`npx tsx --test`) sem depender de navegador.
+- **Backups v1/v2/v3:** validar via Zod/parsers antes de gravar, com rollback em falha; v1/v2 restauram apenas seus domínios sem apagar dados mais novos. Nunca migrar, apagar ou reinterpretar registros mensais legados automaticamente.
