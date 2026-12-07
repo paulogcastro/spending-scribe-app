@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { ArrowDown, ArrowUp, CalendarRange, HelpCircle, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { useExpenseDomain } from '@/hooks/useExpenseDomain';
@@ -43,6 +45,11 @@ const natureLabels = {
   parcelado: 'Parcelado',
 } as const;
 
+type PendingDeleteTarget =
+  | { kind: 'budgetGroups'; id: string; name: string }
+  | { kind: 'categories'; id: string; name: string }
+  | { kind: 'paymentMethods'; id: string; name: string };
+
 export function SettingsSection({
   domain,
   planningPlans,
@@ -51,6 +58,7 @@ export function SettingsSection({
   exportBackup,
   restoreBackup,
   onOpenOnboarding,
+  onDirtyChange,
 }: {
   domain: ReturnType<typeof useExpenseDomain>;
   planningPlans: Record<string, { distribution: Record<string, number> }>;
@@ -59,9 +67,11 @@ export function SettingsSection({
   exportBackup: () => FinanceBackup;
   restoreBackup: (backup: FinanceBackup, options?: { allowCorruptedOverwrite?: boolean }) => { legacy: boolean };
   onOpenOnboarding?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [subTab, setSubTab] = useState<'groups' | 'categories' | 'paymentMethods' | 'backup'>('groups');
   const [cycleDayDraft, setCycleDayDraft] = useState(cycleStartDay);
+  const [confirmCycleDayOpen, setConfirmCycleDayOpen] = useState(false);
 
   useEffect(() => {
     setCycleDayDraft(cycleStartDay);
@@ -69,6 +79,10 @@ export function SettingsSection({
 
   const cyclePreviewLabel = financialPeriods(getFinancialCycle(new Date(), cycleDayDraft).id).cycle.label;
   const cycleDayDirty = cycleDayDraft !== cycleStartDay;
+
+  useEffect(() => {
+    onDirtyChange?.(cycleDayDirty);
+  }, [cycleDayDirty, onDirtyChange]);
 
   const [groupDraft, setGroupDraft] = useState<{
     id?: string;
@@ -80,11 +94,14 @@ export function SettingsSection({
   } | null>(null);
 
   const [catalogDraft, setCatalogDraft] = useState<{
+    kind: 'categories' | 'paymentMethods';
     id?: string;
     name: string;
     active: boolean;
     type: PaymentMethod['type'];
   } | null>(null);
+
+  const [pendingDelete, setPendingDelete] = useState<PendingDeleteTarget | null>(null);
 
   const allGroups = getOrderedBudgetGroups(domain.state, true);
   const editableGroups = allGroups.filter(g => !g.isResidual && g.id !== 'diarias');
@@ -95,8 +112,17 @@ export function SettingsSection({
     if (target < 0 || target >= editableGroups.length) return;
     const ids = editableGroups.map(g => g.id);
     [ids[index], ids[target]] = [ids[target], ids[index]];
-    domain.mutate(state => reorderBudgetGroups(state, ids));
+    if (domain.mutate(state => reorderBudgetGroups(state, ids))) {
+      toast.success('Ordem dos grupos atualizada.');
+    }
   };
+
+  const selectedIconOption = groupIconOptions.find(opt => opt.value === groupDraft?.icon);
+  const SelectedGroupIcon = selectedIconOption?.icon ?? getGroupIcon(groupDraft?.icon ?? 'package');
+  const selectedColorOption = groupColorOptions.find(opt => opt.value === groupDraft?.color);
+  const editingGroupUsed = groupDraft?.id
+    ? isCatalogRecordUsed(domain.state, 'budgetGroups', groupDraft.id, planningPlans)
+    : false;
 
   return (
     <section aria-label="Configurações" className="space-y-4">
@@ -111,7 +137,7 @@ export function SettingsSection({
           </div>
         </div>
         {onOpenOnboarding && (
-          <Button type="button" variant="outline" size="sm" onClick={onOpenOnboarding}>
+          <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={onOpenOnboarding}>
             <HelpCircle className="mr-1.5 h-4 w-4" />
             Como funciona
           </Button>
@@ -131,13 +157,13 @@ export function SettingsSection({
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
               <CalendarRange className="h-4 w-4 text-primary" />
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <h3 className="text-sm font-bold">Ciclo financeiro</h3>
               <p className="text-xs text-muted-foreground">
                 Escolha o dia de abertura do seu ciclo (1 a 28). Prévia atual:{' '}
                 <strong className="text-foreground">{cyclePreviewLabel}</strong>
               </p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Ao alterar o dia, os ciclos já cadastrados são ajustados automaticamente sem perder lançamentos.
               </p>
             </div>
@@ -149,7 +175,7 @@ export function SettingsSection({
               onValueChange={val => setCycleDayDraft(Number(val))}
               disabled={domain.readOnly}
             >
-              <SelectTrigger aria-label="Dia de abertura do ciclo" className="h-9 w-28 text-xs">
+              <SelectTrigger aria-label="Dia de abertura do ciclo" className="h-11 w-28 text-xs sm:h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -163,11 +189,10 @@ export function SettingsSection({
 
             <Button
               type="button"
-              size="sm"
               variant={cycleDayDirty ? 'default' : 'outline'}
               disabled={domain.readOnly || !cycleDayDirty}
-              onClick={() => onChangeCycleStartDay(cycleDayDraft)}
-              className="h-9 gap-1.5"
+              onClick={() => setConfirmCycleDayOpen(true)}
+              className="h-11 gap-1.5 px-3 sm:h-9"
             >
               <Save className="h-3.5 w-3.5" />
               Salvar dia
@@ -178,24 +203,20 @@ export function SettingsSection({
 
       <Tabs
         value={subTab}
-        onValueChange={v => {
-          setSubTab(v as typeof subTab);
-          setGroupDraft(null);
-          setCatalogDraft(null);
-        }}
+        onValueChange={v => setSubTab(v as typeof subTab)}
         className="space-y-4"
       >
         <TabsList className="grid h-auto w-full max-w-lg grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1 shadow-card sm:grid-cols-4">
-          <TabsTrigger value="groups" className="rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70">
+          <TabsTrigger value="groups" className="min-h-11 rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70 sm:min-h-9">
             Grupos
           </TabsTrigger>
-          <TabsTrigger value="categories" className="rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70">
+          <TabsTrigger value="categories" className="min-h-11 rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70 sm:min-h-9">
             Categorias
           </TabsTrigger>
-          <TabsTrigger value="paymentMethods" className="rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70">
+          <TabsTrigger value="paymentMethods" className="min-h-11 rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70 sm:min-h-9">
             Pagamentos
           </TabsTrigger>
-          <TabsTrigger value="backup" className="rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70">
+          <TabsTrigger value="backup" className="min-h-11 rounded-xl py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:bg-secondary/70 sm:min-h-9">
             Backup
           </TabsTrigger>
         </TabsList>
@@ -211,7 +232,7 @@ export function SettingsSection({
                 </p>
               </div>
               <Button
-                size="sm"
+                className="h-11 sm:h-9"
                 disabled={domain.readOnly}
                 onClick={() =>
                   setGroupDraft({
@@ -228,107 +249,10 @@ export function SettingsSection({
               </Button>
             </div>
 
-            {groupDraft && (
-              <form
-                className="space-y-4 rounded-xl border border-border bg-secondary/40 p-4"
-                onSubmit={event => {
-                  event.preventDefault();
-                  if (domain.mutate(state => saveBudgetGroup(state, groupDraft))) setGroupDraft(null);
-                }}
-              >
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="group-name">Nome do grupo</Label>
-                    <Input
-                      id="group-name"
-                      required
-                      placeholder="Ex: Pet, Educação, Lazer"
-                      value={groupDraft.name}
-                      onChange={e => setGroupDraft({ ...groupDraft, name: e.target.value })}
-                      autoFocus
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="group-icon">Ícone</Label>
-                    <Select value={groupDraft.icon} onValueChange={icon => setGroupDraft({ ...groupDraft, icon })}>
-                      <SelectTrigger id="group-icon">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {groupIconOptions.map(opt => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="group-color">Cor do card</Label>
-                    <Select
-                      value={groupDraft.color}
-                      onValueChange={color => setGroupDraft({ ...groupDraft, color: color as BudgetGroupRecord['color'] })}
-                    >
-                      <SelectTrigger id="group-color">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {groupColorOptions.map(opt => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Tipos de gasto aceitos neste grupo</Label>
-                  <div className="flex flex-wrap gap-3">
-                    {(['avulso', 'recorrente', 'parcelado'] as const).map(natureKey => {
-                      const checked = groupDraft.allowedNatures.includes(natureKey);
-                      const isOnlyOne = checked && groupDraft.allowedNatures.length === 1;
-                      return (
-                        <label
-                          key={natureKey}
-                          className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition-colors hover:bg-secondary/50"
-                        >
-                          <Checkbox
-                            checked={checked}
-                            disabled={isOnlyOne}
-                            onCheckedChange={next => {
-                              const shouldAdd = next === true;
-                              const updated = shouldAdd
-                                ? [...groupDraft.allowedNatures, natureKey]
-                                : groupDraft.allowedNatures.filter(n => n !== natureKey);
-                              if (updated.length > 0) {
-                                setGroupDraft({ ...groupDraft, allowedNatures: updated });
-                              }
-                            }}
-                          />
-                          <span>{natureLabels[natureKey]}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Selecione pelo menos 1 tipo. O botão + Adicionar do grupo abrirá os campos conforme essa escolha.
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <Button type="submit" size="sm" disabled={domain.readOnly}>Salvar grupo</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setGroupDraft(null)}>Cancelar</Button>
-                </div>
-              </form>
-            )}
-
             <ul className="divide-y divide-border">
               {editableGroups.map((group, index) => {
                 const Icon = getGroupIcon(group.icon);
                 const styles = getGroupColorStyles(group.color);
-                const used = isCatalogRecordUsed(domain.state, 'budgetGroups', group.id, planningPlans);
                 return (
                   <li key={group.id} className={`flex flex-wrap items-center justify-between gap-3 py-3.5 ${group.active ? '' : 'opacity-60'}`}>
                     <div className="flex min-w-0 items-center gap-3">
@@ -347,29 +271,29 @@ export function SettingsSection({
                       <Button
                         variant="outline"
                         size="icon"
-                        className="h-9 w-9"
+                        className="h-11 w-11 sm:h-9 sm:w-9"
                         disabled={domain.readOnly || index === 0}
                         aria-label={`Subir ${group.name}`}
                         title="Subir na ordem"
                         onClick={() => moveGroup(index, -1)}
                       >
-                        <ArrowUp className="h-3.5 w-3.5" />
+                        <ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                       </Button>
                       <Button
                         variant="outline"
                         size="icon"
-                        className="h-9 w-9"
+                        className="h-11 w-11 sm:h-9 sm:w-9"
                         disabled={domain.readOnly || index === editableGroups.length - 1}
                         aria-label={`Descer ${group.name}`}
                         title="Descer na ordem"
                         onClick={() => moveGroup(index, 1)}
                       >
-                        <ArrowDown className="h-3.5 w-3.5" />
+                        <ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9"
+                        className="h-11 w-11 sm:h-9 sm:w-9"
                         disabled={domain.readOnly}
                         aria-label={`Editar ${group.name}`}
                         title={`Editar ${group.name}`}
@@ -386,25 +310,18 @@ export function SettingsSection({
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9"
-                        disabled={domain.readOnly || used}
-                        aria-label={`Excluir ${group.name}`}
-                        title={used ? 'Já utilizado no histórico; use inativar' : `Excluir ${group.name}`}
-                        onClick={() => domain.mutate(state => deleteUnusedCatalogRecord(state, 'budgetGroups', group.id, planningPlans))}
-                      >
-                        <Trash2 className={`h-4 w-4 ${used ? 'text-muted-foreground/40' : 'text-destructive'}`} />
-                      </Button>
-                      <Switch
-                        checked={group.active}
-                        aria-label={`Ativar ${group.name}`}
-                        disabled={domain.readOnly}
-                        onCheckedChange={active =>
-                          domain.mutate(state => saveBudgetGroup(state, { id: group.id, name: group.name, icon: group.icon, color: group.color, active }))
-                        }
-                      />
+                      <div className="flex min-h-11 items-center pl-1 sm:min-h-9">
+                        <Switch
+                          checked={group.active}
+                          aria-label={`Ativar ${group.name}`}
+                          disabled={domain.readOnly}
+                          onCheckedChange={active => {
+                            if (domain.mutate(state => saveBudgetGroup(state, { id: group.id, name: group.name, icon: group.icon, color: group.color, active }))) {
+                              toast.success(active ? `Grupo "${group.name}" ativado.` : `Grupo "${group.name}" inativado.`);
+                            }
+                          }}
+                        />
+                      </div>
                     </div>
                   </li>
                 );
@@ -412,22 +329,22 @@ export function SettingsSection({
             </ul>
 
             {residualGroup && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-xs">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-destructive/15 text-destructive">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                     {(() => {
                       const ResidualIcon = getGroupIcon(residualGroup.icon);
                       return <ResidualIcon className="h-4 w-4" />;
                     })()}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-foreground">{residualGroup.name}</span>
-                      <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-semibold text-destructive">
+                      <span className="whitespace-nowrap rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
                         Obrigatório · Residual
                       </span>
                     </div>
-                    <p className="text-muted-foreground">Absorve automaticamente o restante do limite e alimenta o ritmo diário.</p>
+                    <p className="mt-0.5 text-muted-foreground">Absorve automaticamente o restante do limite e alimenta o ritmo diário.</p>
                   </div>
                 </div>
                 <span className="font-medium text-muted-foreground">Sempre por último</span>
@@ -438,12 +355,17 @@ export function SettingsSection({
 
         {/* Sub-abas 2 e 3: Categorias e Pagamentos */}
         {(['categories', 'paymentMethods'] as const).map(key => {
-          const records = Object.values(key === 'paymentMethods' ? domain.state.paymentMethods : domain.state.categories).map(record => ({
-            id: record.id,
-            name: record.name,
-            active: record.active,
-            type: key === 'paymentMethods' ? domain.state.paymentMethods[record.id]?.type : undefined,
-          }));
+          const records = Object.values(key === 'paymentMethods' ? domain.state.paymentMethods : domain.state.categories)
+            .map(record => ({
+              id: record.id,
+              name: record.name,
+              active: record.active,
+              type: key === 'paymentMethods' ? domain.state.paymentMethods[record.id]?.type : undefined,
+            }))
+            .sort((a, b) => {
+              if (a.active !== b.active) return a.active ? -1 : 1;
+              return a.name.localeCompare(b.name, 'pt-BR');
+            });
 
           return (
             <TabsContent key={key} value={key}>
@@ -458,96 +380,69 @@ export function SettingsSection({
                     </p>
                   </div>
                   <Button
-                    size="sm"
+                    className="h-11 sm:h-9"
                     disabled={domain.readOnly}
-                    onClick={() => setCatalogDraft({ name: '', active: true, type: 'cartao_credito' })}
+                    onClick={() => setCatalogDraft({ kind: key, name: '', active: true, type: 'cartao_credito' })}
                   >
                     <Plus className="mr-1.5 h-4 w-4" />
                     {key === 'categories' ? 'Nova categoria' : 'Nova forma'}
                   </Button>
                 </div>
 
-                {catalogDraft && (
-                  <form
-                    className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4"
-                    onSubmit={event => {
-                      event.preventDefault();
-                      if (domain.mutate(state => saveExpenseCatalogRecord(state, key, catalogDraft))) setCatalogDraft(null);
-                    }}
-                  >
-                    <div>
-                      <Label htmlFor="settings-catalog-name">Nome</Label>
-                      <Input
-                        id="settings-catalog-name"
-                        value={catalogDraft.name}
-                        onChange={e => setCatalogDraft({ ...catalogDraft, name: e.target.value })}
-                        required
-                        autoFocus
-                      />
-                    </div>
-                    {key === 'paymentMethods' && (
-                      <div>
-                        <Label htmlFor="settings-payment-type">Tipo de pagamento</Label>
-                        <Select
-                          value={catalogDraft.type}
-                          onValueChange={type => setCatalogDraft({ ...catalogDraft, type: type as PaymentMethod['type'] })}
-                        >
-                          <SelectTrigger id="settings-payment-type">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(paymentTypes).map(([value, label]) => (
-                              <SelectItem key={value} value={value}>{label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )}
-                    <div className="flex gap-2">
-                      <Button type="submit" size="sm" disabled={domain.readOnly}>Salvar</Button>
-                      <Button type="button" size="sm" variant="outline" onClick={() => setCatalogDraft(null)}>Cancelar</Button>
-                    </div>
-                  </form>
-                )}
-
                 <div className="divide-y divide-border">
                   {records.map(record => {
                     const used = isCatalogRecordUsed(domain.state, key, record.id);
+                    const isInvestmentCategory = record.id === 'category-investimento';
                     return (
-                      <div key={record.id} className={`flex items-center gap-2 py-3 ${record.active ? '' : 'opacity-60'}`}>
+                      <div key={record.id} className={`flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${record.active ? '' : 'opacity-60'}`}>
                         <div className="min-w-0 flex-1">
                           <p className="break-words text-sm font-medium">{record.name}</p>
                           <p className="text-xs text-muted-foreground">
                             {record.active ? 'Ativo' : 'Inativo'}
-                            {record.type ? ` · ${paymentTypes[record.type]}` : ''}
+                            {record.type && record.type !== 'outros' ? ` · ${paymentTypes[record.type]}` : ''}
+                            {isInvestmentCategory
+                              ? ' · Obrigatória para investimentos'
+                              : used
+                                ? ' · Em uso no histórico'
+                                : ''}
                           </p>
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Editar ${record.name}`}
-                          title={`Editar ${record.name}`}
-                          disabled={domain.readOnly}
-                          onClick={() => setCatalogDraft({ id: record.id, name: record.name, active: record.active, type: record.type ?? 'cartao_credito' })}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Excluir ${record.name}`}
-                          title={used ? 'Já utilizado no histórico; use inativar' : `Excluir ${record.name}`}
-                          disabled={domain.readOnly || used}
-                          onClick={() => domain.mutate(state => deleteUnusedCatalogRecord(state, key, record.id))}
-                        >
-                          <Trash2 className={`h-4 w-4 ${used ? 'text-muted-foreground/40' : 'text-destructive'}`} />
-                        </Button>
-                        <Switch
-                          checked={record.active}
-                          aria-label={`Ativar ${record.name}`}
-                          disabled={domain.readOnly || record.id === 'category-investimento'}
-                          onCheckedChange={active => domain.mutate(state => saveExpenseCatalogRecord(state, key, { ...record, active }))}
-                        />
+                        <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-11 w-11 sm:h-9 sm:w-9"
+                            aria-label={`Editar ${record.name}`}
+                            title={`Editar ${record.name}`}
+                            disabled={domain.readOnly}
+                            onClick={() => setCatalogDraft({ kind: key, id: record.id, name: record.name, active: record.active, type: record.type ?? 'cartao_credito' })}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-11 w-11 sm:h-9 sm:w-9"
+                            aria-label={`Excluir ${record.name}`}
+                            title={used ? 'Em uso no histórico; use inativar' : `Excluir ${record.name}`}
+                            disabled={domain.readOnly || used}
+                            onClick={() => setPendingDelete({ kind: key, id: record.id, name: record.name })}
+                          >
+                            <Trash2 className={`h-4 w-4 ${used ? 'text-muted-foreground/40' : 'text-destructive'}`} />
+                          </Button>
+                          <div className="flex min-h-11 items-center pl-1 sm:min-h-9">
+                            <Switch
+                              checked={record.active}
+                              aria-label={`Ativar ${record.name}`}
+                              disabled={domain.readOnly || isInvestmentCategory}
+                              onCheckedChange={active => {
+                                if (domain.mutate(state => saveExpenseCatalogRecord(state, key, { ...record, active }))) {
+                                  toast.success(active ? `"${record.name}" ativado.` : `"${record.name}" inativado.`);
+                                }
+                              }}
+                            />
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
@@ -563,7 +458,7 @@ export function SettingsSection({
             <div>
               <h3 className="text-sm font-bold">Exportar e restaurar dados</h3>
               <p className="text-xs text-muted-foreground">
-                Baixe uma cópia completa em JSON para portabilidade ou restaure um arquivo de backup anterior (v1, v2 ou v3).
+                Baixe uma cópia de segurança com todos os seus ciclos, metas e lançamentos ou restaure um arquivo salvo anteriormente.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -572,6 +467,305 @@ export function SettingsSection({
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Modal: Confirmar alteração do dia de abertura do ciclo (F1 / DEC-011) */}
+      <Dialog open={confirmCycleDayOpen} onOpenChange={setConfirmCycleDayOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Alterar início do ciclo financeiro?</DialogTitle>
+            <DialogDescription>
+              Seu ciclo passará a abrir no <strong>Dia {cycleDayDraft}</strong> (atualmente Dia {cycleStartDay}). Prévia: <strong>{cyclePreviewLabel}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <p className="rounded-xl border border-border bg-secondary/40 p-3 text-xs text-muted-foreground">
+            Seus planejamentos, lançamentos, recorrências e parcelamentos serão ajustados para as novas datas sem perda de histórico. A página será recarregada ao confirmar.
+          </p>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setConfirmCycleDayOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              className="h-11 sm:h-10"
+              disabled={domain.readOnly}
+              onClick={() => {
+                setConfirmCycleDayOpen(false);
+                onChangeCycleStartDay(cycleDayDraft);
+              }}
+            >
+              Confirmar e aplicar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Criar / Editar Grupo Orçamentário (F7, F8, F9, F17, F18) */}
+      <Dialog open={groupDraft !== null} onOpenChange={open => { if (!open) setGroupDraft(null); }}>
+        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto p-4 sm:p-6" onOpenAutoFocus={e => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle>{groupDraft?.id ? 'Editar grupo' : 'Novo grupo'}</DialogTitle>
+            <DialogDescription>
+              Defina o nome, aparência e os tipos de despesa aceitos neste grupo.
+            </DialogDescription>
+          </DialogHeader>
+          {groupDraft && (
+            <form
+              className="space-y-4"
+              onSubmit={event => {
+                event.preventDefault();
+                const isEdit = Boolean(groupDraft.id);
+                if (domain.mutate(state => saveBudgetGroup(state, groupDraft))) {
+                  toast.success(isEdit ? 'Grupo atualizado.' : 'Grupo criado.');
+                  setGroupDraft(null);
+                }
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="group-name">Nome do grupo</Label>
+                <Input
+                  id="group-name"
+                  required
+                  className="h-11"
+                  placeholder="Ex: Pet, Educação, Lazer"
+                  value={groupDraft.name}
+                  onChange={e => setGroupDraft({ ...groupDraft, name: e.target.value })}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="group-icon">Ícone</Label>
+                  <Select value={groupDraft.icon} onValueChange={icon => setGroupDraft({ ...groupDraft, icon })}>
+                    <SelectTrigger id="group-icon" aria-label="Ícone" className="h-11">
+                      <SelectValue>
+                        <span className="flex items-center gap-2">
+                          <SelectedGroupIcon className="h-4 w-4 shrink-0" />
+                          <span>{selectedIconOption?.label ?? 'Selecionar'}</span>
+                        </span>
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {groupIconOptions.map(opt => {
+                        const OptIcon = opt.icon;
+                        return (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            <span className="flex items-center gap-2">
+                              <OptIcon className="h-4 w-4 shrink-0" />
+                              <span>{opt.label}</span>
+                            </span>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="group-color">Cor do card</Label>
+                  <Select
+                    value={groupDraft.color}
+                    onValueChange={color => setGroupDraft({ ...groupDraft, color: color as BudgetGroupRecord['color'] })}
+                  >
+                    <SelectTrigger id="group-color" aria-label="Cor do card" className="h-11">
+                      <SelectValue>
+                        <span className="flex items-center gap-2">
+                          <span className={`h-3 w-3 shrink-0 rounded-full ${selectedColorOption?.dotClass ?? 'bg-primary'}`} />
+                          <span>{selectedColorOption?.label ?? 'Selecionar'}</span>
+                        </span>
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {groupColorOptions.map(opt => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          <span className="flex items-center gap-2">
+                            <span className={`h-3 w-3 shrink-0 rounded-full ${opt.dotClass}`} />
+                            <span>{opt.label}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Tipos de gasto aceitos neste grupo</Label>
+                <div className="flex flex-wrap gap-2">
+                  {(['avulso', 'recorrente', 'parcelado'] as const).map(natureKey => {
+                    const checked = groupDraft.allowedNatures.includes(natureKey);
+                    const isOnlyOne = checked && groupDraft.allowedNatures.length === 1;
+                    return (
+                      <label
+                        key={natureKey}
+                        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium transition-colors hover:bg-secondary/50 sm:min-h-9"
+                      >
+                        <Checkbox
+                          aria-label={natureLabels[natureKey]}
+                          checked={checked}
+                          disabled={isOnlyOne}
+                          onCheckedChange={next => {
+                            const shouldAdd = next === true;
+                            const updated = shouldAdd
+                              ? [...groupDraft.allowedNatures, natureKey]
+                              : groupDraft.allowedNatures.filter(n => n !== natureKey);
+                            if (updated.length > 0) {
+                              setGroupDraft({ ...groupDraft, allowedNatures: updated });
+                            }
+                          }}
+                        />
+                        <span>{natureLabels[natureKey]}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Selecione pelo menos 1 tipo. O botão + Adicionar do grupo abrirá os campos conforme essa escolha.
+                </p>
+              </div>
+
+              {groupDraft.id && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 px-3 py-2.5 text-xs">
+                  <span className="text-muted-foreground">
+                    {editingGroupUsed
+                      ? 'Grupo já utilizado no histórico; use inativar na lista para preservá-lo.'
+                      : 'Este grupo não possui lançamentos nem metas vinculados.'}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-10 gap-1.5 text-destructive hover:text-destructive"
+                    disabled={domain.readOnly || editingGroupUsed}
+                    onClick={() => {
+                      const target = { kind: 'budgetGroups' as const, id: groupDraft.id!, name: groupDraft.name };
+                      setGroupDraft(null);
+                      setPendingDelete(target);
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Excluir grupo
+                  </Button>
+                </div>
+              )}
+
+              <DialogFooter className="gap-2 sm:space-x-0">
+                <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setGroupDraft(null)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" className="h-11 sm:h-10" disabled={domain.readOnly}>
+                  Salvar grupo
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Criar / Editar Categoria ou Forma de Pagamento (F7, F5) */}
+      <Dialog open={catalogDraft !== null} onOpenChange={open => { if (!open) setCatalogDraft(null); }}>
+        <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto p-4 sm:p-6" onOpenAutoFocus={e => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle>
+              {catalogDraft?.id
+                ? catalogDraft.kind === 'categories' ? 'Editar categoria' : 'Editar forma de pagamento'
+                : catalogDraft?.kind === 'categories' ? 'Nova categoria' : 'Nova forma de pagamento'}
+            </DialogTitle>
+            <DialogDescription>
+              {catalogDraft?.kind === 'categories'
+                ? 'Escolha um nome claro para organizar seus gastos.'
+                : 'Informe o nome e o tipo para facilitar o filtro nos relatórios.'}
+            </DialogDescription>
+          </DialogHeader>
+          {catalogDraft && (
+            <form
+              className="space-y-4"
+              onSubmit={event => {
+                event.preventDefault();
+                const isEdit = Boolean(catalogDraft.id);
+                const label = catalogDraft.kind === 'categories' ? 'Categoria' : 'Forma de pagamento';
+                if (domain.mutate(state => saveExpenseCatalogRecord(state, catalogDraft.kind, catalogDraft))) {
+                  toast.success(isEdit ? `${label} atualizada.` : `${label} criada.`);
+                  setCatalogDraft(null);
+                }
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="settings-catalog-name">Nome</Label>
+                <Input
+                  id="settings-catalog-name"
+                  className="h-11"
+                  value={catalogDraft.name}
+                  onChange={e => setCatalogDraft({ ...catalogDraft, name: e.target.value })}
+                  required
+                />
+              </div>
+              {catalogDraft.kind === 'paymentMethods' && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="settings-payment-type">Tipo de pagamento</Label>
+                  <Select
+                    value={catalogDraft.type}
+                    onValueChange={type => setCatalogDraft({ ...catalogDraft, type: type as PaymentMethod['type'] })}
+                  >
+                    <SelectTrigger id="settings-payment-type" aria-label="Tipo de pagamento" className="h-11">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(paymentTypes).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <DialogFooter className="gap-2 sm:space-x-0">
+                <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setCatalogDraft(null)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" className="h-11 sm:h-10" disabled={domain.readOnly}>
+                  Salvar
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Confirmação explícita de exclusão (F3) */}
+      <Dialog open={pendingDelete !== null} onOpenChange={open => { if (!open) setPendingDelete(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Excluir &ldquo;{pendingDelete?.name}&rdquo;?</DialogTitle>
+            <DialogDescription>
+              Esta ação remove o registro permanentemente e não pode ser desfeita.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setPendingDelete(null)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="h-11 sm:h-10"
+              disabled={domain.readOnly}
+              onClick={() => {
+                if (!pendingDelete) return;
+                const target = pendingDelete;
+                const ok = domain.mutate(state =>
+                  target.kind === 'budgetGroups'
+                    ? deleteUnusedCatalogRecord(state, 'budgetGroups', target.id, planningPlans)
+                    : deleteUnusedCatalogRecord(state, target.kind, target.id)
+                );
+                if (ok) {
+                  toast.success(`"${target.name}" excluído.`);
+                  setPendingDelete(null);
+                }
+              }}
+            >
+              Excluir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

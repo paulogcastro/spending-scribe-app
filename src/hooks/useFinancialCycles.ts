@@ -10,6 +10,7 @@ import {
 } from '@/lib/financialCycles';
 import { applyCycleStartDayChange } from '@/lib/cycleStartDayMigration';
 import { markCloudPushPending } from '@/lib/cloudSync';
+import { setPostReloadNotice } from '@/lib/postReloadNotice';
 
 export function useFinancialCycles() {
   const [initial] = useState(() => {
@@ -53,7 +54,7 @@ export function useFinancialCycles() {
     } catch { toast.error('Não foi possível salvar o ciclo. A seleção anterior foi mantida.'); }
   };
 
-  const changeStartDay = (newStartDay: number): boolean => {
+  const changeStartDay = (newStartDay: number, options?: { returnToSettings?: boolean }): boolean => {
     if (initial.error) {
       toast.error('Não é possível alterar o dia do ciclo enquanto houver erro de leitura nos dados.');
       return false;
@@ -62,7 +63,10 @@ export function useFinancialCycles() {
     try {
       applyCycleStartDayChange(localStorage, newStartDay);
       markCloudPushPending();
-      toast.success(`Ciclo ajustado para iniciar todo dia ${newStartDay}.`);
+      setPostReloadNotice({
+        message: `Ciclo ajustado para iniciar todo dia ${newStartDay}.`,
+        tab: options?.returnToSettings ? 'settings' : undefined,
+      });
       // Recarrega imediatamente sem alterar o state em memória antes,
       // evitando que hooks ainda com chaves antigas sobrescrevam o localStorage migrado.
       window.location.reload();

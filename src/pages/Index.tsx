@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
 import { useFinancialCycles } from '@/hooks/useFinancialCycles';
 import { CycleSelector } from '@/components/CycleSelector';
 import { CyclePlanningSection } from '@/components/CyclePlanningSection';
@@ -33,6 +34,7 @@ import { OnboardingDialog, ONBOARDING_STORAGE_KEY } from '@/components/Onboardin
 import { GuidedTour, PENDING_TOUR_STORAGE_KEY } from '@/components/GuidedTour';
 import { useCloudAuth } from '@/hooks/useCloudAuth';
 import { hasMeaningfulLocalData, readLocalFinanceSnapshot } from '@/lib/cloudSync';
+import { consumePostReloadNotice } from '@/lib/postReloadNotice';
 import type { MonthlyData } from '@/types/finance';
 
 type MainTab = 'cycle-expenses' | 'planning' | 'settings';
@@ -50,11 +52,21 @@ const Index = () => {
     sessionStorage.removeItem(PENDING_TOUR_STORAGE_KEY);
     return true;
   });
-  const [activeTab, setActiveTab] = useState<MainTab>(() => (pendingTourFromOnboarding ? 'planning' : 'cycle-expenses'));
+  const [postReloadNotice] = useState(() => consumePostReloadNotice());
+  const [activeTab, setActiveTab] = useState<MainTab>(() =>
+    pendingTourFromOnboarding ? 'planning' : postReloadNotice?.tab ?? 'cycle-expenses'
+  );
   const [tourOpen, setTourOpen] = useState(pendingTourFromOnboarding);
   const [expenseEditor, setExpenseEditor] = useState<CycleExpenseEditor | null>(null);
   const [planningDirty, setPlanningDirty] = useState(false);
-  const [pendingPlanningLeave, setPendingPlanningLeave] = useState<(() => void) | null>(null);
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<{ source: 'planning' | 'settings'; action: () => void } | null>(null);
+
+  useEffect(() => {
+    if (postReloadNotice?.message) {
+      toast.success(postReloadNotice.message);
+    }
+  }, [postReloadNotice]);
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
     if (localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1') return false;
@@ -79,26 +91,32 @@ const Index = () => {
     mutateDomain(state => materializePendingCommitments(state, cycle.id, todayCycle));
   }, [mutateDomain, cycle.id, todayCycle, domain.state.recurringDefinitions, domain.state.installmentDefinitions]);
 
-  const guardPlanningLeave = useCallback((action: () => void) => {
+  const guardUnsavedLeave = useCallback((action: () => void) => {
     if (activeTab === 'planning' && planningDirty) {
-      setPendingPlanningLeave(() => action);
+      setPendingLeave({ source: 'planning', action });
+      return;
+    }
+    if (activeTab === 'settings' && settingsDirty) {
+      setPendingLeave({ source: 'settings', action });
       return;
     }
     action();
-  }, [activeTab, planningDirty]);
+  }, [activeTab, planningDirty, settingsDirty]);
 
   const selectTab = useCallback((nextTab: MainTab) => {
     if (nextTab === activeTab) return;
-    guardPlanningLeave(() => {
+    guardUnsavedLeave(() => {
       setPlanningDirty(false);
+      setSettingsDirty(false);
       setActiveTab(nextTab);
     });
-  }, [activeTab, guardPlanningLeave]);
+  }, [activeTab, guardUnsavedLeave]);
 
   const navigateCycle = (direction: -1 | 1) => {
-    guardPlanningLeave(() => {
+    guardUnsavedLeave(() => {
       setExpenseEditor(null);
       setPlanningDirty(false);
+      setSettingsDirty(false);
       navigate(direction);
     });
   };
@@ -190,9 +208,10 @@ const Index = () => {
               cycle={cycle}
               onNavigate={navigateCycle}
               onSelectCurrent={() => {
-                guardPlanningLeave(() => {
+                guardUnsavedLeave(() => {
                   setExpenseEditor(null);
                   setPlanningDirty(false);
+                  setSettingsDirty(false);
                   goToCurrent();
                 });
               }}
@@ -278,10 +297,11 @@ const Index = () => {
             domain={domain}
             planningPlans={cyclePlanning.plans}
             cycleStartDay={startDay}
-            onChangeCycleStartDay={changeStartDay}
+            onChangeCycleStartDay={day => changeStartDay(day, { returnToSettings: true })}
             exportBackup={exportBackup}
             restoreBackup={restoreBackup}
             onOpenOnboarding={() => setOnboardingOpen(true)}
+            onDirtyChange={setSettingsDirty}
           />
         )}
       </main>
@@ -339,16 +359,22 @@ const Index = () => {
         onSelectTab={setActiveTab}
       />
 
-      <Dialog open={pendingPlanningLeave !== null} onOpenChange={open => { if (!open) setPendingPlanningLeave(null); }}>
+      <Dialog open={pendingLeave !== null} onOpenChange={open => { if (!open) setPendingLeave(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Alterações pendentes no planejamento</DialogTitle>
+            <DialogTitle>
+              {pendingLeave?.source === 'settings'
+                ? 'Alterações pendentes nas configurações'
+                : 'Alterações pendentes no planejamento'}
+            </DialogTitle>
             <DialogDescription>
-              Você editou valores no planejamento deste ciclo e ainda não salvou. Se sair agora, essas alterações serão descartadas.
+              {pendingLeave?.source === 'settings'
+                ? 'Você alterou o dia de abertura do ciclo e ainda não salvou. Se sair agora, essa escolha será descartada.'
+                : 'Você editou valores no planejamento deste ciclo e ainda não salvou. Se sair agora, essas alterações serão descartadas.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:space-x-0">
-            <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setPendingPlanningLeave(null)}>
+            <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setPendingLeave(null)}>
               Continuar editando
             </Button>
             <Button
@@ -356,9 +382,10 @@ const Index = () => {
               variant="destructive"
               className="h-11 sm:h-10"
               onClick={() => {
-                const action = pendingPlanningLeave;
-                setPendingPlanningLeave(null);
+                const action = pendingLeave?.action;
+                setPendingLeave(null);
                 setPlanningDirty(false);
+                setSettingsDirty(false);
                 action?.();
               }}
             >

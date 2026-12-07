@@ -93,7 +93,7 @@ export function OnboardingDialog({
         if (!isOpen) finish(false);
       }}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto p-4 sm:p-6">
         <DialogHeader className="items-center text-center">
           <BrandLogo size="lg" />
           <DialogTitle className="pt-2 text-lg">Bem-vindo ao DinDin Flow</DialogTitle>
@@ -112,7 +112,7 @@ export function OnboardingDialog({
 
             {step === 0 && onSaveCycleStartDay && (
               <div className="w-full space-y-2 rounded-xl border border-border bg-card p-3 text-left">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="onboarding-cycle-day" className="text-xs font-semibold">
                     Dia de abertura do ciclo
                   </Label>
@@ -120,7 +120,7 @@ export function OnboardingDialog({
                     value={String(selectedStartDay)}
                     onValueChange={val => setSelectedStartDay(Number(val))}
                   >
-                    <SelectTrigger id="onboarding-cycle-day" className="h-9 w-28 text-xs">
+                    <SelectTrigger id="onboarding-cycle-day" aria-label="Dia de abertura do ciclo" className="h-10 w-28 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -132,7 +132,7 @@ export function OnboardingDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Prévia: <strong className="text-foreground">{previewLabel}</strong>
                 </p>
               </div>
