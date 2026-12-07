@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Repeat2, CreditCard, PieChart, Receipt, FastForward } from 'lucide-react';
+import { Plus, Pencil, Trash2, Repeat2, CreditCard, PieChart, Receipt, FastForward, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,6 +27,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 import { BudgetProgressBar } from '@/components/BudgetProgressBar';
 import { CycleCommitments } from '@/components/CycleCommitments';
 import { CycleCategoryReportDialog } from '@/components/CycleCategoryReportDialog';
+import { CycleCsvImportDialog } from '@/components/CycleCsvImportDialog';
 import { getGroupColorStyles, getGroupIcon } from '@/components/budgetGroupStyles';
 import { cycleDayFromId, getFinancialCycle } from '@/lib/financialCycles';
 
@@ -61,6 +62,7 @@ export function CycleExpenses({
   const [commitmentEdit, setCommitmentEdit] = useState<CommitmentEditState | null>(null);
   const [chartOpen, setChartOpen] = useState(false);
   const [commitmentsOpen, setCommitmentsOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [initialAnticipateId, setInitialAnticipateId] = useState<string | null>(null);
 
   const todayCycle = getFinancialCycle(new Date(), cycleDayFromId(cycleId)).id;
@@ -105,6 +107,15 @@ export function CycleExpenses({
           <Button variant="outline" className="h-11 w-full whitespace-nowrap px-2 text-xs sm:w-auto sm:px-3 sm:text-sm" onClick={() => setCommitmentsOpen(true)}>
             <Repeat2 className="mr-1 h-4 w-4 shrink-0 sm:mr-1.5" />
             <span>Compromissos</span>
+          </Button>
+          <Button
+            variant="outline"
+            disabled={domain.readOnly}
+            className="col-span-2 h-11 w-full whitespace-nowrap px-2 text-xs sm:col-span-1 sm:w-auto sm:px-3 sm:text-sm"
+            onClick={() => setCsvImportOpen(true)}
+          >
+            <Upload className="mr-1 h-4 w-4 shrink-0 sm:mr-1.5" />
+            <span>Importar CSV</span>
           </Button>
         </div>
       </div>
@@ -640,6 +651,13 @@ export function CycleExpenses({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CycleCsvImportDialog
+        open={csvImportOpen}
+        onOpenChange={setCsvImportOpen}
+        cycleId={cycleId}
+        domain={domain}
+      />
     </section>
   );
 }
