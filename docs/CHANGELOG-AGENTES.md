@@ -33,6 +33,7 @@
   - **F8 / F13:** adicionados `role="progressbar"` na barra de atingimento da meta, `role="alert"` + `aria-invalid` nos erros, `variant="outline"` no botão `Salvar` bloqueado, `<label htmlFor>` nos inputs da tabela, headings `<h2>` nos 3 cards (`<h3>` no resumo), e `text-xs` no badge `Inativo`.
   - **F9 / F10:** adicionado banner orientativo `"Passo 1: informe seu Salário do ciclo"` e badge neutra `"Aguardando salário"` quando `plannedSalary <= 0`, e explicação visível de que o limite usa apenas o salário (rendas extras ficam livres e *Gastos diários* recebe o restante).
   - **F11 / F12 (`DEC-010`):** ajustada sticky bar em `Index.tsx` (`bg-background`) sem `backdrop-blur`, removida `transition-colors` lenta de `CurrencyInput.tsx`, e criado `DistributionAmountInput` mantendo o texto em foco até `onBlur` para estabilizar dízimas em `R$` sem alterar a persistência em `%`.
+  - **Ajuste pós-teste do usuário (`997b232`):** igualada a altura dos rótulos (`min-h-8` + `sm:items-end`) alinhando `Meta de investimento` e `Investido no ciclo` na versão web, e substituído o estado `"-100% abaixo da meta"` quando `investedDraft <= 0` pela badge neutra **Aguardando registro** e copy orientativa (*`Informe o valor aplicado no fim do ciclo ou clique em "Igual à meta".`*), sem alterar domínio ou persistência.
 - **Arquivos envolvidos:**
   - `src/components/CyclePlanningSection.tsx`
   - `src/components/ui/currency-input.tsx`
@@ -45,7 +46,7 @@
   - `npm run build` → passou (`dist/assets/index-BopMfI1V.js` 813.21 kB).
   - Inspeção visual no navegador (`1440×900`, `390×844` e `320×568`, claro e escuro) → aprovada, incluindo revalidação do *Desfazer* sem duplicação.
 - **Pendências / Observações:**
-  - Alterações prontas na branch `feat/planejamento-ux` aguardando autorização do usuário para commit e abertura de PR.
+  - PR #28 aberto e atualizado na branch `feat/planejamento-ux` sobre `main` (incluindo o ajuste pós-teste `997b232`, puramente de UI).
 
 ### 2026-12-07 — [Conversa: Arquitetura] — Triagem de `TASK-FE-004`, registro de `DEC-010` e publicação de `TASK-FE-006` (*Planejamento*)
 - **O que foi alterado:**
