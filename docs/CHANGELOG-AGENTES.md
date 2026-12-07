@@ -23,6 +23,30 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — Polimento completo de UX da aba *Planejamento* (`TASK-FE-006` / `DEC-010`)
+- **O que foi alterado:**
+  - **F1 (`DEC-004`):** corrigida a barra segmentada de distribuição (`styles.dotClass` em vez de `styles.barClass`, tirando `Casa` do verde) e o dot de *Gastos diários* (`getGroupColorStyles(residualGroup?.color ?? 'emerald').dotClass` em vez de `bg-destructive`).
+  - **F2 (`DEC-010`):** adicionada proteção na exclusão de renda extra via `toast.success` com botão **Desfazer** (5s), usando `mutateRef` + guarda idempotente contra cliques duplos para restaurar exatamente 1 entrada sem duplicação.
+  - **F3 (`DEC-010`):** adicionada confirmação via `<Dialog>` em `Index.tsx` ao tentar trocar de aba ou ciclo com rascunhos modificados em *Planejamento* (sem adicionar texto *"Alterações não salvas"* nos cards), e mensagem orientativa explícita (`"Salve o novo salário do ciclo antes de aumentar a meta."`) quando `salaryDraft >= investmentBaseDraft > plannedSalary`.
+  - **F4:** desabilitados os inputs em `R$` na distribuição quando `mainExpenseGoal <= 0` (mantendo `%` editável) com dica inline orientativa, eliminando o spam de `toast.error` por tecla.
+  - **F5 / F6 / F7:** em `320×568`, rendas extras empilham descrição acima de valor + ações em `< sm`, `whitespace-nowrap` aplicado em valores/badges, inputs `%` e `R$` empilham em `< 360px` com `items-end` e rótulo `"Limite (R$)"` em `360px+` (evitando desalinhamento e corte de dígitos), modal *Nova renda extra* com `max-h-[85dvh] p-4 sm:p-6` sem `autoFocus`, e alvos móveis elevados para `44px` (`h-11` / `h-11 w-11` e área clicável confortável em *Igual à meta*).
+  - **F8 / F13:** adicionados `role="progressbar"` na barra de atingimento da meta, `role="alert"` + `aria-invalid` nos erros, `variant="outline"` no botão `Salvar` bloqueado, `<label htmlFor>` nos inputs da tabela, headings `<h2>` nos 3 cards (`<h3>` no resumo), e `text-xs` no badge `Inativo`.
+  - **F9 / F10:** adicionado banner orientativo `"Passo 1: informe seu Salário do ciclo"` e badge neutra `"Aguardando salário"` quando `plannedSalary <= 0`, e explicação visível de que o limite usa apenas o salário (rendas extras ficam livres e *Gastos diários* recebe o restante).
+  - **F11 / F12 (`DEC-010`):** ajustada sticky bar em `Index.tsx` (`bg-background`) sem `backdrop-blur`, removida `transition-colors` lenta de `CurrencyInput.tsx`, e criado `DistributionAmountInput` mantendo o texto em foco até `onBlur` para estabilizar dízimas em `R$` sem alterar a persistência em `%`.
+- **Arquivos envolvidos:**
+  - `src/components/CyclePlanningSection.tsx`
+  - `src/components/ui/currency-input.tsx`
+  - `src/pages/Index.tsx`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros, apenas 3 avisos conhecidos em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (126/126 testes).
+  - `npm run build` → passou (`dist/assets/index-BopMfI1V.js` 813.21 kB).
+  - Inspeção visual no navegador (`1440×900`, `390×844` e `320×568`, claro e escuro) → aprovada, incluindo revalidação do *Desfazer* sem duplicação.
+- **Pendências / Observações:**
+  - Alterações prontas na branch `feat/planejamento-ux` aguardando autorização do usuário para commit e abertura de PR.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Triagem de `TASK-FE-004`, registro de `DEC-010` e publicação de `TASK-FE-006` (*Planejamento*)
 - **O que foi alterado:**
   - Triada a crítica da aba *Planejamento* (`TASK-FE-004`, score `26/40`, 13 achados `F1`–`F13`), confirmando zero impacto em domínio puro, persistência ou Supabase.

@@ -25,7 +25,7 @@
 
 ### `TASK-FE-006` — Polimento completo de UX da aba *Planejamento* (`F1`–`F13` / `DEC-010`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** nenhuma (`TASK-FE-004` concluída)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-009`, `DEC-010` + regras de *Planejamento* em `AGENTS.md`
@@ -50,8 +50,8 @@
   - Todos os 13 achados (`F1`–`F13`) validados em `1440×900`, `390×844` e `320×568` (claro e escuro), usando exclusivamente tokens semânticos.
   - `DEC-004`, `DEC-009`, `DEC-010` e regras de *Planejamento* em `AGENTS.md` preservados (rascunho explícito Salvar/Cancelar sem texto "Alterações não salvas", persistência em `%` e zero novas dependências).
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-006)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-006 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/planejamento-ux` *(sobre `main`; aguardando ok do usuário para commit/PR)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros), `npm test` (126/126), `npm run build` (ok) e inspeção visual em `1440px`/`390px`/`320px` (claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
