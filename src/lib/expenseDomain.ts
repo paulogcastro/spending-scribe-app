@@ -49,9 +49,11 @@ export const expenseCategorySchema = z.object({ id, name: z.string().trim().min(
 export const paymentMethodSchema = expenseCategorySchema.extend({ type: z.enum(['cartao_credito', 'pix', 'dinheiro', 'outros']) }).strict();
 const common = { id, description: z.string().trim().min(1), amount: money, group: id, categoryId: id, paymentMethodId: id, note: z.string().optional() };
 const installment = z.object({ number: z.number().int().positive(), total: z.number().int().positive() }).strict().refine(value => value.number <= value.total);
+const originSchema = z.enum(['manual', 'importacao', 'notificacao']);
+export type ExpenseOrigin = z.infer<typeof originSchema>;
 export const expenseOccurrenceSchema = z.object({
   ...common, cycleId, nature: natureSchema, date,
-  origin: z.enum(['manual', 'importacao', 'notificacao']), definitionId: id.optional(), installment: installment.optional(),
+  origin: originSchema, definitionId: id.optional(), installment: installment.optional(),
 }).strict().superRefine((value, ctx) => {
   if ((value.nature === 'parcelado') !== (value.installment !== undefined)) ctx.addIssue({ code: 'custom', message: 'Dados de parcela incompatíveis com a natureza.' });
   if (value.nature === 'avulso' && value.definitionId !== undefined) ctx.addIssue({ code: 'custom', message: 'Despesa avulsa não possui definição permanente.' });
@@ -248,7 +250,7 @@ export function deactivateExpenseCatalogRecord(state: ExpenseDomainState, catalo
 }
 
 export type ManualExpenseGroup = string;
-export interface ManualExpenseInput { description: string; amount: number; categoryId: string; paymentMethodId: string; date: string; note?: string }
+export interface ManualExpenseInput { description: string; amount: number; categoryId: string; paymentMethodId: string; date: string; note?: string; origin?: ExpenseOrigin }
 export function localExpenseDate(today = new Date()): string {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 }
@@ -264,7 +266,8 @@ export function addManualExpense(state: ExpenseDomainState, cycleId: string, gro
     throw new Error('Este grupo não aceita despesas avulsas.');
   }
   validateManualInput(state, input);
-  const item = { ...input, id: crypto.randomUUID(), cycleId, group, nature: 'avulso', origin: 'manual' };
+  const { origin = 'manual', ...rest } = input;
+  const item = { ...rest, id: crypto.randomUUID(), cycleId, group, nature: 'avulso', origin };
   return parseExpenseDomainState(JSON.stringify({ ...state, cycles: { ...state.cycles, [cycleId]: [item, ...(state.cycles[cycleId] ?? [])] } }));
 }
 export function updateManualExpense(state: ExpenseDomainState, cycleId: string, expenseId: string, input: ManualExpenseInput): ExpenseDomainState {
@@ -417,7 +420,8 @@ export type CommitmentDefinition = RecurringDefinition | InstallmentDefinition;
 export type CommitmentStatus = z.infer<typeof status>;
 export interface CommitmentInput {
   description: string; amount: number; group: ExpenseOccurrence['group']; categoryId: string;
-  paymentMethodId: string; startCycleId: string; dayOfMonth: number; totalInstallments: number; note?: string;
+  paymentMethodId: string; startCycleId: string; dayOfMonth: number; totalInstallments: number;
+  firstInstallment?: number; origin?: ExpenseOrigin; note?: string;
 }
 function allDefinitionRecords(state: ExpenseDomainState) {
   return [...Object.values(state.recurringDefinitions), ...Object.values(state.installmentDefinitions)].flatMap(value => [value, ...(value.revisions ?? [])]);
@@ -545,12 +549,155 @@ export function addCommitment(state: ExpenseDomainState, kind: CommitmentKind, i
     throw new Error('Este grupo não aceita este tipo de compromisso.');
   }
   validateManualInput(state, { ...input, date: input.startCycleId });
-  const { startCycleId, dayOfMonth, totalInstallments, ...fields } = input;
+  const { startCycleId, dayOfMonth, totalInstallments, firstInstallment, origin, ...fields } = input;
+  if (origin !== undefined) originSchema.parse(origin);
+  if (kind === 'parcelado' && firstInstallment !== undefined) {
+    if (!Number.isInteger(firstInstallment) || firstInstallment < 1 || firstInstallment > totalInstallments) {
+      throw new Error('A parcela inicial deve estar entre 1 e o total de parcelas.');
+    }
+  }
   const recordId = crypto.randomUUID();
-  const record = { ...fields, id: recordId, active: true, status: 'ativa', startDate: startCycleId,
-    ...(kind === 'recorrente' ? { dayOfMonth } : { totalInstallments }) };
+  const record = {
+    ...fields,
+    id: recordId,
+    active: true,
+    status: 'ativa',
+    startDate: startCycleId,
+    ...(kind === 'recorrente'
+      ? { dayOfMonth }
+      : { totalInstallments, ...(firstInstallment !== undefined ? { firstInstallment } : {}) }),
+  };
   const catalog = kind === 'recorrente' ? 'recurringDefinitions' : 'installmentDefinitions';
   return parseExpenseDomainState(JSON.stringify({ ...state, [catalog]: { ...state[catalog], [recordId]: record } }));
+}
+
+export type ImportExpenseBatchItem =
+  | {
+      mode: 'avulso';
+      description: string;
+      amount: number;
+      group: string;
+      categoryId: string;
+      paymentMethodId: string;
+      date: string;
+      note?: string;
+      origin?: ExpenseOrigin;
+    }
+  | {
+      mode: 'parcelado';
+      description: string;
+      amount: number;
+      group: string;
+      categoryId: string;
+      paymentMethodId: string;
+      date: string;
+      firstInstallment: number;
+      totalInstallments: number;
+      note?: string;
+      origin?: ExpenseOrigin;
+    };
+
+export function importExpensesBatch(
+  state: ExpenseDomainState,
+  targetCycleId: string,
+  items: ImportExpenseBatchItem[]
+): ExpenseDomainState {
+  createFinancialCycle(targetCycleId);
+  if (items.length === 0) return state;
+
+  const groupsMap = getBudgetGroupsMap(state);
+  const newOccurrences: ExpenseOccurrence[] = [];
+  const newInstallments: Record<string, InstallmentDefinition> = {};
+
+  for (const item of items) {
+    const origin: ExpenseOrigin = originSchema.parse(item.origin ?? 'importacao');
+    const description = item.description.trim();
+    const note = item.note?.trim() || undefined;
+    validateManualInput(state, {
+      description,
+      amount: item.amount,
+      categoryId: item.categoryId,
+      paymentMethodId: item.paymentMethodId,
+      date: item.date,
+      note,
+    });
+
+    if (item.mode === 'avulso') {
+      if (!groupsMap[item.group] || !groupsMap[item.group].active || !isExpenseNatureCompatible(item.group, 'avulso', groupsMap)) {
+        throw new Error('Este grupo não aceita despesas avulsas.');
+      }
+      newOccurrences.push({
+        id: crypto.randomUUID(),
+        cycleId: targetCycleId,
+        description,
+        amount: item.amount,
+        group: item.group,
+        nature: 'avulso',
+        categoryId: item.categoryId,
+        paymentMethodId: item.paymentMethodId,
+        date: item.date,
+        origin,
+        ...(note ? { note } : {}),
+      });
+      continue;
+    }
+
+    if (!groupsMap[item.group] || !groupsMap[item.group].active || !isExpenseNatureCompatible(item.group, 'parcelado', groupsMap)) {
+      throw new Error('Este grupo não aceita despesas parceladas.');
+    }
+    if (
+      !Number.isInteger(item.totalInstallments) ||
+      item.totalInstallments < 1 ||
+      !Number.isInteger(item.firstInstallment) ||
+      item.firstInstallment < 1 ||
+      item.firstInstallment > item.totalInstallments
+    ) {
+      throw new Error('A parcela inicial deve estar entre 1 e o total de parcelas.');
+    }
+
+    const recordId = crypto.randomUUID();
+    newInstallments[recordId] = {
+      id: recordId,
+      description,
+      amount: item.amount,
+      group: item.group,
+      categoryId: item.categoryId,
+      paymentMethodId: item.paymentMethodId,
+      active: true,
+      status: 'ativa',
+      startDate: targetCycleId,
+      totalInstallments: item.totalInstallments,
+      firstInstallment: item.firstInstallment,
+      ...(note ? { note } : {}),
+    };
+    newOccurrences.push({
+      id: `commitment:${recordId}:${targetCycleId}`,
+      cycleId: targetCycleId,
+      definitionId: recordId,
+      description,
+      amount: item.amount,
+      group: item.group,
+      nature: 'parcelado',
+      categoryId: item.categoryId,
+      paymentMethodId: item.paymentMethodId,
+      date: item.date,
+      origin,
+      installment: { number: item.firstInstallment, total: item.totalInstallments },
+      ...(note ? { note } : {}),
+    });
+  }
+
+  return parseExpenseDomainState(JSON.stringify({
+    ...state,
+    cycles: {
+      ...state.cycles,
+      [targetCycleId]: [...newOccurrences, ...(state.cycles[targetCycleId] ?? [])],
+    },
+    installmentDefinitions: {
+      ...state.installmentDefinitions,
+      ...newInstallments,
+    },
+  }));
 }
 export function reviseCommitment(state: ExpenseDomainState, kind: CommitmentKind, recordId: string, effective: string, input?: CommitmentInput, nextStatus?: CommitmentStatus, todayCycle = getFinancialCycle(new Date(), cycleDayFromId(effective)).id): ExpenseDomainState {
   createFinancialCycle(effective); createFinancialCycle(todayCycle);

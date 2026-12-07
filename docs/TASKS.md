@@ -25,7 +25,7 @@
 
 ### `TASK-BE-003` — Motor puro de importação CSV (Banco Inter + padrão BR), de-para por histórico, deduplicação e lote atômico (`DEC-012`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** nenhuma
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-006`, `DEC-012` + regras de ciclos civis locais, `allowedNatures` e integridade de domínio em `AGENTS.md`
@@ -60,8 +60,8 @@
   - Parser cobre Fatura Inter, Extrato Inter e variações CSV brasileiras em UTF-8 e Windows-1252 sem dependências externas.
   - `importExpensesBatch` é 100% atômico, preserva integridade de backups v3 e `origin: 'importacao'`.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` (com os novos testes passando) e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-003)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-003 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/csv-statement-import-engine` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (133/133), `npm run build` (ok, `820.98 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
