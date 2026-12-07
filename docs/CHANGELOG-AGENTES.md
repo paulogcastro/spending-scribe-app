@@ -23,6 +23,32 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Backend] — `TASK-BE-003`: motor puro de importação CSV (Banco Inter + padrão BR), de-para, deduplicação e lote atômico (`DEC-012`)
+- **O que foi alterado:**
+  - Criado `src/lib/csvStatementImport.ts` (zero novas dependências, zero chaves novas em `localStorage`):
+    - `decodeCsvBytes(buffer)` com UTF-8 (`fatal: true`), remoção de BOM `\uFEFF` e fallback para `windows-1252`.
+    - `parseBankCsvStatement(text, mode?)` com detecção de separador (`;` ou `,`), aspas escapadas RFC 4180, salto automático de metadados iniciais (extrato do Banco Inter), reconhecimento de colunas de Fatura e Extrato Inter + bancos BR, preservação de `Histórico` + `Descrição` no extrato, conversão estrita para data civil local `YYYY-MM-DD`, normalização monetária BR (incluindo `R$` com espaço NBSP `\u00A0` e formato decimal `.`), separação de ignorados (`pagamento_fatura`, `estorno`, `entrada_credito`, `valor_zerado`) e detecção de parcelas `X/Y` na coluna `Tipo` ou na descrição.
+    - `normalizeMerchantKey(description)` determinística (sem acentos, minúscula, sem sufixo `X/Y`, datas ou ruído numérico, com fallback para nomes numéricos).
+    - `buildImportCandidates(parsedRows, domain, targetCycleId)` desacoplada do CSV (`ImportSourceRow` → `ImportCandidateItem`, pronta para futuro reuso no MacroDroid), sugerindo `suggestedGroup`/`suggestedCategoryId` apenas do último lançamento salvo com ambos ativos e marcando `possibleDuplicate`/`duplicateHint` contra `domain.cycles[targetCycleId]` (valor+data civil ou valor+descrição normalizada, cobrindo parcelas materializadas).
+  - Estendido `src/lib/expenseDomain.ts` de forma 100% retrocompatível:
+    - `ExpenseOrigin` exportado; `addManualExpense` aceita `origin?: ExpenseOrigin` (padrão `'manual'`).
+    - `addCommitment` aceita `firstInstallment?: number` (validado em `1..totalInstallments`) e `origin?: ExpenseOrigin` sem violar schemas `.strict()`.
+    - `importExpensesBatch(state, targetCycleId, items)` atômica (suporta `mode: 'avulso'` e `mode: 'parcelado'`, materializando a parcela inicial no `targetCycleId` com `origin: 'importacao'`, respeitando `allowedNatures`, idempotência de `generateCycleCommitments`/`materializePendingCommitments` e projeção da parcela seguinte).
+  - Criados 7 testes unitários em `src/lib/csvStatementImport.test.ts` cobrindo Fatura Inter (BOM, NBSP, `Tipo = Parcela 3/10`, Pagamento/estorno/crédito/zero), Extrato Inter em UTF-8/Windows-1252 (metadados no topo, `Data Lançamento;Histórico;Descrição;Valor;Saldo`), variações BR, de-para ativo/inativo/vazio, duplicatas, backup v3 e atomicidade/projeção de `importExpensesBatch`.
+- **Arquivos envolvidos:**
+  - `src/lib/csvStatementImport.ts` (criado)
+  - `src/lib/csvStatementImport.test.ts` (criado)
+  - `src/lib/expenseDomain.ts` (alterado)
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (**133/133 testes**).
+  - `npm run build` → passou (`dist/assets/index-COhdIK9H.js` `820.98 kB`).
+- **Pendências / Observações:**
+  - Zero dependências adicionadas ao `package.json`, zero chaves novas no `localStorage`, zero arquivos de UI alterados.
+  - PR aberto a partir da branch `feat/csv-statement-import-engine` sobre `main`; após merge em `main`, `TASK-FE-008` fica desbloqueada para consumir `decodeCsvBytes`, `parseBankCsvStatement`, `buildImportCandidates` e `importExpensesBatch`.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Especificação da Importação CSV (Banco Inter) + Revisão/De-Para (`DEC-012`, `TASK-BE-003` e `TASK-FE-008`)
 - **O que foi alterado:**
   - Registrada `DEC-012` em `docs/DECISIONS.md` formalizando a importação de Fatura/Extrato CSV (foco Banco Inter + padrão BR, UTF-8/Windows-1252), de-para apenas pelo histórico real do usuário, detecção de duplicatas no ciclo destino, opção Avulsa vs. Parcelado `X/Y`, contrato desacoplado reaproveitável pela futura Caixa de Entrada do MacroDroid e gravação atômica em lote (`importExpensesBatch`).
