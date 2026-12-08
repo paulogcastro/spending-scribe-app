@@ -23,6 +23,22 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-011`: alinhamento de copy e estados de *Planejamento* e *Despesas* à `DEC-015`
+- **O que foi alterado:**
+  - **Em `src/components/CyclePlanningSection.tsx`:**
+    - Atualizados os textos explicativos do modal de **Renda extra** (`Saldo disponível do ciclo` soma ao saldo e ao limite de gastos; `Meta de investimentos` soma só à meta de investimentos), do cabeçalho e estado vazio de **Distribuição do orçamento** (`Salário + extras para o saldo − meta-base de investimento`, badge `Aguardando renda`) e do **Resumo do fluxo da renda** (incluindo linha `(+) Rendas extras para o saldo` quando `extraIncomeToBalanceTotal > 0` e calculando `incomeInvestPct`/`incomeExpensePct` sobre `plannedSalary + extraIncomeToBalanceTotal`).
+    - Ajustado o banner `Passo 1: informe seu Salário do ciclo` para ocultar também quando `derived.mainExpenseGoal > 0` via renda extra destinada ao saldo mesmo com `plannedSalary === 0`.
+  - **Em `src/components/CycleOverview.tsx`:**
+    - Atualizada a ajuda contextual de *Saldo vs. Limite* (`showFormula`) para explicar a regra da `DEC-015`: extras para *Saldo do ciclo* compõem o limite principal de gastos e a distribuição por grupo; extras para *Meta de investimentos* somam apenas à reserva.
+- **Arquivos envolvidos:** `src/components/CyclePlanningSection.tsx`, `src/components/CycleOverview.tsx`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (141/141).
+  - `npm run build` → passou (`dist/assets/index-BV-q6Sem.js`, `871.10 kB`).
+  - Verificação visual e funcional no navegador (`http://localhost:4183/`) em `1440×900`, `390×844` e `320×568` (modos claro e escuro) com `Salário = R$ 0,00`, extra `'balance'` (`R$ 1.000,00` liberando limite/distribuição em `R$`) e extra `'investment'` (`R$ 500,00` somando apenas à meta de investimento), zero erros de console e zero overflow horizontal.
+- **Pendências / Observações:** Alterações prontas na branch `feat/extra-income-balance-goal-copy` (ainda não commitadas), aguardando aprovação do usuário para commit e abertura de PR.
+
 ### 2026-12-07 — [Conversa: Backend] — `TASK-BE-006`: incluir `extraIncomeToBalanceTotal` em `mainExpenseGoal` (`DEC-015`)
 - **O que foi alterado:**
   - Atualizada `mainExpenseGoal(plan)` em `src/lib/cyclePlanning.ts` para `roundMoney(plan.plannedSalary + extraIncomeToBalanceTotal(plan) - plan.investmentBaseGoal)`, propagando automaticamente para `computeSubgoals`, `computePlanning`, `setDistributionAmount`, `computeCycleOverview` e ritmo (`pace`), mantendo `investmentBaseGoal <= plannedSalary` e rendas extras com `destination: 'investment'` fora do limite de despesas.
