@@ -23,6 +23,23 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-009`: seleção bidirecional de todos os grupos ativos e `Avulsa | Recorrente | Parcelada` na revisão CSV (`DEC-013`)
+- **O que foi alterado:**
+  - **Em `src/components/CycleCsvImportDialog.tsx`:**
+    - **Todos os grupos ativos no seletor de Grupo:** `orderedGroups` completos exibidos em todas as linhas (incluindo *Gastos fixos* e *Parcelados*), sincronizando bidirecionalmente com `Avulsa | Recorrente | Parcelada` (`DEC-006` / `DEC-013`).
+    - **Seletor `Avulsa | Recorrente | Parcelada` em toda linha:** filtrado pelas naturezas aceitas por ao menos um grupo ativo, trocando automaticamente para o primeiro grupo compatível quando necessário (e ajustando a natureza quando o grupo escolhido não aceita a atual).
+    - **Pré-seleção por `candidate.suggestedNature`:** `buildReviewRows` respeita `suggestedNature` do histórico ativo junto de `suggestedGroup` e `suggestedCategoryId`.
+    - **Campos numéricos condicionais (`type="text" inputMode="numeric"`):** estado de texto livre sem travamento de apagamento/digitação — **Dia do mês** (`1..31`, padrão = dia da compra) para `recorrente`, e **Parcela atual** (`>= 1`) / **Total de parcelas** (`>= Parcela atual`) para `parcelado` (pré-preenchidos por `detectedInstallment` ou `1`/`2` quando ativado manualmente), com validação inline e bloqueio no rodapé quando inválidos.
+    - **Atalho *"Aplicar às X iguais"* e envio em lote:** propaga grupo e natureza compatível mantendo dia do mês / parcela de cada linha, envia `mode: 'avulso' | 'recorrente' | 'parcelado'` para `importExpensesBatch` e resume recorrências e parcelamentos no `toast.success`.
+- **Arquivos envolvidos:** `src/components/CycleCsvImportDialog.tsx`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (135/135).
+  - `npm run build` → passou (`dist/assets/index-qnH_RFH5.js`, 858.10 kB).
+  - Verificação visual e funcional no navegador (`http://localhost:4181/`) em `1440×900`, `390×844` e `320×568` (modos claro e escuro) com `inter_fatura_v2.csv`: envio para *Gastos fixos* (`recorrente` com validação 1..31 e digitação livre), *Parcelados* manual (`AMAZON COMPRA` 2/5) e detectado (`MERCADO LIVRE` 3/10), *"Aplicar à 1 igual"* (`NETFLIX.COM` propagando `Gastos fixos` + `Recorrente` preservando dias 14 e 15), toast combinado, re-upload com `Do histórico` + `suggestedNature`, zero overflow horizontal, zero erros de console e alvos mobile `>= 44px`.
+- **Pendências / Observações:** Alterações prontas na branch `feat/csv-import-natures-and-groups` (ainda não commitadas), aguardando aprovação do usuário para commit e abertura de PR.
+
 ### 2026-12-07 — [Conversa: Backend] — `TASK-BE-004`: suporte a `mode: 'recorrente'` em `importExpensesBatch` e `suggestedNature` pelo histórico (`DEC-013`)
 - **O que foi alterado:**
   - Estendido `ImportExpenseBatchItem` e `importExpensesBatch` em `src/lib/expenseDomain.ts` para suportar `mode: 'recorrente'` (`dayOfMonth` inteiro `1..31`), validando grupo ativo e `isExpenseNatureCompatible(group, 'recorrente', groupsMap)`, criando `RecurringDefinition` (`startDate: targetCycleId`, `active: true`, `status: 'ativa'`) e materializando a ocorrência idempotente no `targetCycleId` (`id: commitment:${recordId}:${targetCycleId}`, `nature: 'recorrente'`, `origin: 'importacao'`), mantendo atomicidade total do lote e compatibilidade com backups v3.

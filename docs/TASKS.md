@@ -54,7 +54,7 @@
 
 ### `TASK-FE-009` — Seleção bidirecional de todos os grupos ativos e `Avulsa | Recorrente | Parcelada` na revisão CSV (`DEC-013`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(2ª prioridade — iniciar após merge de `TASK-BE-004` em `main`)*
+- **Status:** `Concluída` *(aguardando aprovação do usuário para commit/PR)*
 - **Dependências:** `TASK-BE-004`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-006`, `DEC-012`, `DEC-013` + regras de campos numéricos inteiros (`type="text" inputMode="numeric"`) em `AGENTS.md`
@@ -74,8 +74,8 @@
   - Usuário consegue jogar qualquer linha do CSV para *Gastos fixos* (como recorrente) ou para *Parcelados* (com parcela atual/total editáveis mesmo sem `X/Y` no CSV) sem travamento de teclado numérico.
   - Validado no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro), `>= 44px` no mobile, zero overflow horizontal.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-009)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-009 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/csv-import-natures-and-groups` *(PR pendente de aprovação do usuário)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (135/135), `npm run build` OK (`858.10 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
