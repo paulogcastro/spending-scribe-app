@@ -37,6 +37,8 @@ import { hasMeaningfulLocalData, readLocalFinanceSnapshot } from '@/lib/cloudSyn
 import { consumePostReloadNotice } from '@/lib/postReloadNotice';
 import type { MonthlyData } from '@/types/finance';
 
+const CLOSING_CHECK_FEATURE_KEY = 'dindin-feature-closing-check-v1';
+
 type MainTab = 'cycle-expenses' | 'planning' | 'settings';
 
 const navItems: { id: MainTab; label: string; icon: typeof Receipt }[] = [
@@ -61,6 +63,29 @@ const Index = () => {
   const [planningDirty, setPlanningDirty] = useState(false);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<{ source: 'planning' | 'settings'; action: () => void } | null>(null);
+  const [closingCheckEnabled, setClosingCheckEnabled] = useState<boolean>(() => {
+    try {
+      const value = localStorage.getItem(CLOSING_CHECK_FEATURE_KEY);
+      return value === '1' || value === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleClosingCheck = useCallback((enabled: boolean) => {
+    try {
+      if (enabled) localStorage.setItem(CLOSING_CHECK_FEATURE_KEY, '1');
+      else localStorage.removeItem(CLOSING_CHECK_FEATURE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setClosingCheckEnabled(enabled);
+    toast.success(
+      enabled
+        ? 'Conferência de fechamento ativada na aba Planejamento.'
+        : 'Conferência de fechamento ocultada.'
+    );
+  }, []);
 
   useEffect(() => {
     if (postReloadNotice?.message) {
@@ -288,6 +313,12 @@ const Index = () => {
             budgetGroups={allOrderedGroups}
             availableToInvest={overview.availableToInvest}
             totalDays={overview.pace.totalDays}
+            closingCheckEnabled={closingCheckEnabled}
+            closingSummary={{
+              income: overview.income,
+              expenses: overview.expenses,
+              expectedClosingBalance: overview.expectedClosingBalance,
+            }}
             onDirtyChange={setPlanningDirty}
           />
         )}
@@ -302,6 +333,8 @@ const Index = () => {
             restoreBackup={restoreBackup}
             onOpenOnboarding={() => setOnboardingOpen(true)}
             onDirtyChange={setSettingsDirty}
+            closingCheckEnabled={closingCheckEnabled}
+            onToggleClosingCheck={handleToggleClosingCheck}
           />
         )}
       </main>

@@ -34,6 +34,7 @@ import { cycleDayFromId, getFinancialCycle } from '@/lib/financialCycles';
 interface CommitmentEditState {
   item: ExpenseOccurrence;
   scope: 'single' | 'future';
+  group: string;
   description: string;
   amount: number;
   categoryId: string;
@@ -83,6 +84,7 @@ export function CycleExpenses({
     setCommitmentEdit({
       item,
       scope: 'single',
+      group: item.group,
       description: item.description,
       amount: item.amount,
       categoryId: item.categoryId,
@@ -391,15 +393,17 @@ export function CycleExpenses({
               className="space-y-4"
               onSubmit={event => {
                 event.preventDefault();
-                const { item, scope, description, amount, categoryId, paymentMethodId, note, totalInstallmentsText } = commitmentEdit;
+                const { item, scope, group, description, amount, categoryId, paymentMethodId, note, totalInstallmentsText } = commitmentEdit;
                 const parsedTotal = Number(totalInstallmentsText);
                 const totalChanged = item.nature === 'parcelado' && item.installment && parsedTotal !== item.installment.total;
+                const groupChanged = scope === 'future' && group !== item.group;
                 const updates = {
                   description,
                   amount,
                   categoryId,
                   paymentMethodId,
                   note: note || undefined,
+                  ...(groupChanged ? { group } : {}),
                   ...(totalChanged ? { totalInstallments: parsedTotal } : {}),
                 };
                 const ok = domain.mutate(state => {
@@ -426,6 +430,7 @@ export function CycleExpenses({
                       setCommitmentEdit({
                         ...commitmentEdit,
                         scope: 'single',
+                        group: commitmentEdit.item.group,
                         totalInstallmentsText: String(commitmentEdit.item.installment?.total ?? 1),
                       })
                     }
@@ -503,6 +508,37 @@ export function CycleExpenses({
                         : "Para alterar o total de parcelas, selecione 'Esta e as próximas parcelas'."}
                     </p>
                   </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-comm-group">Grupo</Label>
+                <Select
+                  disabled={commitmentEdit.scope !== 'future' || !commitmentEdit.item.definitionId}
+                  value={commitmentEdit.group}
+                  onValueChange={group => setCommitmentEdit({ ...commitmentEdit, group })}
+                >
+                  <SelectTrigger id="edit-comm-group" aria-label="Grupo" className="h-11 sm:h-10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getOrderedBudgetGroups(domain.state, true)
+                      .filter(
+                        g =>
+                          (g.active && g.allowedNatures.includes(commitmentEdit.item.nature)) ||
+                          g.id === commitmentEdit.item.group
+                      )
+                      .map(g => (
+                        <SelectItem key={g.id} value={g.id}>
+                          {g.name}{g.active ? '' : ' (inativo)'}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                {commitmentEdit.scope !== 'future' && (
+                  <p className="text-xs text-muted-foreground">
+                    Para alterar o grupo, selecione &apos;{commitmentEdit.item.nature === 'parcelado' ? 'Esta e as próximas parcelas' : 'Este ciclo e os próximos'}&apos;.
+                  </p>
                 )}
               </div>
 

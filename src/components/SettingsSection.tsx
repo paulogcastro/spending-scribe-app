@@ -59,6 +59,8 @@ export function SettingsSection({
   restoreBackup,
   onOpenOnboarding,
   onDirtyChange,
+  closingCheckEnabled = false,
+  onToggleClosingCheck,
 }: {
   domain: ReturnType<typeof useExpenseDomain>;
   planningPlans: Record<string, { distribution: Record<string, number> }>;
@@ -68,6 +70,8 @@ export function SettingsSection({
   restoreBackup: (backup: FinanceBackup, options?: { allowCorruptedOverwrite?: boolean }) => { legacy: boolean };
   onOpenOnboarding?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  closingCheckEnabled?: boolean;
+  onToggleClosingCheck?: (enabled: boolean) => void;
 }) {
   const [subTab, setSubTab] = useState<'groups' | 'categories' | 'paymentMethods' | 'backup'>('groups');
   const [cycleDayDraft, setCycleDayDraft] = useState(cycleStartDay);
@@ -467,6 +471,39 @@ export function SettingsSection({
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Recursos avançados (ocultos por padrão — DEC-014) */}
+      {onToggleClosingCheck && (
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-sm font-bold">Recursos avançados</h3>
+              <p className="text-xs text-muted-foreground">
+                Opções extras de conferência que ficam ocultas por padrão.
+              </p>
+            </div>
+            <label
+              htmlFor="settings-closing-check-toggle"
+              className="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-xl border border-border/80 bg-secondary/20 px-3.5 py-2.5"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <span className="block text-sm font-medium text-foreground">
+                  Conferência de fechamento de ciclo
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Mostra um comparativo opcional entre o saldo esperado no app e o valor real da sua conta na aba Planejamento.
+                </span>
+              </div>
+              <Switch
+                id="settings-closing-check-toggle"
+                checked={closingCheckEnabled}
+                onCheckedChange={onToggleClosingCheck}
+                aria-label="Conferência de fechamento de ciclo"
+              />
+            </label>
+          </div>
+        </div>
+      )}
 
       {/* Modal: Confirmar alteração do dia de abertura do ciclo (F1 / DEC-011) */}
       <Dialog open={confirmCycleDayOpen} onOpenChange={setConfirmCycleDayOpen}>

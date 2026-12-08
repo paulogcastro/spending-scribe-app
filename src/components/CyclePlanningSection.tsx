@@ -12,6 +12,8 @@ import {
   AlertCircle,
   Pencil,
   CalendarDays,
+  ChevronDown,
+  Scale,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,12 +36,14 @@ import {
   setReceivedSalary,
   setInvestmentBaseGoal,
   setInvestedAmount,
+  setActualClosingBalance,
   setDistributionPercent,
   computePlanning,
   computeSubgoals,
   roundMoney,
 } from '@/lib/cyclePlanning';
 import { localExpenseDate, type BudgetGroupRecord } from '@/lib/expenseDomain';
+import type { ExtraIncomeDestination } from '@/types/finance';
 import { getGroupColorStyles } from '@/components/budgetGroupStyles';
 import { useCyclePlanning } from '@/hooks/useCyclePlanning';
 
@@ -221,6 +225,7 @@ interface ExtraIncomeEditor {
   description: string;
   amount: number;
   date: string;
+  destination: ExtraIncomeDestination;
 }
 
 export function CyclePlanningSection({
@@ -229,6 +234,8 @@ export function CyclePlanningSection({
   budgetGroups,
   availableToInvest = 0,
   totalDays = 30,
+  closingCheckEnabled = false,
+  closingSummary,
   onDirtyChange,
 }: {
   cycleId: string;
@@ -236,6 +243,12 @@ export function CyclePlanningSection({
   budgetGroups: BudgetGroupRecord[];
   availableToInvest?: number;
   totalDays?: number;
+  closingCheckEnabled?: boolean;
+  closingSummary?: {
+    income: number;
+    expenses: number;
+    expectedClosingBalance: number;
+  };
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { planning, derived, mutate, readOnly } = cyclePlanning;
@@ -256,6 +269,11 @@ export function CyclePlanningSection({
     ...planning.distribution,
   }));
 
+  // Draft: Conferência opcional de fechamento (DEC-014)
+  const [closingExpanded, setClosingExpanded] = useState(false);
+  const [closingDraft, setClosingDraft] = useState(planning.actualClosingBalance ?? 0);
+  const [closingTouched, setClosingTouched] = useState(false);
+
   useEffect(() => {
     setSalaryDraft(planning.plannedSalary);
   }, [planning.plannedSalary]);
@@ -268,6 +286,11 @@ export function CyclePlanningSection({
   useEffect(() => {
     setDistributionDraft({ ...planning.distribution });
   }, [planning.distribution]);
+
+  useEffect(() => {
+    setClosingDraft(planning.actualClosingBalance ?? 0);
+    setClosingTouched(false);
+  }, [planning.actualClosingBalance]);
 
   const editableGroups = useMemo(
     () =>
@@ -299,7 +322,13 @@ export function CyclePlanningSection({
     g => roundMoney(distributionDraft[g.id] ?? 0) !== roundMoney(planning.distribution[g.id] ?? 0)
   );
 
-  const anyDirty = incomeDirty || investmentDirty || distributionDirty;
+  const closingDirty =
+    closingCheckEnabled &&
+    closingTouched &&
+    (planning.actualClosingBalance === undefined ||
+      roundMoney(closingDraft) !== roundMoney(planning.actualClosingBalance));
+
+  const anyDirty = incomeDirty || investmentDirty || distributionDirty || closingDirty;
   useEffect(() => {
     onDirtyChange?.(anyDirty);
   }, [anyDirty, onDirtyChange]);
@@ -343,8 +372,9 @@ export function CyclePlanningSection({
   const invDiff = investmentPreview.investmentDiff;
   const invPct = investmentPreview.investmentAchievementPercent;
   const invDiffPct = invPct - 100;
+  const investmentSalaryPercent = salaryDraft > 0 ? roundMoney((investmentBaseDraft / salaryDraft) * 100) : 0;
 
-  const incomeInvestPct = planning.plannedSalary > 0 ? Math.round((derived.totalInvestmentGoal / planning.plannedSalary) * 100) : 0;
+  const incomeInvestPct = planning.plannedSalary > 0 ? Math.round((planning.investmentBaseGoal / planning.plannedSalary) * 100) : 0;
   const incomeExpensePct = planning.plannedSalary > 0 ? Math.max(0, 100 - incomeInvestPct) : 0;
   const dailyAvg = totalDays > 0 ? Math.max(0, subgoals.diarias?.amount ?? 0) / totalDays : 0;
 
@@ -381,12 +411,14 @@ export function CyclePlanningSection({
           description: extraEditor.description,
           amount: extraEditor.amount,
           date: extraEditor.date || undefined,
+          destination: extraEditor.destination,
         });
       }
       return addExtraIncome(plan, {
         description: extraEditor.description,
         amount: extraEditor.amount,
         date: extraEditor.date || undefined,
+        destination: extraEditor.destination,
       });
     });
     if (ok) {
@@ -543,6 +575,7 @@ export function CyclePlanningSection({
                       description: '',
                       amount: 0,
                       date: localExpenseDate(),
+                      destination: 'balance',
                     })
                   }
                   className="h-11 gap-1.5 text-xs sm:h-9"
@@ -564,7 +597,14 @@ export function CyclePlanningSection({
                       className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-medium text-foreground sm:truncate">{item.description}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="break-words text-sm font-medium text-foreground sm:truncate">{item.description}</p>
+                          {item.destination === 'investment' && (
+                            <span className="inline-flex shrink-0 items-center rounded-full bg-investment/15 px-2 py-0.5 text-xs font-medium text-investment">
+                              → Investimento
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                           <CalendarDays className="h-3 w-3 shrink-0" />
                           <span>{formatReceiptDate(item.date)}</span>
@@ -589,6 +629,7 @@ export function CyclePlanningSection({
                                 description: item.description,
                                 amount: item.amount,
                                 date: item.date ?? '',
+                                destination: item.destination ?? 'balance',
                               })
                             }
                           >
@@ -607,6 +648,7 @@ export function CyclePlanningSection({
                                 description: item.description,
                                 amount: item.amount,
                                 date: item.date,
+                                destination: item.destination,
                               };
                               if (mutate(plan => removeExtraIncome(plan, item.id))) {
                                 let undone = false;
@@ -680,32 +722,59 @@ export function CyclePlanningSection({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
-              <div>
-                <div className="flex min-h-8 items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-muted-foreground" htmlFor={`base-goal-${cycleId}`}>
-                    Meta de investimento
-                  </label>
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-[7.5rem_minmax(0,1fr)] sm:items-end">
+                <div>
+                  <div className="flex min-h-8 items-center justify-between gap-2">
+                    <label className="text-xs font-medium text-muted-foreground" htmlFor={`inv-pct-${cycleId}`}>
+                      % do salário
+                    </label>
+                  </div>
+                  <div className="mt-1.5">
+                    <PercentInput
+                      id={`inv-pct-${cycleId}`}
+                      value={investmentSalaryPercent}
+                      disabled={readOnly || salaryDraft <= 0}
+                      ariaLabel="Percentual do salário para investimento"
+                      onCommit={pct => {
+                        if (salaryDraft <= 0) return;
+                        setInvestmentBaseDraft(roundMoney((salaryDraft * pct) / 100));
+                      }}
+                    />
+                  </div>
                 </div>
-                <CurrencyInput
-                  id={`base-goal-${cycleId}`}
-                  value={investmentBaseDraft}
-                  onChange={setInvestmentBaseDraft}
-                  aria-invalid={Boolean(investmentError)}
-                  className="mt-1.5 h-11 text-sm"
-                  disabled={readOnly}
-                />
+                <div>
+                  <div className="flex min-h-8 items-center justify-between gap-2">
+                    <label className="text-xs font-medium text-muted-foreground" htmlFor={`base-goal-${cycleId}`}>
+                      Meta de investimento (R$)
+                    </label>
+                  </div>
+                  <CurrencyInput
+                    id={`base-goal-${cycleId}`}
+                    value={investmentBaseDraft}
+                    onChange={setInvestmentBaseDraft}
+                    aria-invalid={Boolean(investmentError)}
+                    className="mt-1.5 h-11 text-sm"
+                    disabled={readOnly}
+                  />
+                </div>
               </div>
+              {salaryDraft <= 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Informe o salário do ciclo acima para calcular a meta em %.
+                </p>
+              )}
+
               <div>
                 <div className="flex min-h-8 items-center justify-between gap-2">
                   <label className="text-xs font-medium text-muted-foreground" htmlFor={`invested-amount-${cycleId}`}>
-                    Investido no ciclo
+                    Investido no ciclo (R$)
                   </label>
                   <button
                     type="button"
                     disabled={readOnly}
-                    onClick={() => setInvestedDraft(investmentBaseDraft)}
-                    className="min-h-8 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold text-investment transition-colors hover:bg-investment/10 disabled:opacity-50"
+                    onClick={() => setInvestedDraft(invGoal)}
+                    className="min-h-11 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold text-investment transition-colors hover:bg-investment/10 disabled:opacity-50 sm:min-h-8 sm:px-2"
                   >
                     Igual à meta
                   </button>
@@ -718,6 +787,23 @@ export function CyclePlanningSection({
                   disabled={readOnly}
                 />
               </div>
+
+              {investmentPreview.investmentIncrement > 0 && (
+                <div className="space-y-1.5 rounded-xl border border-investment/25 bg-investment/5 px-3.5 py-2.5 text-xs tabular-nums">
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <span>Meta-base</span>
+                    <span className="font-medium text-foreground">{formatCurrency(investmentBaseDraft)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <span>(+) Rendas extras para investimento</span>
+                    <span className="font-medium text-investment">+ {formatCurrency(investmentPreview.investmentIncrement)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-investment/20 pt-1.5 font-semibold text-foreground">
+                    <span>(=) Meta total</span>
+                    <span className="text-investment">{formatCurrency(invGoal)}</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3 border-t border-border pt-4">
@@ -958,13 +1044,25 @@ export function CyclePlanningSection({
                 <span className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(planning.plannedSalary)}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">(-) Reserva de investimento</span>
-                <span className="whitespace-nowrap font-semibold text-investment tabular-nums">- {formatCurrency(derived.totalInvestmentGoal)}</span>
+                <span className="text-muted-foreground">(-) Meta-base de investimento</span>
+                <span className="whitespace-nowrap font-semibold text-investment tabular-nums">- {formatCurrency(planning.investmentBaseGoal)}</span>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
                 <span className="font-semibold text-foreground">(=) Limite de despesas</span>
                 <span className="whitespace-nowrap text-sm font-bold tabular-nums">{formatCurrency(derived.mainExpenseGoal)}</span>
               </div>
+              {derived.investmentIncrement > 0 && (
+                <div className="space-y-1.5 border-t border-border pt-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">(+) Rendas extras p/ investimento</span>
+                    <span className="whitespace-nowrap font-semibold text-investment tabular-nums">+ {formatCurrency(derived.investmentIncrement)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">Meta total de investimento</span>
+                    <span className="whitespace-nowrap font-bold text-investment tabular-nums">{formatCurrency(derived.totalInvestmentGoal)}</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5 border-t border-border pt-3">
@@ -996,13 +1094,145 @@ export function CyclePlanningSection({
         />
       </div>
 
+      {/* Card opcional recolhível: Conferência de fechamento (DEC-014, oculto por padrão) */}
+      {closingCheckEnabled && (() => {
+        const expectedBalance = closingSummary?.expectedClosingBalance ?? 0;
+        const hasSavedActual = planning.actualClosingBalance !== undefined;
+        const liveActual = closingTouched ? closingDraft : planning.actualClosingBalance;
+        const diff = liveActual !== undefined ? roundMoney(liveActual - expectedBalance) : null;
+        const canSaveClosing =
+          !readOnly &&
+          closingTouched &&
+          (!hasSavedActual || roundMoney(closingDraft) !== roundMoney(planning.actualClosingBalance ?? 0));
+        const canClearClosing = !readOnly && (hasSavedActual || closingTouched);
+
+        return (
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-card">
+            <button
+              type="button"
+              aria-expanded={closingExpanded}
+              onClick={() => setClosingExpanded(prev => !prev)}
+              className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+                  <Scale className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-foreground">Conferência de fechamento</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Compare o saldo esperado no app com o valor real da sua conta
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-foreground tabular-nums sm:inline-flex">
+                  Esperado: {formatCurrency(expectedBalance)}
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-muted-foreground transition-transform ${closingExpanded ? 'rotate-180' : ''}`}
+                />
+              </div>
+            </button>
+
+            {closingExpanded && (
+              <div className="mt-4 space-y-4 border-t border-border pt-4">
+                <div className="space-y-2 rounded-xl bg-secondary/45 p-3.5 text-xs tabular-nums">
+                  {closingSummary && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                      <span>Renda total: <strong className="text-foreground">{formatCurrency(closingSummary.income)}</strong></span>
+                      <span>− Despesas: <strong className="text-foreground">{formatCurrency(closingSummary.expenses)}</strong></span>
+                      <span>− Investido registrado: <strong className="text-foreground">{formatCurrency(derived.investedAmount)}</strong></span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2">
+                    <span className="font-medium text-muted-foreground">Saldo esperado no app</span>
+                    <span className="text-sm font-bold text-foreground">{formatCurrency(expectedBalance)}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label htmlFor={`closing-actual-${cycleId}`}>Valor real na conta</Label>
+                    <CurrencyInput
+                      id={`closing-actual-${cycleId}`}
+                      value={closingDraft}
+                      disabled={readOnly}
+                      onChange={value => {
+                        setClosingDraft(value);
+                        setClosingTouched(true);
+                      }}
+                      className="h-11 text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 sm:shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!canClearClosing}
+                      onClick={() => {
+                        if (mutate(plan => setActualClosingBalance(plan, undefined))) {
+                          setClosingDraft(0);
+                          setClosingTouched(false);
+                          toast.success('Conferência de fechamento limpa.');
+                        }
+                      }}
+                      className="h-11 flex-1 sm:h-11 sm:flex-initial"
+                    >
+                      Limpar
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={!canSaveClosing}
+                      onClick={() => {
+                        if (mutate(plan => setActualClosingBalance(plan, closingDraft))) {
+                          setClosingTouched(false);
+                          toast.success('Conferência de fechamento salva.');
+                        }
+                      }}
+                      className="h-11 flex-1 gap-1.5 sm:h-11 sm:flex-initial"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      Salvar
+                    </Button>
+                  </div>
+                </div>
+
+                {diff !== null && (
+                  <div
+                    role="status"
+                    className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium tabular-nums ${
+                      Math.abs(diff) < 0.005
+                        ? 'border-success/30 bg-success/10 text-success'
+                        : diff < 0
+                          ? 'border-warning/30 bg-warning/10 text-warning'
+                          : 'border-primary/30 bg-primary/10 text-primary'
+                    }`}
+                  >
+                    {Math.abs(diff) < 0.005
+                      ? 'Valores batendo! O saldo da conta coincide com o esperado no app.'
+                      : diff < 0
+                        ? `Faltam ${formatCurrency(Math.abs(diff))} — verifique lançamentos não registrados.`
+                        : `Sobram ${formatCurrency(diff)} em relação ao esperado no app.`}
+                  </div>
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                  Lembrete: compras no cartão de crédito entram no ciclo quando lançadas, antes do pagamento da fatura.
+                </p>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Modal: Nova / Editar renda extra */}
       <Dialog open={extraEditor !== null} onOpenChange={open => { if (!open) setExtraEditor(null); }}>
         <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto p-4 sm:p-6" onOpenAutoFocus={e => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>{extraEditor?.id ? 'Editar renda extra' : 'Nova renda extra'}</DialogTitle>
             <DialogDescription>
-              Entradas extras somam ao saldo disponível do ciclo sem alterar o limite de gastos.
+              Escolha se a entrada soma ao saldo livre do ciclo ou aumenta sua meta de investimentos (sem alterar o limite de gastos).
             </DialogDescription>
           </DialogHeader>
           {extraEditor && (
@@ -1034,6 +1264,40 @@ export function CyclePlanningSection({
                   value={extraEditor.date}
                   onChange={e => setExtraEditor({ ...extraEditor, date: e.target.value })}
                 />
+              </div>
+              <div className="form-wide space-y-2">
+                <Label id="extra-income-destination-label">Destino desta renda extra</Label>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="extra-income-destination-label"
+                  className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2"
+                >
+                  {([
+                    ['balance', 'Saldo disponível do ciclo', 'Fica livre no saldo do ciclo'],
+                    ['investment', 'Meta de investimentos', 'Soma à meta de investimentos'],
+                  ] as const).map(([destKey, title, hint]) => {
+                    const active = extraEditor.destination === destKey;
+                    return (
+                      <button
+                        key={destKey}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setExtraEditor({ ...extraEditor, destination: destKey })}
+                        className={`min-h-11 rounded-xl border p-2.5 text-left transition-colors ${
+                          active
+                            ? destKey === 'investment'
+                              ? 'border-investment bg-investment/10 text-investment'
+                              : 'border-primary bg-primary/10 text-primary'
+                            : 'border-border bg-secondary/40 text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        <span className="block text-xs font-semibold text-foreground">{title}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <DialogFooter className="form-actions">
                 <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setExtraEditor(null)}>
