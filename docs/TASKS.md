@@ -69,7 +69,7 @@
 
 ### `TASK-FE-010` — UI: edição de grupo, destino de rendas extras, meta em `% ↔ R$` e conferência opcional de fechamento (`DEC-014`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(2ª prioridade — iniciar após merge de `TASK-BE-005` em `main`)*
+- **Status:** `Concluída` *(aguardando aprovação do usuário para commit/PR)*
 - **Dependências:** `TASK-BE-005`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-006`, `DEC-010`, `DEC-011`, `DEC-014` + regras de UX/tokens semânticos em `AGENTS.md`
@@ -95,8 +95,8 @@
   - Todas as 4 entregas validadas no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro), confirmando que com o toggle de conferência desligado a interface de *Planejamento* permanece visualmente limpa e inalterada.
   - `DEC-004`, `DEC-010`, `DEC-011` e `DEC-014` preservados integralmente.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-010)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-010 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/group-edit-invest-extras-and-closing-check` *(PR pendente de aprovação do usuário)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (141/141), `npm run build` OK (`870.51 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 

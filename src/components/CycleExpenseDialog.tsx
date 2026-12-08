@@ -34,7 +34,8 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
   cycleId: string; periodLabel: string; domain: ReturnType<typeof useExpenseDomain>;
 }) {
   const orderedGroups = getOrderedBudgetGroups(domain.state);
-  const selectedGroupRecord = orderedGroups.find(g => g.id === editor?.group);
+  const allGroups = getOrderedBudgetGroups(domain.state, true);
+  const selectedGroupRecord = allGroups.find(g => g.id === editor?.group);
   const allowedNatures = selectedGroupRecord?.allowedNatures ?? ['avulso'];
 
   type FieldErrors = Partial<Record<'amount' | 'categoryId' | 'paymentMethodId', string>>;
@@ -150,7 +151,7 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
                 return;
               }
               if (domain.mutate(state => {
-                if (id) return updateManualExpense(state, cycleId, id, input);
+                if (id) return updateManualExpense(state, cycleId, id, { ...input, group });
                 if (nature === 'avulso') return addManualExpense(state, cycleId, group, input);
                 return addCommitment(state, nature, {
                   description: input.description,
@@ -230,10 +231,9 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
             <div className="form-wide space-y-2">
               <Label htmlFor="cycle-expense-group">Grupo</Label>
               <Select
-                disabled={Boolean(editor.id)}
                 value={editor.group}
                 onValueChange={groupId => {
-                  const target = orderedGroups.find(item => item.id === groupId);
+                  const target = allGroups.find(item => item.id === groupId);
                   if (!target) return;
                   const nextNature = target.allowedNatures.includes(nature) ? nature : target.allowedNatures[0];
                   onChange({ ...editor, group: target.id, nature: nextNature });
@@ -241,8 +241,17 @@ export function CycleExpenseDialog({ editor, onChange, onClose, cycleId, periodL
               >
                 <SelectTrigger className="h-11" id="cycle-expense-group" aria-label="Grupo"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {orderedGroups.map(item => (
-                    <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                  {(editor.id
+                    ? allGroups.filter(
+                        item =>
+                          (item.active && item.allowedNatures.includes('avulso')) ||
+                          item.id === editingItem?.group
+                      )
+                    : orderedGroups
+                  ).map(item => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}{item.active ? '' : ' (inativo)'}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>

@@ -23,6 +23,26 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-010`: edição de grupo, destino de rendas extras, meta em `% ↔ R$` e conferência opcional de fechamento (`DEC-014`)
+- **O que foi alterado:**
+  - **Edição de grupo de despesas (`src/components/CycleExpenseDialog.tsx`, `src/components/CycleExpenses.tsx`):**
+    - Em `CycleExpenseDialog.tsx`, habilitado o `<Select>` de **Grupo** na edição de despesas avulsas (exibindo grupos ativos compatíveis com `'avulso'` e mantendo o grupo atual caso inativo) e enviado `group` em `updateManualExpense`.
+    - Em `CycleExpenses.tsx`, adicionado o seletor de **Grupo** no modal de edição de recorrências e parcelamentos, habilitado exclusivamente no escopo *"Este ciclo e os próximos"* / *"Esta e as próximas parcelas"* (com nota orientativa quando em *"Apenas neste ciclo"*), enviando `group` em `updateCommitmentFromCycle`.
+  - **Destino de rendas extras e meta em `% ↔ R$` (`src/components/CyclePlanningSection.tsx`):**
+    - No modal *Nova / Editar renda extra*, adicionada seleção entre **`Saldo disponível do ciclo`** *(padrão)* e **`Meta de investimentos`**, com badge discreta **`→ Investimento`** na lista, preservação de `destination` no *Desfazer* e detalhamento (`Meta-base + Rendas extras para investimento = Meta total`) no card *Meta de investimento* e no *Resumo do fluxo da renda*.
+    - Adicionado o campo **`% do salário`** sincronizado bidirecionalmente com **`Meta de investimento (R$)`** (mantendo persistência em `investmentBaseGoal`, desabilitado com orientação quando `salaryDraft <= 0` e com botão *Igual à meta* ajustado para a meta total).
+  - **Conferência opcional de fechamento (`src/components/SettingsSection.tsx`, `src/pages/Index.tsx`, `src/components/CyclePlanningSection.tsx`):**
+    - Em `SettingsSection.tsx`, adicionada seção discreta *Recursos avançados* com switch *"Conferência de fechamento de ciclo"* persistido em `localStorage` (`dindin-feature-closing-check-v1`, **desligado por padrão**).
+    - Quando ativado, exibe no rodapé de *Planejamento* o card recolhível **Conferência de fechamento** comparando **Valor real na conta** (`CurrencyInput` com botões **Salvar** / **Limpar** via `setActualClosingBalance`) contra `expectedClosingBalance` (`Renda − Despesas − Investido`), com diagnóstico objetivo (`Faltam`, `Sobram` ou `Valores batendo!`). Quando desligado, nada muda na aba *Planejamento*.
+- **Arquivos envolvidos:** `src/components/CycleExpenseDialog.tsx`, `src/components/CycleExpenses.tsx`, `src/components/CyclePlanningSection.tsx`, `src/components/SettingsSection.tsx`, `src/pages/Index.tsx`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (141/141).
+  - `npm run build` → passou (`npm run build` após ajuste final de `min-h-11` no botão *Igual à meta* no mobile).
+  - Verificação visual e funcional no navegador (`http://localhost:4182/`) em `1440×900`, `390×844` e `320×568` (modos claro e escuro): troca de grupo em avulsa e recorrente, `% ↔ R$` bidirecional, renda extra direcionada a investimentos com badge `→ Investimento`, toggle em *Configurações* oculto por padrão e card *Conferência de fechamento* recolhível funcionando com `0` erros de console e `0` overflow horizontal.
+- **Pendências / Observações:** Alterações prontas na branch `feat/group-edit-invest-extras-and-closing-check` (ainda não commitadas), aguardando aprovação do usuário para commit e abertura de PR.
+
 ### 2026-12-07 — [Conversa: Backend] — `TASK-BE-005`: edição de grupo, destino individual de rendas extras e conferência de fechamento (`DEC-014`)
 - **O que foi alterado:**
   - **Edição de grupo (`src/lib/expenseDomain.ts`):**
