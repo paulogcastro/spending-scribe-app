@@ -38,6 +38,7 @@ import { consumePostReloadNotice } from '@/lib/postReloadNotice';
 import type { MonthlyData } from '@/types/finance';
 
 const CLOSING_CHECK_FEATURE_KEY = 'dindin-feature-closing-check-v1';
+const DIARIAS_OVERRUN_FEATURE_KEY = 'dindin-feature-diarias-overrun-v1';
 
 type MainTab = 'cycle-expenses' | 'planning' | 'settings';
 
@@ -71,6 +72,14 @@ const Index = () => {
       return false;
     }
   });
+  const [absorbOverrunInDiarias, setAbsorbOverrunInDiarias] = useState<boolean>(() => {
+    try {
+      const value = localStorage.getItem(DIARIAS_OVERRUN_FEATURE_KEY);
+      return value === '1' || value === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const handleToggleClosingCheck = useCallback((enabled: boolean) => {
     try {
@@ -84,6 +93,21 @@ const Index = () => {
       enabled
         ? 'Conferência de fechamento ativada na aba Planejamento.'
         : 'Conferência de fechamento ocultada.'
+    );
+  }, []);
+
+  const handleToggleAbsorbOverrun = useCallback((enabled: boolean) => {
+    try {
+      if (enabled) localStorage.setItem(DIARIAS_OVERRUN_FEATURE_KEY, '1');
+      else localStorage.removeItem(DIARIAS_OVERRUN_FEATURE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setAbsorbOverrunInDiarias(enabled);
+    toast.success(
+      enabled
+        ? 'Gastos diários agora absorvem estouros de outros grupos.'
+        : 'Ajuste automático de Gastos diários desativado.'
     );
   }, []);
 
@@ -194,7 +218,9 @@ const Index = () => {
     return <AuthGateScreen auth={cloudAuth} />;
   }
 
-  const overview = computeCycleOverview(cyclePlanning.planning, domain.state);
+  const overview = computeCycleOverview(cyclePlanning.planning, domain.state, new Date(), {
+    absorbOverrunInDiarias,
+  });
   const allOrderedGroups = getOrderedBudgetGroups(domain.state, true);
 
   return (
@@ -299,6 +325,15 @@ const Index = () => {
               periodLabel={periods.cycle.label}
               domain={domain}
               subgoals={overview.subgoals}
+              diariasOverrun={
+                overview.diariasOverrunDiscount > 0
+                  ? {
+                      discount: overview.diariasOverrunDiscount,
+                      effectiveGoal: overview.effectiveDiariasGoal,
+                      remaining: overview.pace.remaining,
+                    }
+                  : undefined
+              }
               onAdd={startExpense}
               onEdit={editExpense}
             />
@@ -335,6 +370,8 @@ const Index = () => {
             onDirtyChange={setSettingsDirty}
             closingCheckEnabled={closingCheckEnabled}
             onToggleClosingCheck={handleToggleClosingCheck}
+            absorbOverrunEnabled={absorbOverrunInDiarias}
+            onToggleAbsorbOverrun={handleToggleAbsorbOverrun}
           />
         )}
       </main>

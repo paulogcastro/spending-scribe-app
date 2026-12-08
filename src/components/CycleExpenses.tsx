@@ -49,6 +49,7 @@ export function CycleExpenses({
   periodLabel,
   domain,
   subgoals,
+  diariasOverrun,
   onAdd,
   onEdit,
 }: {
@@ -56,6 +57,7 @@ export function CycleExpenses({
   periodLabel: string;
   domain: ReturnType<typeof useExpenseDomain>;
   subgoals?: Record<string, { percent: number; amount: number }>;
+  diariasOverrun?: { discount: number; effectiveGoal: number; remaining: number };
   onAdd: (group: ManualExpenseGroup) => void;
   onEdit: (item: ExpenseOccurrence) => void;
 }) {
@@ -139,11 +141,18 @@ export function CycleExpenses({
             .sort((a, b) => b.date.localeCompare(a.date));
           const total = realized.filter(item => item.group === groupRecord.id).reduce((sum, value) => sum + value.amount, 0);
           const forecast = projected.filter(item => item.group === groupRecord.id).reduce((sum, value) => sum + value.amount, 0);
-          const groupGoal = subgoals?.[groupRecord.id]?.amount ?? 0;
+          const plannedGoal = subgoals?.[groupRecord.id]?.amount ?? 0;
+          const hasDiariasDiscount = groupRecord.id === 'diarias' && (diariasOverrun?.discount ?? 0) > 0;
+          const groupGoal = hasDiariasDiscount ? diariasOverrun!.effectiveGoal : plannedGoal;
           const groupPercent = subgoals?.[groupRecord.id]?.percent ?? 0;
-          const groupConsumedPercent = groupGoal > 0 ? Math.round((total / groupGoal) * 100) : 0;
-          const groupRemaining = groupGoal - total;
-          const isOverGroupGoal = groupGoal > 0 && total > groupGoal;
+          const isForceExceeded = hasDiariasDiscount && groupGoal === 0;
+          const groupConsumedPercent = isForceExceeded
+            ? 100
+            : groupGoal > 0
+              ? Math.round((total / groupGoal) * 100)
+              : 0;
+          const groupRemaining = hasDiariasDiscount ? diariasOverrun!.remaining : groupGoal - total;
+          const isOverGroupGoal = isForceExceeded || (groupGoal > 0 && total > groupGoal);
           const isNearGroupGoal = !isOverGroupGoal && groupGoal > 0 && groupConsumedPercent >= 85;
           const isOddLast = visibleGroups.length % 2 === 1 && index === visibleGroups.length - 1;
 
@@ -161,7 +170,7 @@ export function CycleExpenses({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold">{groupRecord.name}</h3>
-                      {groupGoal > 0 && (
+                      {plannedGoal > 0 && (
                         <span
                           title="Fatia do orçamento configurada no Planejamento"
                           className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
@@ -179,11 +188,12 @@ export function CycleExpenses({
                       )}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      {groupGoal > 0 && (
+                      {(groupGoal > 0 || isForceExceeded) && (
                         <>
                           <BudgetProgressBar
                             goal={groupGoal}
                             actual={total}
+                            forceExceeded={isForceExceeded}
                             ariaLabel={`Uso da meta de ${groupRecord.name}`}
                             className="h-1.5 w-24 shrink-0"
                           />
@@ -196,17 +206,22 @@ export function CycleExpenses({
                                   : 'bg-primary/10 text-primary'
                             }`}
                           >
-                            {groupConsumedPercent}% usado
+                            {isForceExceeded ? 'Excedido' : `${groupConsumedPercent}% usado`}
                           </span>
                         </>
                       )}
                       <span className={`text-xs tabular-nums ${isOverGroupGoal ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
                         <strong className="font-semibold text-foreground">{formatCurrency(total)}</strong>
-                        {groupGoal > 0
+                        {groupGoal > 0 || isForceExceeded
                           ? ` de ${formatCurrency(groupGoal)} · ${groupRemaining >= 0 ? `Restam ${formatCurrency(groupRemaining)}` : `Excedeu ${formatCurrency(Math.abs(groupRemaining))}`}`
                           : ' realizado'}
                       </span>
                     </div>
+                    {hasDiariasDiscount && (
+                      <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                        Planejado {formatCurrency(plannedGoal)} · −{formatCurrency(diariasOverrun!.discount)} de estouros em outros grupos
+                      </p>
+                    )}
                   </div>
                 </div>
 

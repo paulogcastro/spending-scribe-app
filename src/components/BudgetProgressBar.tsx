@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 interface BudgetProgressBarProps {
   goal: number;
   actual: number;
+  forceExceeded?: boolean;
   ariaLabel?: string;
   className?: string;
   barClassName?: string;
@@ -12,12 +13,13 @@ interface BudgetProgressBarProps {
 export function BudgetProgressBar({
   goal,
   actual,
+  forceExceeded = false,
   ariaLabel = 'Uso da meta',
   className,
   barClassName,
 }: BudgetProgressBarProps) {
-  const ratio = goal > 0 ? Math.min(100, Math.round((actual / goal) * 100)) : 0;
-  const isOver = goal > 0 && actual > goal;
+  const isOver = forceExceeded || (goal > 0 && actual > goal);
+  const ratio = forceExceeded ? 100 : goal > 0 ? Math.min(100, Math.round((actual / goal) * 100)) : 0;
   const isWarning = !isOver && goal > 0 && ratio >= 85;
   const tone = isOver ? 'bg-destructive' : isWarning ? 'bg-warning' : 'bg-primary';
 

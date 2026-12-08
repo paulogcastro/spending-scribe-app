@@ -54,7 +54,7 @@
 
 ### `TASK-FE-013` — Toggle opcional e transparência de absorção de estouros em `Gastos diários` (`DEC-017`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Bloqueada` *(aguardando conclusão e merge de `TASK-BE-008` em `main`)*
+- **Status:** `Concluída` *(aguardando aprovação do usuário para abrir o PR)*
 - **Dependências:** `TASK-BE-008`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-008`, `DEC-014`, `DEC-017`
@@ -77,8 +77,8 @@
   - Com toggle ligado + estouro parcial e estouro >100% da meta de diários, *Ritmo · Gastos diários* e card *Gastos diários* exibem números idênticos e explicação clara sem quebrar layout em `1440×900`, `390×844` e `320×568` (modos claro e escuro).
   - Com toggle desligado, nenhum elemento muda na aba *Despesas*.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-013)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-013 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/diarias-overrun-absorption-ui` *(PR pendente de aprovação do usuário)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (144/144), `npm run build` OK (`876.08 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro) nos 3 cenários. Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
