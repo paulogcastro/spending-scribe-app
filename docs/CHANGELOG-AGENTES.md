@@ -23,6 +23,25 @@
 
 ## Registro de Entregas
 
+### 2026-12-08 — [Conversa: Backend] — `TASK-BE-008`: cálculo dinâmico de absorção de estouros em `Gastos diários` (`DEC-017`)
+- **O que foi alterado:**
+  - Exportada a interface `CycleOverviewOptions` (`{ absorbOverrunInDiarias?: boolean }`) e adicionado o parâmetro opcional `options?: CycleOverviewOptions` em `computeCycleOverview` (`src/lib/cycleOverview.ts`, 100% retrocompatível, padrão `false`).
+  - Calculados e expostos `otherGroupsOverrun` (soma conservadora de `max(0, spent - goal)` para todo `id !== 'diarias'`, incluindo grupos com meta `0%`, sem compensar sobras de outros grupos), `diariasOverrunDiscount` (`otherGroupsOverrun` quando ativo e `subgoals.diarias.amount > 0`, senão `0`) e `effectiveDiariasGoal` (`max(0, subgoals.diarias.amount - diariasOverrunDiscount)`).
+  - Atualizado `pace` para usar `getCyclePace(plan.cycleId, subgoals.diarias.amount, roundMoney(groupTotals.diarias + diariasOverrunDiscount), today)`, preservando `pace.hasGoal === true` e `pace.remaining` negativo exato mesmo quando o estouro excede 100% da meta de diários, sem alterar `subgoals`, `income`, `expenses`, `expenseRemaining`, `balanceAfterReserve` nem `expectedClosingBalance`.
+  - Adicionado teste abrangente em `src/lib/cycleOverview.test.ts` cobrindo opção omitida/`false`, estouro parcial + grupo `0%`, sobras em outros grupos não inflando diários, estouro >100% da meta de diários e meta de diários zerada (`hasGoal === false`).
+- **Arquivos envolvidos:**
+  - `src/lib/cycleOverview.ts`
+  - `src/lib/cycleOverview.test.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (**144/144 testes**).
+  - `npm run build` → passou (`dist/assets/index-4ydwWP2g.js` `874.06 kB`).
+- **Pendências / Observações:**
+  - Zero alterações em componentes React/UI, schemas/backups ou dependências.
+  - PR aberto a partir da branch `feat/diarias-overrun-absorption-domain` sobre `main`; após merge em `main`, `TASK-FE-013` fica desbloqueada.
+
 ### 2026-12-08 — [Conversa: Arquitetura] — Registro de `DEC-017` e publicação de `TASK-BE-008` + `TASK-FE-013`
 - **O que foi alterado:**
   - Registrada `DEC-017` em `docs/DECISIONS.md` (absorção opcional e conservadora de estouros de outros grupos no limite/ritmo de `Gastos diários`, sob toggle local `dindin-feature-diarias-overrun-v1` desligado por padrão em *Configurações → Recursos avançados*, sem alterar `%` salvos no Planejamento).
