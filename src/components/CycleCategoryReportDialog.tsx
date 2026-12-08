@@ -96,6 +96,7 @@ export function CycleCategoryReportDialog({
 }: CycleCategoryReportDialogProps) {
   const [groupFilter, setGroupFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
+  const [natureFilter, setNatureFilter] = useState<'all' | ExpenseNature>('all');
   const [viewMode, setViewMode] = useState<'categories' | 'payments'>('categories');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
@@ -113,8 +114,9 @@ export function CycleCategoryReportDialog({
     () => ({
       groupId: groupFilter !== 'all' ? groupFilter : undefined,
       paymentMethodId: paymentFilter !== 'all' ? paymentFilter : undefined,
+      nature: natureFilter !== 'all' ? natureFilter : undefined,
     }),
-    [groupFilter, paymentFilter]
+    [groupFilter, paymentFilter, natureFilter]
   );
 
   const report = useMemo(
@@ -134,12 +136,13 @@ export function CycleCategoryReportDialog({
         if (item.categoryId !== selectedCategory.categoryId) return false;
         if (activeFilter.groupId && item.group !== activeFilter.groupId) return false;
         if (activeFilter.paymentMethodId && item.paymentMethodId !== activeFilter.paymentMethodId) return false;
+        if (activeFilter.nature && item.nature !== activeFilter.nature) return false;
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [domainState.cycles, cycleId, selectedCategory, activeFilter]);
 
-  const hasFilters = groupFilter !== 'all' || paymentFilter !== 'all';
+  const hasFilters = groupFilter !== 'all' || paymentFilter !== 'all' || natureFilter !== 'all';
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -161,9 +164,9 @@ export function CycleCategoryReportDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Filtros por Grupo e Forma de Pagamento */}
+        {/* Filtros por Grupo, Forma de Pagamento e Tipo/Natureza */}
         <div className="space-y-2.5">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Select
               value={groupFilter}
               onValueChange={(value) => {
@@ -171,7 +174,7 @@ export function CycleCategoryReportDialog({
                 setSelectedCategoryId(null);
               }}
             >
-              <SelectTrigger aria-label="Filtrar por grupo orçamentário" className="h-9 text-xs">
+              <SelectTrigger aria-label="Filtrar por grupo orçamentário" className="h-11 text-xs sm:h-9">
                 <SelectValue placeholder="Todos os grupos" />
               </SelectTrigger>
               <SelectContent>
@@ -191,7 +194,7 @@ export function CycleCategoryReportDialog({
                 setSelectedCategoryId(null);
               }}
             >
-              <SelectTrigger aria-label="Filtrar por forma de pagamento" className="h-9 text-xs">
+              <SelectTrigger aria-label="Filtrar por forma de pagamento" className="h-11 text-xs sm:h-9">
                 <SelectValue placeholder="Todas as formas" />
               </SelectTrigger>
               <SelectContent>
@@ -203,6 +206,24 @@ export function CycleCategoryReportDialog({
                 ))}
               </SelectContent>
             </Select>
+
+            <Select
+              value={natureFilter}
+              onValueChange={(value) => {
+                setNatureFilter(value as 'all' | ExpenseNature);
+                setSelectedCategoryId(null);
+              }}
+            >
+              <SelectTrigger aria-label="Filtrar por tipo de despesa" className="h-11 text-xs sm:h-9">
+                <SelectValue placeholder="Todos os tipos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os tipos</SelectItem>
+                <SelectItem value="avulso">Avulso</SelectItem>
+                <SelectItem value="recorrente">Recorrente</SelectItem>
+                <SelectItem value="parcelado">Parcelado</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {hasFilters && (
@@ -211,10 +232,11 @@ export function CycleCategoryReportDialog({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
+                className="h-9 gap-1.5 px-2 text-xs text-muted-foreground sm:h-7"
                 onClick={() => {
                   setGroupFilter('all');
                   setPaymentFilter('all');
+                  setNatureFilter('all');
                   setSelectedCategoryId(null);
                 }}
               >

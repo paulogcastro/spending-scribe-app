@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Repeat2, CreditCard, PieChart, Receipt, FastForward, Upload } from 'lucide-react';
+import { Plus, Pencil, Trash2, Repeat2, CreditCard, PieChart, Receipt, FastForward, Upload, CheckCircle2, Circle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,6 +17,7 @@ import {
   plannedCommitments,
   removeCommitmentOccurrenceInCycle,
   removeManualExpense,
+  setRecurringOccurrencePaid,
   updateCommitmentFromCycle,
   updateCommitmentOccurrenceInCycle,
   type BudgetGroupRecord,
@@ -258,6 +259,14 @@ export function CycleExpenses({
                                   ? 'Recorrente'
                                   : 'Avulso'}
                             </span>
+                            {item.nature === 'parcelado' &&
+                              item.installment &&
+                              item.installment.total > 1 &&
+                              item.installment.number === item.installment.total && (
+                                <span className="inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">
+                                  Última parcela
+                                </span>
+                              )}
                             {isProjected && (
                               <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
                                 Previsto
@@ -285,6 +294,39 @@ export function CycleExpenses({
                           {item.note && (
                             <p className="break-words text-xs text-muted-foreground">{item.note}</p>
                           )}
+
+                          {!isProjected && item.nature === 'recorrente' && (
+                            <div className="pt-0.5">
+                              <button
+                                type="button"
+                                aria-pressed={Boolean(item.paid)}
+                                disabled={domain.readOnly}
+                                aria-label={
+                                  item.paid
+                                    ? `Marcar ${item.description} como não paga`
+                                    : `Marcar ${item.description} como paga`
+                                }
+                                onClick={() => {
+                                  const nextPaid = !item.paid;
+                                  if (domain.mutate(state => setRecurringOccurrencePaid(state, cycleId, item.id, nextPaid))) {
+                                    toast.success(nextPaid ? 'Recorrência marcada como paga.' : 'Recorrência marcada como não paga.');
+                                  }
+                                }}
+                                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 sm:min-h-8 sm:px-2.5 ${
+                                  item.paid
+                                    ? 'border-success/40 bg-success/15 text-success hover:bg-success/20'
+                                    : 'border-border bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                                }`}
+                              >
+                                {item.paid ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                  <Circle className="h-3.5 w-3.5 shrink-0" />
+                                )}
+                                <span>{item.paid ? 'Paga' : 'Não paga'}</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
@@ -294,16 +336,17 @@ export function CycleExpenses({
                           <div className="flex items-center gap-2">
                             {!isProjected && item.nature === 'parcelado' && item.definitionId && item.installment && item.installment.number < item.installment.total && (
                               <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-11 gap-1 px-3 text-xs text-primary"
+                                variant="ghost"
+                                size="icon"
+                                className="h-11 w-11 text-primary"
+                                title="Antecipar ou quitar parcelas"
+                                aria-label={`Antecipar parcelas de ${item.description}`}
                                 disabled={domain.readOnly}
                                 onClick={() => {
                                   setInitialAnticipateId(item.definitionId!);
                                 }}
                               >
-                                <FastForward className="h-3.5 w-3.5" />
-                                Antecipar
+                                <FastForward className="h-4 w-4" />
                               </Button>
                             )}
                             <Button
