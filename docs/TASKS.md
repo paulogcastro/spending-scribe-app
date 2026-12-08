@@ -23,58 +23,72 @@
 
 ## Fila Ativa
 
-### `TASK-BE-006` — Incluir `extraIncomeToBalanceTotal` em `mainExpenseGoal` (`DEC-015`)
+### `TASK-BE-007` — Filtro por natureza no relatório + status `paid` em recorrentes (`DEC-016`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Concluída`
-- **Dependências:** nenhuma (`TASK-BE-005` e `TASK-FE-010` já mergeadas em `main`)
+- **Status:** `Pronta`
+- **Dependências:** nenhuma (`TASK-BE-006` e `TASK-FE-011` já mergeadas em `main`)
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-014`, `DEC-015` + regras de rendas extras atualizadas em `AGENTS.md`
-- **Objetivo:** atualizar a fórmula centralizada `mainExpenseGoal(plan)` em `src/lib/cyclePlanning.ts` para somar rendas extras destinadas ao saldo do ciclo (`extraIncomeToBalanceTotal(plan)`), propagando automaticamente para `computeSubgoals`, `computeCycleOverview` e ritmo diário/semanal (`pace`), sem alterar rendas extras destinadas a investimentos nem a trava `investmentBaseGoal <= plannedSalary`.
+- **Decisões aplicáveis:** `DEC-012`, `DEC-013`, `DEC-016`
+- **Objetivo:** adicionar suporte a filtro por natureza (`avulso | recorrente | parcelado`) em `computeCycleReport` e suporte retrocompatível ao status visual `paid?: boolean` em ocorrências recorrentes (com `paid: true` automático ao importar recorrências via CSV), sem alterar nenhuma fórmula financeira nem quebrar backups v1/v2/v3.
 - **Escopo e contrato:**
-  - **Em `src/lib/cyclePlanning.ts`:**
-    - Atualizar `mainExpenseGoal(plan)` para `roundMoney(plan.plannedSalary + extraIncomeToBalanceTotal(plan) - plan.investmentBaseGoal)` (e comentário da função).
-    - Manter `setPlannedSalary`, `setInvestmentBaseGoal` e `parsePlan` exigindo `investmentBaseGoal <= plannedSalary`.
-  - **Testes unitários (`src/lib/cyclePlanning.test.ts` e `src/lib/cycleOverview.test.ts`):**
-    - Atualizar os testes que assumiam o comportamento anterior (extra para saldo não aumentando `mainExpenseGoal`) para a nova regra `DEC-015`.
-    - Cobrir explicitamente: (a) extra `'balance'` aumenta `mainExpenseGoal`, recalcula proporcionalmente as submetas (inclusive `diarias`) e atualiza `expenseRemaining` e `pace`; (b) extra `'investment'` continua **sem** alterar `mainExpenseGoal` nem as submetas, somando apenas em `totalInvestmentGoal`; (c) quando `receivedSalary === plannedSalary`, `expenseRemaining === balanceAfterReserve` fecha no centavo mesmo com mistura de extras `'balance'` e `'investment'`.
-  - **Fora de escopo:** alterações de copy/interface em componentes React (ficam na `TASK-FE-011`) ou alterações no schema/backups.
+  - **1. Filtro por natureza em `src/lib/cycleOverview.ts`:**
+    - Adicionar `nature?: ExpenseNature` em `CategoryBreakdownFilter`.
+    - Aplicar `if (filter.nature && item.nature !== filter.nature) return false` em `matchesFilter` dentro de `computeCycleReport` (afetando igualmente `currentItems` e `previousItems`).
+  - **2. Status `paid?: boolean` em ocorrências recorrentes (`src/lib/expenseDomain.ts`):**
+    - Adicionar `paid: z.boolean().optional()` em `expenseOccurrenceSchema`.
+    - No `superRefine` de `expenseOccurrenceSchema`: rejeitar `paid !== undefined` quando `value.nature !== 'recorrente'`.
+    - Exportar função pura `setRecurringOccurrencePaid(state: ExpenseDomainState, cycleId: string, occurrenceId: string, paid: boolean): ExpenseDomainState` validando existência da ocorrência no `cycleId` e `nature === 'recorrente'`, atualizando `paid` (ex.: gravar `paid: true` ou omitir/gravar `false` de forma consistente e validada por `parseExpenseDomainState`).
+    - Em `importExpensesBatch`: para itens com `mode === 'recorrente'` e `origin === 'importacao'`, criar a ocorrência materializada no `targetCycleId` com `paid: true`. Recorrentes geradas automaticamente em outros ciclos (`materializePendingCommitments` / `generateCycleCommitments`) ou criadas manualmente continuam sem `paid` (não pagas).
+    - Garantir que `updateCommitmentOccurrenceInCycle`, `updateCommitmentFromCycle`, `correctCommitmentOccurrence` e `migrateCycleStartDay` preservam `paid` quando presente na ocorrência.
+    - **Não alterar** `computeCycleOverview`, `computePlanning`, totais de despesas, saldo disponível nem conferência de fechamento (`paid` é puramente checklist visual).
+  - **3. Testes unitários:**
+    - Em `src/lib/cycleOverview.test.ts`: testar `computeCycleReport` filtrando por `nature` (`'recorrente'`, `'parcelado'`, `'avulso'`) isolado e combinado com `groupId`/`paymentMethodId`, verificando também o comparativo com o ciclo anterior.
+    - Em `src/lib/commitments.test.ts` (e/ou `csvStatementImport.test.ts` / `backup.test.ts`): testar `setRecurringOccurrencePaid` (marcar/desmarcar, rejeitar avulsa/parcelada), preservação de `paid` ao editar ocorrência/compromisso e na geração idempotente, `paid: true` na importação CSV de recorrente (com próximo ciclo nascendo não pago), retrocompatibilidade de backup v3 sem `paid` e persistência de `paid: true` no round-trip v3.
+  - **Fora de escopo:** alterações em componentes React/UI (ficam na `TASK-FE-012`) ou novas dependências.
 - **Critérios de aceitação:**
-  - `mainExpenseGoal`, `computeSubgoals`, `computeCycleOverview` e todos os testes unitários 100% alinhados à `DEC-015`.
+  - `computeCycleReport` filtra corretamente por `nature` sem regressões nos filtros existentes.
+  - `paid?: boolean` funciona em recorrentes, é rejeitado em avulsas/parceladas, nasce `true` na importação CSV recorrente, não altera cálculos financeiros e mantém 100% de compatibilidade com backups v1/v2/v3.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/main-expense-goal-balance-extras` (PR aberto sobre `main`)
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (141/141), `npm run build` (ok, `870.52 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-BE-007)*
+- **Validação:** *(a preencher pelo executor de TASK-BE-007 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
-### `TASK-FE-011` — Alinhar copy e estados de *Planejamento* e *Despesas* à `DEC-015`
+### `TASK-FE-012` — Filtro por natureza no relatório, checklist pago em recorrentes, badge de última parcela e polimento do botão *Antecipar* (`DEC-016`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Concluída` *(aguardando aprovação do usuário para commit/PR)*
-- **Dependências:** `TASK-BE-006`
+- **Status:** `Bloqueada` *(aguardando conclusão e merge de `TASK-BE-007` em `main`)*
+- **Dependências:** `TASK-BE-007`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-010`, `DEC-014`, `DEC-015`
-- **Objetivo:** atualizar os textos explicativos e estados dependentes de limite/salário em `CyclePlanningSection.tsx` e `CycleOverview.tsx` para refletir exatamente que rendas extras destinadas ao **Saldo do ciclo** agora aumentam o **Limite principal de despesas** e a **Distribuição do orçamento**, enquanto extras para **Meta de investimentos** ficam protegidas na meta.
+- **Decisões aplicáveis:** `DEC-004`, `DEC-008`, `DEC-016`
+- **Objetivo:** entregar na aba *Despesas* e no *Relatório do ciclo* as 4 melhorias de usabilidade da `DEC-016`: filtro por natureza no relatório, alternância de pago/não pago em recorrentes, destaque visual de última parcela em parcelamentos e botão discreto de ícone para *Antecipar*.
 - **Escopo:**
-  - **Em `src/components/CyclePlanningSection.tsx`:**
-    - Atualizar o texto explicativo no modal de *Renda extra*, no *Resumo do fluxo da renda* e na seção *Distribuição do orçamento* (substituindo a frase antiga de que extras não aumentam o limite pela explicação clara da `DEC-015`).
-    - Confirmar que, quando `mainExpenseGoal > 0` (mesmo com `plannedSalary === 0` se houver extra destinada ao saldo), a distribuição em `R$` e o estado vazio da distribuição se comportam de forma coerente com o novo limite principal.
-  - **Em `src/components/CycleOverview.tsx`:**
-    - Atualizar a ajuda contextual de *Saldo vs. Limite* (`F19`) para explicar com clareza a diferença entre extras para *Saldo do ciclo* (compõem o limite e a distribuição) vs. extras para *Meta de investimentos* (compõem a reserva/meta de investimento).
-  - **Fora de escopo:** alterações em `src/lib/*` ou novas dependências.
+  - **1. Filtro por natureza em `src/components/CycleCategoryReportDialog.tsx`:**
+    - Adicionar seletor de **Tipo / Natureza** (*Todos os tipos*, *Avulso*, *Recorrente*, *Parcelado*) junto aos filtros de *Grupo* e *Forma de pagamento* (com `aria-label` adequado e layout responsivo limpo em 320px+).
+    - Passar `nature` em `activeFilter` para `computeCycleReport`, aplicar no `drilldownItems` e integrar ao botão *Limpar filtros* (`hasFilters`).
+  - **2. Checklist pago / não pago em recorrentes (`src/components/CycleExpenses.tsx`):**
+    - Para ocorrências realizadas (`!isProjected`) com `item.nature === 'recorrente'`, exibir um controle interativo claro e acessível (`aria-pressed={Boolean(item.paid)}`, alvo confortável no mobile, respeitando `domain.readOnly`) para marcar/desmarcar como **Paga** vs **Não paga** chamando `setRecurringOccurrencePaid`.
+    - Usar apenas tokens semânticos (`success`, `muted`, `border`, etc.) com bom contraste em claro/escuro e sem sobrecarregar a linha em `320px`. Não exibir em ocorrências previstas (`isProjected`), avulsas ou parceladas.
+  - **3. Destaque visual da última parcela (`src/components/CycleExpenses.tsx`):**
+    - Em ocorrências parceladas com `item.installment && item.installment.total > 1 && item.installment.number === item.installment.total`, exibir destaque visual imediato (ex.: badge semântica positiva **`Última parcela`**) facilitando identificar compras que encerram no ciclo, sem marcar quitações `1/1`.
+  - **4. Polimento do botão *Antecipar* (`src/components/CycleExpenses.tsx`):**
+    - Substituir o botão largo `variant="outline"` com texto *"Antecipar"* por um botão de ícone discreto (`FastForward`, `variant="ghost"`, `size="icon"`, `h-11 w-11`) no mesmo padrão visual dos ícones de Editar e Excluir, com `title="Antecipar ou quitar parcelas"` e `aria-label={`Antecipar parcelas de ${item.description}`}`.
+  - **Fora de escopo:** alterações em `src/lib/*`, campo de observação na importação CSV (ficou no backlog em `roadmap.md`) ou novas dependências.
 - **Critérios de aceitação:**
-  - Nenhuma frase contraditória com `DEC-015` restante em *Planejamento* ou *Despesas*.
-  - Verificado no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro) com extra `'balance'` aumentando o limite e as metas de grupo e extra `'investment'` mantendo o limite intacto.
+  - Relatório filtra corretamente por *Avulso*, *Recorrente* e *Parcelado* (inclusive combinando com Grupo/Pagamento e no drill-down).
+  - Recorrentes realizadas podem ser marcadas/desmarcadas como pagas com persistência imediata e visual claro; última parcela (`X/X` com `X > 1`) se destaca de imediato; botão *Antecipar* harmonizado como botão de ícone discreto.
+  - Verificado no navegador em `1440×900`, `390×844` e `320×568` (modos claro e escuro), zero erros de console e zero overflow horizontal.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/extra-income-balance-goal-copy` *(PR pendente de aprovação do usuário)*
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (141/141), `npm run build` OK (`871.10 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-012)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-012 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
 ### `TASK-FE-002` — Code-splitting do bundle inicial (~871 kB)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(após `TASK-FE-011` — `DEC-015`)*
-- **Dependências:** `TASK-FE-011`
+- **Status:** `Bloqueada` *(aguardando conclusão de `TASK-FE-012` — `DEC-016`)*
+- **Dependências:** `TASK-FE-012`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`
+- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`
 - **Objetivo:** reduzir o tamanho do chunk JS inicial carregado no celular separando abas secundárias (*Planejamento*, *Configurações*) e modais pesados (relatórios, compromissos, importação CSV, onboarding, tour) sob demanda (`React.lazy` / `manualChunks`), preservando fallback suave e funcionamento offline do Service Worker (`public/sw.js`).
 - **Critérios de aceitação:**
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
@@ -102,6 +116,8 @@
 
 ## Histórico de Tarefas Concluídas
 
+- **`TASK-FE-011` — PR #37 (`feat/extra-income-balance-goal-copy`, mergeado em `main`):** alinhamento de copy e estados em `CyclePlanningSection.tsx` e `CycleOverview.tsx` à `DEC-015` (extras `'balance'` compondo limite principal e distribuição; banner de salário oculto quando há renda extra para saldo). Validação: `tsc` 0 erros, `eslint .` 0 erros, `141/141` testes, `build` ok (`871.10 kB`), inspeção visual 1440/390/320px.
+- **`TASK-BE-006` — PR #36 (`feat/main-expense-goal-balance-extras`, mergeado em `main`):** atualização de `mainExpenseGoal(plan)` em `src/lib/cyclePlanning.ts` somando `extraIncomeToBalanceTotal(plan)` + testes em `cyclePlanning.test.ts` e `cycleOverview.test.ts` (`141/141`, `DEC-015`).
 - **`TASK-FE-010` — PR #35 (`feat/group-edit-invest-extras-and-closing-check`, mergeado em `main`):** UI de troca de grupo em avulsas/compromissos, destino individual de rendas extras, meta de investimento em `% ↔ R$` e conferência opcional de fechamento sob toggle `dindin-feature-closing-check-v1` (`DEC-014`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `141/141` testes, `build` ok (`870.51 kB`), inspeção visual 1440/390/320px.
 - **`TASK-BE-005` — PR #34 (`feat/domain-group-edit-extra-dest-closing`, mergeado em `main`):** domínio de edição de grupo em `updateManualExpense`/`updateCommitmentFromCycle`, destino individual por renda extra e conferência opcional de fechamento (`actualClosingBalance`/`expectedClosingBalance`/`closingBalanceDiff`) + 6 testes (`141/141`).
 - **`TASK-FE-009` — PR #33 (`feat/csv-import-natures-and-groups`, mergeado em `main`):** seleção bidirecional de todos os grupos ativos e `Avulsa | Recorrente | Parcelada` com campos editáveis de dia do mês e parcela atual/total na revisão CSV (`DEC-013`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `135/135` testes, `build` ok (`858.10 kB`), inspeção visual 1440/390/320px.

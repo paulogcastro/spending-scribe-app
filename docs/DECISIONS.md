@@ -186,9 +186,26 @@
   - Atualizar as explicações contextuais em `CyclePlanningSection.tsx` e `CycleOverview.tsx` para refletir exatamente a nova fórmula, garantindo coerência entre `Saldo após reserva`, `Limite principal` e `Distribuição`.
 - **Consequências:** fecha todas as contas do ciclo no centavo (`expenseRemaining === balanceAfterReserve` quando o salário do ciclo está preenchido) e elimina alarmes falsos de estouro de meta. Quem não quiser liberar uma renda extra para gastos basta marcá-la como **Meta de investimentos**.
 
+## DEC-016 — Filtro por natureza no relatório, status pago em recorrentes, destaque da última parcela e polimento do botão *Antecipar* (`TASK-BE-007` + `TASK-FE-012`)
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** após a integração da `DEC-015` (PRs #36 e #37), surgiram 4 melhorias diretas de acompanhamento diário na aba *Despesas* e no *Relatório do ciclo*, priorizadas antes de `TASK-FE-002` (code-splitting), além do registro do campo de observação na importação CSV nos planos futuros (`roadmap.md`).
+- **Decisão:**
+  - **1. Filtro por natureza no relatório do ciclo (`cycleOverview.ts` + `CycleCategoryReportDialog.tsx`):**
+    - Adicionar `nature?: ExpenseNature` (`'avulso' | 'recorrente' | 'parcelado'`) em `CategoryBreakdownFilter` e aplicá-lo em `computeCycleReport` (tanto no ciclo atual quanto no anterior) e no drill-down de lançamentos do relatório, combinável com os filtros de Grupo e Forma de pagamento.
+  - **2. Status pago / não pago em despesas recorrentes (`expenseDomain.ts` + `CycleExpenses.tsx`):**
+    - Adicionar campo opcional retrocompatível `paid?: boolean` em `expenseOccurrenceSchema`, aceito **exclusivamente** quando `nature === 'recorrente'` (validado no `superRefine` para manter o contrato limpo e 100% compatível com backups v1/v2/v3 antigos sem `paid`).
+    - **Semântica financeira (checklist operacional):** marcar como paga ou não paga serve apenas para acompanhamento visual do que já foi quitado no ciclo — **não** altera totais de despesas, submetas, saldo disponível nem a conferência de fechamento.
+    - **Estado inicial:** recorrentes importadas via CSV (`importExpensesBatch` com `mode: 'recorrente'` e `origin: 'importacao'`) nascem automaticamente marcadas como **`paid: true`** (pois já constam na fatura/extrato); recorrentes criadas manualmente ou materializadas em ciclos futuros começam não pagas (`paid` omitido/`false`).
+    - Exportar função pura `setRecurringOccurrencePaid(state, cycleId, occurrenceId, paid)` e garantir preservação de `paid` em edições (`updateCommitmentOccurrenceInCycle`, `updateCommitmentFromCycle`, `correctCommitmentOccurrence`), geração idempotente e migração de `startDay`.
+  - **3. Destaque visual da última parcela (`CycleExpenses.tsx`):**
+    - Em compras parceladas (`item.nature === 'parcelado'`, `item.installment.total > 1` e `item.installment.number === item.installment.total`), exibir destaque visual imediato (ex.: badge semântica positiva **`Última parcela`**), sem marcar quitações avulsas `1/1`.
+  - **4. Polimento do botão *Antecipar* (`CycleExpenses.tsx`):**
+    - Substituir o botão largo `outline` com rótulo *"Antecipar"* por um botão de ícone discreto (`FastForward`, `variant="ghost"`, `size="icon"`, `h-11 w-11`) no mesmo padrão visual dos botões de Editar e Excluir, com tooltip e `aria-label` descritivos.
+- **Consequências:** facilita auditoria rápida por tipo de gasto no relatório, acompanhamento de contas fixas pagas no mês e leitura limpa das parcelas sem alterar fórmulas financeiras nem quebrar backups existentes.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Bundle inicial:** `dist/assets/index-*.js` com ~871 kB (agendado em `TASK-FE-002`, após `TASK-FE-011`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~871 kB (agendado em `TASK-FE-002`, após `TASK-FE-012`).
 - *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*

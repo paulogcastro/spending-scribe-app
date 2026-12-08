@@ -23,6 +23,21 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #36/#37, registro de `DEC-016` e publicação de `TASK-BE-007` + `TASK-FE-012`
+- **O que foi alterado:**
+  - Validada na `main` (`8e80f13`) a integração dos PRs #36 (`TASK-BE-006`) e #37 (`TASK-FE-011`), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md`.
+  - Registrado nos planos futuros (`roadmap.md`) o campo opcional de **observação (`note`) na tela de conferência da importação CSV** (`CycleCsvImportDialog.tsx`).
+  - Registrada `DEC-016` em `docs/DECISIONS.md` e publicadas `TASK-BE-007` (Backend · `ponytail`) e `TASK-FE-012` (Frontend · `impeccable`) em `docs/TASKS.md`, cobrindo: filtro por natureza no relatório, controle visual `paid?: boolean` em recorrentes (checklist sem impacto financeiro; `paid: true` automático na importação CSV), badge **`Última parcela`** em parcelamentos (`X/X`, `X > 1`) e botão discreto de ícone (`FastForward`) para *Antecipar*.
+  - Atualizado `docs/ARCHITECTURE.md` para o commit `8e80f13`.
+- **Arquivos envolvidos:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (**141/141 testes**).
+  - `npm run build` → passou (`dist/assets/index-BV-q6Sem.js`, `871.10 kB`).
+- **Pendências / Observações:**
+  - Execução em sequência: 1º **`TASK-BE-007`** (Back-End) → merge em `main` → 2º **`TASK-FE-012`** (Front-End). `TASK-FE-002` (code-splitting) segue logo após `TASK-FE-012`.
+
 ### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-011`: alinhamento de copy e estados de *Planejamento* e *Despesas* à `DEC-015`
 - **O que foi alterado:**
   - **Em `src/components/CyclePlanningSection.tsx`:**

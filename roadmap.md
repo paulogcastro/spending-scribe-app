@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (`main` pós-PRs #34 e #35; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-015`).
+> Última atualização: Dezembro/2026 (`main` pós-PRs #36 e #37; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-016`).
 
 ## Concluído
 
@@ -42,12 +42,16 @@
 - [x] **Tela de revisão e de-para (`TASK-FE-008` / PR #31 — Frontend):** modal de importação CSV na aba *Despesas* com ciclo de destino, forma de pagamento padrão do arquivo, toggle de ignorados, classificação rápida (*Aplicar às iguais*), opção Avulsa vs. Parcelado `X/Y` e validação antes de importar.
 - [x] **Classificação completa `Avulsa | Recorrente | Parcelada` na revisão CSV (`TASK-BE-004` PR #32 + `TASK-FE-009` PR #33 / `DEC-013`):** suporte a `mode: 'recorrente'` em `importExpensesBatch`, `suggestedNature` pelo histórico e acesso bidirecional a todos os grupos ativos (incluindo *Gastos fixos* e *Parcelados* com campos editáveis).
 
-### 3. Evoluções de Domínio e Planejamento Pós-Teste Real *(ajuste final — `DEC-014` / `DEC-015`)*
+### 3. Evoluções de Domínio e Planejamento Pós-Teste Real *(concluído — `DEC-014` / `DEC-015`)*
 - [x] **Domínio (`TASK-BE-005` / PR #34 — Backend):** edição de grupo em avulsas e compromissos (escopo futuro), destino individual de rendas extras (`Saldo disponível` vs `Meta de investimentos`) e conferência opcional de fechamento (`actualClosingBalance` / `expectedClosingBalance` / `closingBalanceDiff`).
 - [x] **Interface (`TASK-FE-010` / PR #35 — Frontend):** seletor de grupo na edição de despesas/compromissos, escolha de destino nas rendas extras, meta de investimento em `% ↔ R$` e conferência de fechamento oculta por padrão sob toggle em *Configurações* (`dindin-feature-closing-check-v1`).
-- [ ] **Rendas extras para o saldo compondo `mainExpenseGoal` (`TASK-BE-006` + `TASK-FE-011` / `DEC-015`):** somar `extraIncomeToBalanceTotal` ao limite principal e à distribuição proporcional em `%`, atualizando textos contextuais em *Planejamento* e *Despesas*.
+- [x] **Rendas extras para o saldo compondo `mainExpenseGoal` (`TASK-BE-006` PR #36 + `TASK-FE-011` PR #37 / `DEC-015`):** `extraIncomeToBalanceTotal` somado ao limite principal e à distribuição proporcional em `%`, com textos contextuais alinhados em *Planejamento* e *Despesas*.
 
-### 4. Confiabilidade e Performance *(fechamento da estabilização)*
+### 4. Relatório por Natureza, Recorrentes Pagas e Polimento de Parcelas *(próximo — `DEC-016`)*
+- [ ] **Domínio (`TASK-BE-007` — Backend):** filtro `nature` (`avulso | recorrente | parcelado`) em `computeCycleReport` + status visual `paid?: boolean` em ocorrências recorrentes (com `paid: true` automático na importação CSV e preservação em edições/backups v3).
+- [ ] **Interface (`TASK-FE-012` — Frontend):** filtro por natureza no *Relatório do ciclo*, controle pago/não pago em recorrentes, destaque visual **`Última parcela`** em parcelamentos (`X/X`, `X > 1`) e botão discreto de ícone para *Antecipar*.
+
+### 5. Confiabilidade e Performance *(fechamento da estabilização)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
 - [x] **Limpeza de código legado órfão e dependências sem uso:** removidos 60 arquivos órfãos (~6,1 mil linhas, incluindo telas mensais antigas, `useFinances`, `useExpenses` e componentes UI não utilizados), 3 providers ociosos e 33 dependências sem uso no `package.json`.
 - [x] **Sincronização atômica na nuvem e correções de auditoria:** update otimista com trigger `updated_at` no Supabase, sync pós-reload de `startDay`/backup, correção de parcelamento em *Nova despesa*, proteção de seletores de mês e testes unitários em `src/lib/cloudSync.test.ts`.
@@ -57,10 +61,11 @@
 - [x] **Higiene de lint raiz (`TASK-BE-002` / PR #27):** `tailwind.config.ts` convertido para import ESM, zerando erros em `npx eslint .`.
 - [ ] **Code-splitting do bundle (~871 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
 
-### 5. Automação Android (MacroDroid + Caixa de Entrada)
+### 6. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.
 - [ ] Criar tela/badge de **Aprovação de lançamentos** no DinDin Flow para o usuário revisar descrição/valor, escolher ciclo/grupo/categoria/pagamento e aprovar ou descartar (evitando duplicar pagamento de fatura).
 
-### 6. Decisões Guardadas para Avaliação Futura
+### 7. Decisões Guardadas para Avaliação Futura
+- [ ] **Campo de observação (`note`) na conferência de importação CSV:** permitir informar observações opcionais por despesa diretamente na tela de revisão de CSV (`CycleCsvImportDialog.tsx` — o contrato `ImportExpenseBatchItem` em `expenseDomain.ts` já suporta `note?: string`, exigindo apenas UI).
 - [ ] **Reserva à vista (Pix / Dinheiro) opcional:** campo opcional no Planejamento para acompanhar quanto resta do valor separado na conta corrente após descontar despesas pagas via Pix/Dinheiro no ciclo.
 - [ ] **Painel Administrativo de contas:** gestão de contas cadastradas (último acesso, bloquear/reativar com RLS no Supabase, sem expor dados financeiros) quando o app for aberto para mais usuários.

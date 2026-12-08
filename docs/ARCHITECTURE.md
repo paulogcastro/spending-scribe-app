@@ -1,7 +1,7 @@
 # DinDin Flow — Arquitetura Atual
 
 > **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
-> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `d017813` após PRs #34 e #35).
+> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `8e80f13` após PRs #36 e #37).
 
 ## 1. Visão Geral
 
@@ -59,7 +59,7 @@ Tabela única `public.user_finance_data`:
 ## 4. Invariantes de Domínio (Protegidos por Testes)
 
 1. **Datas civis locais:** ciclos são `[startDate, endDate)` sem conversão UTC; a data de compra nunca move uma despesa de ciclo.
-2. **Salário e rendas extras:** `effectiveSalary = receivedSalary > 0 ? receivedSalary : plannedSalary`; cada renda extra possui destino (`'balance'` padrão ou `'investment'`). Rendas extras para `'balance'` compõem `mainExpenseGoal = plannedSalary + extraIncomeToBalanceTotal - investmentBaseGoal` e a distribuição proporcional (`DEC-015`, em execução via `TASK-BE-006`); rendas extras para `'investment'` somam em `totalInvestmentGoal` sem aumentar `mainExpenseGoal`.
+2. **Salário e rendas extras:** `effectiveSalary = receivedSalary > 0 ? receivedSalary : plannedSalary`; cada renda extra possui destino (`'balance'` padrão ou `'investment'`). Rendas extras para `'balance'` compõem `mainExpenseGoal = plannedSalary + extraIncomeToBalanceTotal - investmentBaseGoal` e a distribuição proporcional (`DEC-015`); rendas extras para `'investment'` somam em `totalInvestmentGoal` sem aumentar `mainExpenseGoal`.
 3. **Residual obrigatório:** `Gastos diários` (`diarias`) absorve o percentual/valor residual para fechar exatamente com `mainExpenseGoal` após arredondamento em centavos.
 4. **Projeções vs. realizado:** compromissos futuros nunca são persistidos nem somados ao realizado do ciclo atual; revisões e antecipações preservam ciclos anteriores intactos.
 5. **Backups atômicos:** toda restauração valida antes de escrever e faz rollback em erro; v1/v2 nunca apagam domínios mais novos.
@@ -75,4 +75,4 @@ Tabela única `public.user_finance_data`:
 
 - **[Performance] Bundle único (~871 kB):** abas e modais pesados (incluindo `CycleCsvImportDialog.tsx`) ainda são importados estaticamente (agendado em `TASK-FE-002`).
 - **[Escalabilidade futura]** Documento único em `user_finance_data` envia o snapshot completo a cada sync (adequado para uso pessoal/familiar; exige revisão caso haja alta concorrência multi-dispositivo).
-- **[Manutenibilidade]** `src/lib/expenseDomain.ts` (873 linhas) e `src/components/CyclePlanningSection.tsx` (~38 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.
+- **[Manutenibilidade]** `src/lib/expenseDomain.ts` (~1121 linhas) e `src/components/CyclePlanningSection.tsx` (~39 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.
