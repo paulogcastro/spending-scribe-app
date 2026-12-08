@@ -225,10 +225,10 @@ const Index = () => {
         </div>
       </header>
 
-      <main className="container space-y-5 pb-24 pt-4 sm:space-y-6 sm:pb-8 sm:pt-6">
+      <main className="container space-y-5 pb-36 pt-4 sm:space-y-6 sm:pb-8 sm:pt-6">
         {/* Barra superior: Seletor de ciclo + Segmented Control (Desktop) + Nova despesa */}
-        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-border/60 bg-background py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-          <div className="sm:justify-self-start">
+        <div className="sticky top-0 z-20 flex flex-col gap-3 border-b border-border/60 bg-background py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          <div className="lg:justify-self-start">
             <CycleSelector
               cycle={cycle}
               onNavigate={navigateCycle}
@@ -245,7 +245,7 @@ const Index = () => {
 
           <nav
             aria-label="Navegação principal"
-            className="hidden items-center gap-1 rounded-2xl border border-border bg-card p-1 shadow-card sm:inline-flex sm:justify-self-center"
+            className="hidden items-center gap-1 rounded-2xl border border-border bg-card p-1 shadow-card sm:order-3 sm:inline-flex sm:w-full sm:justify-center lg:order-none lg:w-auto lg:justify-self-center"
           >
             {navItems.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
@@ -268,7 +268,7 @@ const Index = () => {
             })}
           </nav>
 
-          <div className="sm:justify-self-end">
+          <div className="lg:justify-self-end">
             {activeTab === 'cycle-expenses' && (
               <Button
                 data-tour="new-expense-btn"

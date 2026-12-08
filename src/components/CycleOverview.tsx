@@ -63,9 +63,9 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
           )}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
         {/* Hero Card: Saldo disponível no ciclo */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-5">
+        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-1 lg:col-span-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -78,7 +78,7 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
                   aria-label="Como o saldo é calculado"
                   aria-expanded={showFormula}
                   onClick={() => setShowFormula(prev => !prev)}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  className="-my-2 -mr-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:my-0 sm:mr-0 sm:h-7 sm:w-7"
                 >
                   <Info className="h-3.5 w-3.5" />
                 </button>
@@ -113,7 +113,7 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
                 Renda ({formatCurrency(summary.income)}) − Reserva ({formatCurrency(summary.totalInvestmentGoal)}) − Despesas ({formatCurrency(summary.expenses)})
               </p>
               <p className="mt-1">
-                Rendas extras para o <strong>Saldo do ciclo</strong> compõem o limite principal de gastos e a distribuição por grupo; extras para <strong>Meta de investimentos</strong> somam apenas à reserva.
+                Rendas extras para o <strong>Saldo do ciclo</strong> compõem o limite principal de gastos e a distribuição por grupo; extras para <strong>Meta de investimento</strong> somam apenas à reserva.
               </p>
             </div>
           )}
@@ -152,7 +152,7 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
         </div>
 
         {/* Card: Despesas realizadas vs Limite */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-4">
+        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-1 lg:col-span-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <h2 className="text-xs font-medium text-muted-foreground">Despesas realizadas</h2>
@@ -194,7 +194,7 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
         </div>
 
         {/* Card: Ritmo diário e semanal */}
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-3">
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5 md:col-span-2 lg:col-span-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-xs font-semibold">
               <TrendingUp className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -204,7 +204,7 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
               {pace.daysRemaining} {pace.daysRemaining === 1 ? 'dia' : 'dias'}
             </span>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 md:grid-cols-1">
+          <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 lg:grid-cols-1">
             <div className="rounded-xl bg-secondary/70 p-3">
               <p className="text-xs text-muted-foreground">Disponível por dia</p>
               <p className="mt-0.5 whitespace-nowrap text-base font-bold tabular-nums text-foreground sm:text-lg">
