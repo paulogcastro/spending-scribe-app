@@ -23,6 +23,24 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Backend] — `TASK-BE-006`: incluir `extraIncomeToBalanceTotal` em `mainExpenseGoal` (`DEC-015`)
+- **O que foi alterado:**
+  - Atualizada `mainExpenseGoal(plan)` em `src/lib/cyclePlanning.ts` para `roundMoney(plan.plannedSalary + extraIncomeToBalanceTotal(plan) - plan.investmentBaseGoal)`, propagando automaticamente para `computeSubgoals`, `computePlanning`, `setDistributionAmount`, `computeCycleOverview` e ritmo (`pace`), mantendo `investmentBaseGoal <= plannedSalary` e rendas extras com `destination: 'investment'` fora do limite de despesas.
+  - Atualizados e complementados os testes em `src/lib/cyclePlanning.test.ts` e `src/lib/cycleOverview.test.ts` comprovando: (a) extra `'balance'` aumenta `mainExpenseGoal`, recalcula submetas proporcionais (inclusive residual `diarias`) e atualiza `expenseRemaining`/`pace`; (b) extra `'investment'` não altera `mainExpenseGoal`, submetas nem `pace` (somando apenas em `totalInvestmentGoal`); (c) `expenseRemaining === balanceAfterReserve` fecha no centavo quando `receivedSalary === plannedSalary` mesmo com mistura de extras `'balance'` e `'investment'`.
+- **Arquivos envolvidos:**
+  - `src/lib/cyclePlanning.ts`
+  - `src/lib/cyclePlanning.test.ts`
+  - `src/lib/cycleOverview.test.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (**141/141 testes**).
+  - `npm run build` → passou (`dist/assets/index-CQk5S33T.js` `870.52 kB`).
+- **Pendências / Observações:**
+  - Zero alterações em UI, schema ou backups.
+  - PR aberto a partir da branch `feat/main-expense-goal-balance-extras` sobre `main`; após merge em `main`, `TASK-FE-011` fica desbloqueada para alinhar os textos contextuais em `CyclePlanningSection.tsx` e `CycleOverview.tsx`.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #34/#35, registro de `DEC-015` e publicação de `TASK-BE-006` + `TASK-FE-011`
 - **O que foi alterado:**
   - Validada na `main` (`d017813`) a integração dos PRs #34 (`TASK-BE-005`) e #35 (`TASK-FE-010`), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md`.

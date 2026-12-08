@@ -54,15 +54,15 @@ test('indicadores usam só o ciclo indexado, suas cinco metas e reserva, sem pro
   const summary = computeCycleOverview(plan, domain, local(2026, 11, 22));
   assert.equal(summary.income, 3000);
   assert.equal(summary.expenses, 360);
-  assert.equal(summary.mainExpenseGoal, 2400);
-  assert.equal(summary.expenseRemaining, 2040);
+  assert.equal(summary.mainExpenseGoal, 2600);
+  assert.equal(summary.expenseRemaining, 2240);
   assert.equal(summary.totalInvestmentGoal, 600);
   assert.equal(summary.availableToInvest, 2640);
   assert.equal(summary.balanceAfterReserve, 2040);
   assert.deepEqual(summary.groupTotals, { carro: 0, casa: 300, fixos: 0, parcelados: 0, diarias: 60 });
-  assert.equal(summary.subgoals.diarias.amount, 1200);
-  assert.equal(summary.pace.daily, 95);
-  assert.equal(summary.pace.weekly, 665);
+  assert.equal(summary.subgoals.diarias.amount, 1300);
+  assert.equal(summary.pace.daily, 103.33);
+  assert.equal(summary.pace.weekly, 723.33);
   assert.equal(domain.cycles[plan.cycleId][0].date, '2027-01-01');
 });
 
@@ -185,16 +185,17 @@ test('D7: excluir grupo padrão não usado e criar grupo customizado preserva su
   assert.equal(summary.expenses, 150);
 });
 
-test('DEC-014: extra de investimento é neutro no saldo livre e conferência de fechamento calcula expected/diff', () => {
+test('DEC-014/DEC-015: extra balance compõe limite e ritmo, extra investment fica fora, e expenseRemaining === balanceAfterReserve fecha no centavo', () => {
   const basePlan = {
     ...createEmptyPlanning('2026-11-04'),
     plannedSalary: 5000,
     receivedSalary: 5000,
     investmentBaseGoal: 1000,
     investedAmount: 1200,
+    distribution: { carro: 10, casa: 20, fixos: 10, parcelados: 10 },
     extraIncomes: [
-      { id: 'e1', description: 'Freela', amount: 300, destination: 'balance' as const },
-      { id: 'e2', description: 'Bônus', amount: 500, destination: 'investment' as const },
+      { id: 'e1', description: 'Freela', amount: 300.45, destination: 'balance' as const },
+      { id: 'e2', description: 'Bônus', amount: 500.55, destination: 'investment' as const },
     ],
   };
   const domain = createExpenseDomainState();
@@ -203,7 +204,7 @@ test('DEC-014: extra de investimento é neutro no saldo livre e conferência de 
       id: 'exp-1',
       cycleId: '2026-11-04',
       description: 'Despesas do ciclo',
-      amount: 2000,
+      amount: 2000.1,
       group: 'diarias',
       nature: 'avulso',
       origin: 'manual',
@@ -215,21 +216,59 @@ test('DEC-014: extra de investimento é neutro no saldo livre e conferência de 
 
   // Sem actualClosingBalance informado -> diff é null
   const withoutActual = computeCycleOverview(basePlan, domain, local(2026, 11, 20));
-  assert.equal(withoutActual.income, 5800);
-  assert.equal(withoutActual.extraIncomeTotal, 800);
-  assert.equal(withoutActual.extraIncomeToBalanceTotal, 300);
-  assert.equal(withoutActual.investmentIncrement, 500);
-  assert.equal(withoutActual.totalInvestmentGoal, 1500);
-  assert.equal(withoutActual.mainExpenseGoal, 4000);
-  // balanceAfterReserve = 5800 - 2000 - 1500 = 2300 (o bônus de 500 p/ investimento fica neutro!)
-  assert.equal(withoutActual.balanceAfterReserve, 2300);
-  // expectedClosingBalance = 5800 - 2000 - 1200 (investedAmount) = 2600
-  assert.equal(withoutActual.expectedClosingBalance, 2600);
+  assert.equal(withoutActual.income, 5801);
+  assert.equal(withoutActual.extraIncomeTotal, 801);
+  assert.equal(withoutActual.extraIncomeToBalanceTotal, 300.45);
+  assert.equal(withoutActual.investmentIncrement, 500.55);
+  assert.equal(withoutActual.totalInvestmentGoal, 1500.55);
+  // mainExpenseGoal = 5000 + 300.45 - 1000 = 4300.45 (extra investment de 500.55 fica fora)
+  assert.equal(withoutActual.mainExpenseGoal, 4300.45);
+  // expenseRemaining = 4300.45 - 2000.10 = 2300.35; balanceAfterReserve = 5801 - 2000.10 - 1500.55 = 2300.35
+  assert.equal(withoutActual.expenseRemaining, 2300.35);
+  assert.equal(withoutActual.balanceAfterReserve, 2300.35);
+  assert.equal(withoutActual.expenseRemaining, withoutActual.balanceAfterReserve);
+  // Submetas proporcionais e ritmo diário/semanal refletem os 4300.45 (fechando residual no centavo)
+  assert.equal(withoutActual.subgoals.casa.amount, 860.09);
+  assert.equal(withoutActual.subgoals.diarias.amount, 2150.21);
+  assert.equal(withoutActual.pace.remaining, 150.11);
+
+  // Adicionar nova extra 'investment' não altera mainExpenseGoal, submetas nem pace
+  const withMoreInvestment = computeCycleOverview(
+    {
+      ...basePlan,
+      extraIncomes: [...basePlan.extraIncomes, { id: 'e3', description: 'Dividendos', amount: 400, destination: 'investment' as const }],
+    },
+    domain,
+    local(2026, 11, 20)
+  );
+  assert.equal(withMoreInvestment.mainExpenseGoal, withoutActual.mainExpenseGoal);
+  assert.deepEqual(withMoreInvestment.subgoals, withoutActual.subgoals);
+  assert.deepEqual(withMoreInvestment.pace, withoutActual.pace);
+  assert.equal(withMoreInvestment.totalInvestmentGoal, 1900.55);
+  assert.equal(withMoreInvestment.expenseRemaining, withMoreInvestment.balanceAfterReserve);
+
+  // Adicionar nova extra 'balance' aumenta mainExpenseGoal, submetas e pace mantendo expenseRemaining === balanceAfterReserve
+  const withMoreBalance = computeCycleOverview(
+    {
+      ...basePlan,
+      extraIncomes: [...basePlan.extraIncomes, { id: 'e4', description: 'Consultoria', amount: 200, destination: 'balance' as const }],
+    },
+    domain,
+    local(2026, 11, 20)
+  );
+  assert.equal(withMoreBalance.mainExpenseGoal, 4500.45);
+  assert.ok(withMoreBalance.subgoals.diarias.amount > withoutActual.subgoals.diarias.amount);
+  assert.ok(withMoreBalance.pace.daily > withoutActual.pace.daily);
+  assert.equal(withMoreBalance.expenseRemaining, 2500.35);
+  assert.equal(withMoreBalance.balanceAfterReserve, 2500.35);
+
+  // expectedClosingBalance = 5801 - 2000.10 - 1200 (investedAmount) = 2600.90
+  assert.equal(withoutActual.expectedClosingBalance, 2600.9);
   assert.equal(withoutActual.actualClosingBalance, undefined);
   assert.equal(withoutActual.closingBalanceDiff, null);
 
   // Diff positivo (sobra), negativo (falta) e zero (batendo)
-  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2750 }, domain, local(2026, 11, 20)).closingBalanceDiff, 150);
-  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2450.25 }, domain, local(2026, 11, 20)).closingBalanceDiff, -149.75);
-  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2600 }, domain, local(2026, 11, 20)).closingBalanceDiff, 0);
+  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2750.9 }, domain, local(2026, 11, 20)).closingBalanceDiff, 150);
+  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2451.15 }, domain, local(2026, 11, 20)).closingBalanceDiff, -149.75);
+  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2600.9 }, domain, local(2026, 11, 20)).closingBalanceDiff, 0);
 });

@@ -25,7 +25,7 @@
 
 ### `TASK-BE-006` — Incluir `extraIncomeToBalanceTotal` em `mainExpenseGoal` (`DEC-015`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** nenhuma (`TASK-BE-005` e `TASK-FE-010` já mergeadas em `main`)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-014`, `DEC-015` + regras de rendas extras atualizadas em `AGENTS.md`
@@ -41,8 +41,8 @@
 - **Critérios de aceitação:**
   - `mainExpenseGoal`, `computeSubgoals`, `computeCycleOverview` e todos os testes unitários 100% alinhados à `DEC-015`.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-006)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-006 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/main-expense-goal-balance-extras` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (141/141), `npm run build` (ok, `870.52 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
