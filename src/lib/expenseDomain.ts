@@ -270,12 +270,23 @@ export function addManualExpense(state: ExpenseDomainState, cycleId: string, gro
   const item = { ...rest, id: crypto.randomUUID(), cycleId, group, nature: 'avulso', origin };
   return parseExpenseDomainState(JSON.stringify({ ...state, cycles: { ...state.cycles, [cycleId]: [item, ...(state.cycles[cycleId] ?? [])] } }));
 }
-export function updateManualExpense(state: ExpenseDomainState, cycleId: string, expenseId: string, input: ManualExpenseInput): ExpenseDomainState {
+export function updateManualExpense(
+  state: ExpenseDomainState,
+  cycleId: string,
+  expenseId: string,
+  input: ManualExpenseInput & { group?: ManualExpenseGroup }
+): ExpenseDomainState {
   const item = state.cycles[cycleId]?.find(value => value.id === expenseId);
   const groupsMap = getBudgetGroupsMap(state);
   if (!item || item.nature !== 'avulso' || !isExpenseNatureCompatible(item.group, 'avulso', groupsMap)) throw new Error('Lançamento avulso não encontrado.');
+  const nextGroup = input.group ?? item.group;
+  if (nextGroup !== item.group) {
+    if (!groupsMap[nextGroup] || !groupsMap[nextGroup].active || !isExpenseNatureCompatible(nextGroup, 'avulso', groupsMap)) {
+      throw new Error('Este grupo não aceita despesas avulsas.');
+    }
+  }
   validateManualInput(state, input, item);
-  const updated = { ...item, description: input.description, amount: input.amount, categoryId: input.categoryId, paymentMethodId: input.paymentMethodId, date: input.date, note: input.note };
+  const updated = { ...item, group: nextGroup, description: input.description, amount: input.amount, categoryId: input.categoryId, paymentMethodId: input.paymentMethodId, date: input.date, note: input.note };
   return parseExpenseDomainState(JSON.stringify({ ...state, cycles: { ...state.cycles, [cycleId]: state.cycles[cycleId].map(value => value.id === expenseId ? updated : value) } }));
 }
 export function removeManualExpense(state: ExpenseDomainState, cycleId: string, expenseId: string): ExpenseDomainState {
@@ -328,12 +339,13 @@ export function saveBudgetGroup(
       const hasOccurrence = Object.values(state.cycles).some(items =>
         items.some(item => item.group === input.id && removedNatures.includes(item.nature))
       );
+      const definitionRecords = allDefinitionRecords(state);
       const hasRecurring =
         removedNatures.includes('recorrente') &&
-        Object.values(state.recurringDefinitions).some(def => def.group === input.id);
+        definitionRecords.some(def => 'dayOfMonth' in def && def.group === input.id);
       const hasInstallment =
         removedNatures.includes('parcelado') &&
-        Object.values(state.installmentDefinitions).some(def => def.group === input.id);
+        definitionRecords.some(def => 'totalInstallments' in def && def.group === input.id);
       if (hasOccurrence || hasRecurring || hasInstallment) {
         throw new Error('Não é possível desmarcar um tipo de gasto que já possui lançamentos ou compromissos neste grupo.');
       }
@@ -844,6 +856,7 @@ export interface CommitmentOccurrenceUpdate {
   categoryId: string;
   paymentMethodId: string;
   note?: string;
+  group?: string;
   totalInstallments?: number;
 }
 
@@ -882,6 +895,13 @@ export function updateCommitmentFromCycle(
   const original = state[catalog][definitionId];
   if (!original) throw new Error('Compromisso não encontrado.');
   const current = definitionAtCycle(original, fromCycleId);
+  const groupsMap = getBudgetGroupsMap(state);
+  const nextGroup = updates.group ?? current.group;
+  if (nextGroup !== current.group) {
+    if (!groupsMap[nextGroup] || !groupsMap[nextGroup].active || !isExpenseNatureCompatible(nextGroup, kind, groupsMap)) {
+      throw new Error('Este grupo não aceita este tipo de compromisso.');
+    }
+  }
   validateManualInput(
     state,
     { ...updates, date: fromCycleId },
@@ -904,6 +924,7 @@ export function updateCommitmentFromCycle(
   const patchedFields = {
     description: updates.description.trim(),
     amount: updates.amount,
+    group: nextGroup,
     categoryId: updates.categoryId,
     paymentMethodId: updates.paymentMethodId,
     note: updates.note,
