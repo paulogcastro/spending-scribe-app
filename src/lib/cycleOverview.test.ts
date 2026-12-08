@@ -368,3 +368,94 @@ test('DEC-016: computeCycleReport filtra por nature isolado e combinado (atual e
   const withoutPaid = computeCycleOverview(plan, domainWithoutPaid, local(2026, 11, 15));
   assert.deepEqual(withPaid, withoutPaid);
 });
+
+test('DEC-017: absorção opcional de estouros de outros grupos em Gastos diários', () => {
+  const cycleId = '2026-11-04';
+  const today = local(2026, 11, 24); // 10 dias restantes (24/11..03/12)
+  // mainExpenseGoal = 4000 -> carro 10% (400), casa 25% (1000), fixos 25% (1000), parcelados 0% (0), diarias 40% (1600)
+  const plan = {
+    ...createEmptyPlanning(cycleId),
+    plannedSalary: 5000,
+    receivedSalary: 5000,
+    investmentBaseGoal: 1000,
+    investedAmount: 500,
+    distribution: { carro: 10, casa: 25, fixos: 25, parcelados: 0 },
+  };
+  const baseOcc = {
+    cycleId,
+    origin: 'manual' as const,
+    date: '2026-11-10',
+    categoryId: 'category-outros',
+    paymentMethodId: 'payment-pix',
+  };
+  const domain = createExpenseDomainState();
+  domain.cycles[cycleId] = [
+    // carro: meta 400, gasto 650 -> estouro +250
+    { ...baseOcc, id: 'c1', description: 'Oficina', amount: 650, group: 'carro', nature: 'avulso' },
+    // casa: meta 1000, gasto 200 -> sobra de 800 (NÃO pode compensar estouro nem inflar diários)
+    { ...baseOcc, id: 'h1', description: 'Luz', amount: 200, group: 'casa', nature: 'avulso' },
+    // parcelados: meta 0%, gasto 150 -> estouro +150
+    {
+      ...baseOcc, id: 'p1', description: 'Parcela', amount: 150, group: 'parcelados',
+      nature: 'parcelado', definitionId: 'def-p1', installment: { number: 1, total: 2 },
+    },
+    // diarias: meta 1600, gasto 200
+    { ...baseOcc, id: 'd1', description: 'Mercado', amount: 200, group: 'diarias', nature: 'avulso' },
+  ];
+
+  // (a) Padrão (omitido / false): expõe otherGroupsOverrun = 400, mas não desconta nem altera pace
+  const defaultOverview = computeCycleOverview(plan, domain, today);
+  const explicitOff = computeCycleOverview(plan, domain, today, { absorbOverrunInDiarias: false });
+  assert.deepEqual(defaultOverview, explicitOff);
+  assert.equal(defaultOverview.otherGroupsOverrun, 400);
+  assert.equal(defaultOverview.diariasOverrunDiscount, 0);
+  assert.equal(defaultOverview.effectiveDiariasGoal, 1600);
+  assert.equal(defaultOverview.pace.remaining, 1400);
+  assert.equal(defaultOverview.pace.daily, 140);
+  assert.equal(defaultOverview.pace.weekly, 980);
+
+  // (b) e (c) Com absorbOverrunInDiarias: true -> desconta 400 (250 carro + 150 parcelados 0%), ignorando sobra de casa
+  const absorbed = computeCycleOverview(plan, domain, today, { absorbOverrunInDiarias: true });
+  assert.equal(absorbed.otherGroupsOverrun, 400);
+  assert.equal(absorbed.diariasOverrunDiscount, 400);
+  assert.equal(absorbed.effectiveDiariasGoal, 1200);
+  assert.equal(absorbed.pace.hasGoal, true);
+  assert.equal(absorbed.pace.remaining, 1000); // 1600 - 400 - 200
+  assert.equal(absorbed.pace.daily, 100); // 1000 / 10 dias
+  assert.equal(absorbed.pace.weekly, 700); // 100 * 7
+  // Invariantes: nenhum outro indicador financeiro é alterado
+  assert.deepEqual(absorbed.subgoals, defaultOverview.subgoals);
+  assert.equal(absorbed.income, defaultOverview.income);
+  assert.equal(absorbed.expenses, defaultOverview.expenses);
+  assert.equal(absorbed.expenseRemaining, defaultOverview.expenseRemaining);
+  assert.equal(absorbed.balanceAfterReserve, defaultOverview.balanceAfterReserve);
+  assert.equal(absorbed.expectedClosingBalance, defaultOverview.expectedClosingBalance);
+
+  // (d) Estouro > 100% da meta de diários: zera effectiveDiariasGoal/daily/weekly mantendo hasGoal=true e remaining negativo exato
+  const heavyDomain = createExpenseDomainState();
+  heavyDomain.cycles[cycleId] = [
+    // carro: meta 400, gasto 2200 -> estouro 1800 (> 1600 meta de diários)
+    { ...baseOcc, id: 'c2', description: 'Motor', amount: 2200, group: 'carro', nature: 'avulso' },
+    { ...baseOcc, id: 'd2', description: 'Padaria', amount: 150, group: 'diarias', nature: 'avulso' },
+  ];
+  const heavy = computeCycleOverview(plan, heavyDomain, today, { absorbOverrunInDiarias: true });
+  assert.equal(heavy.otherGroupsOverrun, 1800);
+  assert.equal(heavy.diariasOverrunDiscount, 1800);
+  assert.equal(heavy.effectiveDiariasGoal, 0);
+  assert.equal(heavy.pace.hasGoal, true);
+  assert.equal(heavy.pace.remaining, -350); // 1600 - 1800 - 150
+  assert.equal(heavy.pace.daily, 0);
+  assert.equal(heavy.pace.weekly, 0);
+
+  // (e) Meta de diários zerada (100% alocado em outros grupos): diariasOverrunDiscount === 0 e hasGoal === false
+  const zeroDiariasPlan = {
+    ...plan,
+    distribution: { carro: 25, casa: 25, fixos: 25, parcelados: 25 },
+  };
+  const zeroDiarias = computeCycleOverview(zeroDiariasPlan, heavyDomain, today, { absorbOverrunInDiarias: true });
+  assert.equal(zeroDiarias.subgoals.diarias.amount, 0);
+  assert.equal(zeroDiarias.otherGroupsOverrun, 1200); // carro 2200 - 1000
+  assert.equal(zeroDiarias.diariasOverrunDiscount, 0);
+  assert.equal(zeroDiarias.effectiveDiariasGoal, 0);
+  assert.equal(zeroDiarias.pace.hasGoal, false);
+});

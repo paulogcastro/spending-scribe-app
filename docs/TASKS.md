@@ -25,7 +25,7 @@
 
 ### `TASK-BE-008` — Cálculo dinâmico de absorção de estouros em `Gastos diários` (`DEC-017`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta`
+- **Status:** `Concluída`
 - **Dependências:** nenhuma (`main` pós PRs #38, #39 e #40)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-014`, `DEC-015`, `DEC-017`
@@ -47,8 +47,8 @@
 - **Critérios de aceitação:**
   - Fórmula conservadora, pura e determinística, 100% retrocompatível com chamadores/testes existentes.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-008)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-008 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/diarias-overrun-absorption-domain` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (144/144), `npm run build` (ok, `874.06 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 

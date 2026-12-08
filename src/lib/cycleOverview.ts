@@ -164,7 +164,16 @@ export function computeCycleReport(
   };
 }
 
-export function computeCycleOverview(plan: CyclePlanning, domain: ExpenseDomainState, today = new Date()) {
+export interface CycleOverviewOptions {
+  absorbOverrunInDiarias?: boolean;
+}
+
+export function computeCycleOverview(
+  plan: CyclePlanning,
+  domain: ExpenseDomainState,
+  today = new Date(),
+  options?: CycleOverviewOptions
+) {
   const planning = computePlanning(plan);
   const groupsMap = getBudgetGroupsMap(domain);
   const groupIds = Array.from(new Set([...Object.keys(groupsMap), 'carro', 'casa', 'fixos', 'parcelados', 'diarias']));
@@ -182,6 +191,15 @@ export function computeCycleOverview(plan: CyclePlanning, domain: ExpenseDomainS
   const actualClosingBalance = plan.actualClosingBalance;
   const closingBalanceDiff =
     actualClosingBalance !== undefined ? roundMoney(actualClosingBalance - expectedClosingBalance) : null;
+  const otherGroupsOverrun = roundMoney(
+    Object.keys(groupTotals).reduce((sum, id) => {
+      if (id === 'diarias') return sum;
+      return sum + Math.max(0, roundMoney((groupTotals[id] ?? 0) - (subgoals[id]?.amount ?? 0)));
+    }, 0)
+  );
+  const diariasOverrunDiscount =
+    options?.absorbOverrunInDiarias && subgoals.diarias.amount > 0 ? otherGroupsOverrun : 0;
+  const effectiveDiariasGoal = roundMoney(Math.max(0, subgoals.diarias.amount - diariasOverrunDiscount));
   return {
     ...planning, subgoals, income, expenses, groupTotals,
     availableToInvest: roundMoney(income - expenses),
@@ -191,6 +209,9 @@ export function computeCycleOverview(plan: CyclePlanning, domain: ExpenseDomainS
     expectedClosingBalance,
     actualClosingBalance,
     closingBalanceDiff,
-    pace: getCyclePace(plan.cycleId, subgoals.diarias.amount, groupTotals.diarias, today),
+    otherGroupsOverrun,
+    diariasOverrunDiscount,
+    effectiveDiariasGoal,
+    pace: getCyclePace(plan.cycleId, subgoals.diarias.amount, roundMoney(groupTotals.diarias + diariasOverrunDiscount), today),
   };
 }
