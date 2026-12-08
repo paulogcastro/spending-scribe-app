@@ -57,9 +57,9 @@ export function totalInvestmentGoal(plan: CyclePlanning): number {
   return roundMoney(plan.investmentBaseGoal + investmentIncrement(plan));
 }
 
-// Meta principal de despesas: exclusivamente salário planejado menos meta de investimento.
+// Meta principal de despesas: salário planejado + rendas extras para o saldo do ciclo - meta-base de investimento (DEC-015).
 export function mainExpenseGoal(plan: CyclePlanning): number {
-  return roundMoney(plan.plannedSalary - plan.investmentBaseGoal);
+  return roundMoney(plan.plannedSalary + extraIncomeToBalanceTotal(plan) - plan.investmentBaseGoal);
 }
 
 function allEditableGroups(plan: CyclePlanning, extraGroups: string[] = []): string[] {

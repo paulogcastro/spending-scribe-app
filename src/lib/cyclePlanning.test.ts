@@ -37,12 +37,15 @@ function makeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-test('meta principal de despesas = salário planejado - meta-base, sem rendas extras', () => {
+test('meta principal de despesas = salário planejado + extras para saldo - meta-base (extras de investimento ficam fora)', () => {
   let plan = createEmptyPlanning('2026-11-04');
   plan = setPlannedSalary(plan, 6000);
   plan = setInvestmentBaseGoal(plan, 1000);
   plan = addExtraIncome(plan, { description: 'Freela', amount: 800 });
-  assert.equal(mainExpenseGoal(plan), 5000);
+  plan = addExtraIncome(plan, { description: 'PLR', amount: 500, destination: 'investment' });
+  assert.equal(mainExpenseGoal(plan), 5800);
+  // A trava investmentBaseGoal <= plannedSalary permanece protegida contra exclusão de renda extra.
+  assert.throws(() => setInvestmentBaseGoal(plan, 6100), /salário planejado/);
 });
 
 test('meta total de investimento = meta-base + soma integral das rendas extras', () => {
@@ -234,10 +237,12 @@ test('computePlanning consolida todos os derivados pela mesma fonte de cálculo'
   plan = addExtraIncome(plan, { description: 'Freela', amount: 250 });
   const derived = computePlanning(plan);
   assert.equal(derived.extraIncomeTotal, 250);
+  assert.equal(derived.extraIncomeToBalanceTotal, 250);
   assert.equal(derived.investmentIncrement, 0);
   assert.equal(derived.totalInvestmentGoal, 1000);
-  assert.equal(derived.mainExpenseGoal, 5000);
+  assert.equal(derived.mainExpenseGoal, 5250);
   assert.equal(derived.subgoals.diarias.percent, 100);
+  assert.equal(derived.subgoals.diarias.amount, 5250);
 });
 
 test('copyConfigFrom não copia realizações e valida o ciclo de destino', () => {
@@ -269,10 +274,12 @@ test('renda extra aceita data civil opcional de recebimento, persiste e rejeita 
   assert.throws(() => addExtraIncome(plan, { description: 'Erro', amount: 100, date: '18/11/2026' }));
 });
 
-test('destino individual da renda extra separa saldo livre e incremento de investimento sem alterar mainExpenseGoal', () => {
+test('DEC-015: destino individual da renda extra separa limite proporcional (balance) e incremento de investimento (investment)', () => {
   let plan = createEmptyPlanning('2026-11-04');
   plan = setPlannedSalary(plan, 6000);
   plan = setInvestmentBaseGoal(plan, 1000);
+  plan = setDistributionPercent(plan, 'carro', 10);
+  plan = setDistributionPercent(plan, 'casa', 20);
   plan = addExtraIncome(plan, { description: 'Freela', amount: 400 }); // padrão 'balance'
   plan = addExtraIncome(plan, { description: 'PLR', amount: 600, destination: 'investment' });
 
@@ -280,21 +287,30 @@ test('destino individual da renda extra separa saldo livre e incremento de inves
   assert.equal(extraIncomeToBalanceTotal(plan), 400);
   assert.equal(investmentIncrement(plan), 600);
   assert.equal(totalInvestmentGoal(plan), 1600);
-  assert.equal(mainExpenseGoal(plan), 5000);
+  // 6000 + 400 (balance) - 1000 (meta-base) = 5400; os 600 de investment ficam fora do limite
+  assert.equal(mainExpenseGoal(plan), 5400);
 
   const derived = computePlanning(plan);
   assert.equal(derived.extraIncomeTotal, 1000);
   assert.equal(derived.extraIncomeToBalanceTotal, 400);
   assert.equal(derived.investmentIncrement, 600);
   assert.equal(derived.totalInvestmentGoal, 1600);
-  assert.equal(derived.mainExpenseGoal, 5000);
+  assert.equal(derived.mainExpenseGoal, 5400);
+  assert.equal(derived.subgoals.carro.amount, 540);
+  assert.equal(derived.subgoals.casa.amount, 1080);
+  assert.equal(derived.subgoals.diarias.percent, 70);
+  assert.equal(derived.subgoals.diarias.amount, 3780);
 
-  // Alternar destino de 'investment' -> 'balance' recalcula imediatamente
+  // Alternar destino de 'investment' -> 'balance' recalcula imediatamente limite, submetas e meta de investimento
   const plrId = plan.extraIncomes[1].id;
   plan = updateExtraIncome(plan, plrId, { destination: 'balance' });
   assert.equal(extraIncomeToBalanceTotal(plan), 1000);
   assert.equal(investmentIncrement(plan), 0);
   assert.equal(totalInvestmentGoal(plan), 1000);
+  assert.equal(mainExpenseGoal(plan), 6000);
+  assert.equal(computeSubgoals(plan).carro.amount, 600);
+  assert.equal(computeSubgoals(plan).casa.amount, 1200);
+  assert.equal(computeSubgoals(plan).diarias.amount, 4200);
 
   // Persistência valida destination e rejeita valor inválido
   const parsed = parsePlanningState(JSON.stringify(upsertPlanning({ version: 1, plans: {} }, plan)));
