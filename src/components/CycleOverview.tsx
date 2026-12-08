@@ -113,7 +113,7 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
                 Renda ({formatCurrency(summary.income)}) − Reserva ({formatCurrency(summary.totalInvestmentGoal)}) − Despesas ({formatCurrency(summary.expenses)})
               </p>
               <p className="mt-1">
-                Rendas extras aumentam seu saldo livre neste card, mas não aumentam o limite principal de gastos.
+                Rendas extras para o <strong>Saldo do ciclo</strong> compõem o limite principal de gastos e a distribuição por grupo; extras para <strong>Meta de investimentos</strong> somam apenas à reserva.
               </p>
             </div>
           )}

@@ -374,8 +374,9 @@ export function CyclePlanningSection({
   const invDiffPct = invPct - 100;
   const investmentSalaryPercent = salaryDraft > 0 ? roundMoney((investmentBaseDraft / salaryDraft) * 100) : 0;
 
-  const incomeInvestPct = planning.plannedSalary > 0 ? Math.round((planning.investmentBaseGoal / planning.plannedSalary) * 100) : 0;
-  const incomeExpensePct = planning.plannedSalary > 0 ? Math.max(0, 100 - incomeInvestPct) : 0;
+  const baseBalancePool = roundMoney(planning.plannedSalary + derived.extraIncomeToBalanceTotal);
+  const incomeInvestPct = baseBalancePool > 0 ? Math.round((planning.investmentBaseGoal / baseBalancePool) * 100) : 0;
+  const incomeExpensePct = baseBalancePool > 0 ? Math.max(0, 100 - incomeInvestPct) : 0;
   const dailyAvg = totalDays > 0 ? Math.max(0, subgoals.diarias?.amount ?? 0) / totalDays : 0;
 
   const sortedExtraIncomes = useMemo(
@@ -491,12 +492,12 @@ export function CyclePlanningSection({
 
   return (
     <section className="space-y-4" aria-label="Planejamento do ciclo">
-      {planning.plannedSalary <= 0 && (
+      {planning.plannedSalary <= 0 && derived.mainExpenseGoal <= 0 && (
         <div className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5">
             <p className="text-sm font-semibold text-foreground">Passo 1: informe seu Salário do ciclo</p>
             <p className="text-xs text-muted-foreground">
-              Salve o salário para liberar o limite principal de despesas e distribuir suas metas por grupo.
+              Salve o salário (ou adicione uma renda extra para o saldo) para liberar o limite principal de despesas e distribuir suas metas por grupo.
             </p>
           </div>
           <Button
@@ -889,7 +890,7 @@ export function CyclePlanningSection({
             <div>
               <h2 className="text-sm font-bold">Distribuição do orçamento</h2>
               <p className="text-xs text-muted-foreground">
-                Limite principal de despesas: <strong className="text-foreground tabular-nums">{formatCurrency(derived.mainExpenseGoal)}</strong> · Calculado sobre o salário (rendas extras ficam livres no saldo)
+                Limite principal de despesas: <strong className="text-foreground tabular-nums">{formatCurrency(derived.mainExpenseGoal)}</strong> · Salário + extras para o saldo − meta-base de investimento
               </p>
             </div>
           </div>
@@ -905,7 +906,7 @@ export function CyclePlanningSection({
             {distributionOver100
               ? `${editablePercentSum}% (excede 100%)`
               : derived.mainExpenseGoal <= 0
-                ? 'Aguardando salário'
+                ? 'Aguardando renda'
                 : `${totalPercent}% alocado`}
           </span>
         </div>
@@ -945,7 +946,7 @@ export function CyclePlanningSection({
           <div className="space-y-3">
             {derived.mainExpenseGoal <= 0 && (
               <p className="rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
-                Defina e salve o salário do ciclo para distribuir por valor em R$. Enquanto isso, você já pode pré-configurar os percentuais (%).
+                Defina o salário do ciclo (ou adicione uma renda extra para o saldo) para distribuir por valor em R$. Enquanto isso, você já pode pré-configurar os percentuais (%).
               </p>
             )}
             <div className="hidden gap-3 border-b border-border pb-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1.2fr)_7.5rem_9.5rem]">
@@ -1034,7 +1035,7 @@ export function CyclePlanningSection({
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Resumo do fluxo da renda</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Como o salário é dividido (Gastos diários recebe o restante)
+                Como o limite de despesas é formado (Gastos diários recebe o restante)
               </p>
             </div>
 
@@ -1043,6 +1044,12 @@ export function CyclePlanningSection({
                 <span className="text-muted-foreground">Salário do ciclo</span>
                 <span className="whitespace-nowrap font-semibold tabular-nums">{formatCurrency(planning.plannedSalary)}</span>
               </div>
+              {derived.extraIncomeToBalanceTotal > 0 && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">(+) Rendas extras para o saldo</span>
+                  <span className="whitespace-nowrap font-semibold text-success tabular-nums">+ {formatCurrency(derived.extraIncomeToBalanceTotal)}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">(-) Meta-base de investimento</span>
                 <span className="whitespace-nowrap font-semibold text-investment tabular-nums">- {formatCurrency(planning.investmentBaseGoal)}</span>
@@ -1232,7 +1239,7 @@ export function CyclePlanningSection({
           <DialogHeader>
             <DialogTitle>{extraEditor?.id ? 'Editar renda extra' : 'Nova renda extra'}</DialogTitle>
             <DialogDescription>
-              Escolha se a entrada soma ao saldo livre do ciclo ou aumenta sua meta de investimentos (sem alterar o limite de gastos).
+              Escolha o destino da entrada: compor o saldo e o limite de gastos do ciclo, ou somar apenas à meta de investimentos.
             </DialogDescription>
           </DialogHeader>
           {extraEditor && (
@@ -1273,8 +1280,8 @@ export function CyclePlanningSection({
                   className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2"
                 >
                   {([
-                    ['balance', 'Saldo disponível do ciclo', 'Fica livre no saldo do ciclo'],
-                    ['investment', 'Meta de investimentos', 'Soma à meta de investimentos'],
+                    ['balance', 'Saldo disponível do ciclo', 'Soma ao saldo e ao limite de gastos'],
+                    ['investment', 'Meta de investimentos', 'Soma só à meta de investimentos'],
                   ] as const).map(([destKey, title, hint]) => {
                     const active = extraEditor.destination === destKey;
                     return (

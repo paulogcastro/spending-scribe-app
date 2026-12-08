@@ -48,7 +48,7 @@
 
 ### `TASK-FE-011` — Alinhar copy e estados de *Planejamento* e *Despesas* à `DEC-015`
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(2ª prioridade — iniciar após merge de `TASK-BE-006` em `main`)*
+- **Status:** `Concluída` *(aguardando aprovação do usuário para commit/PR)*
 - **Dependências:** `TASK-BE-006`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-010`, `DEC-014`, `DEC-015`
@@ -64,8 +64,8 @@
   - Nenhuma frase contraditória com `DEC-015` restante em *Planejamento* ou *Despesas*.
   - Verificado no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro) com extra `'balance'` aumentando o limite e as metas de grupo e extra `'investment'` mantendo o limite intacto.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-011)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-011 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/extra-income-balance-goal-copy` *(PR pendente de aprovação do usuário)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (141/141), `npm run build` OK (`871.10 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
