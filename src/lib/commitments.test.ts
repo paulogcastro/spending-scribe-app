@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addCommitment, anticipateInstallment, cancelCommitmentFromCycle, commitmentStatus, correctCommitmentOccurrence, createExpenseDomainState, definitionAtCycle, EXPENSE_DOMAIN_STORAGE_KEY, futureChangeCycle, futureCommitmentCycles, generateCycleCommitments, installmentProgress, loadExpenseDomainState, parseExpenseDomainState, plannedCommitments, reviseCommitment, saveBudgetGroup, saveExpenseDomainState, updateCommitmentFromCycle, type CommitmentInput } from './expenseDomain';
+import { addCommitment, addManualExpense, anticipateInstallment, cancelCommitmentFromCycle, commitmentStatus, correctCommitmentOccurrence, createExpenseDomainState, definitionAtCycle, EXPENSE_DOMAIN_STORAGE_KEY, futureChangeCycle, futureCommitmentCycles, generateCycleCommitments, installmentProgress, loadExpenseDomainState, materializePendingCommitments, parseExpenseDomainState, plannedCommitments, reviseCommitment, saveBudgetGroup, saveExpenseDomainState, setRecurringOccurrencePaid, updateCommitmentFromCycle, updateCommitmentOccurrenceInCycle, type CommitmentInput } from './expenseDomain';
 import { applyBackup, buildBackup, parseBackup } from './backup';
 import { CYCLE_STORAGE_KEY, createFinancialCycle } from './financialCycles';
+import { migrateCycleStartDay } from './cycleStartDayMigration';
+import { createEmptyPlanning } from './cyclePlanning';
 
 const nov = '2026-11-04'; const dec = '2026-12-04'; const jan = '2027-01-04';
 const input: CommitmentInput = { description: 'Aluguel', amount: 1000, group: 'casa', categoryId: 'category-moradia', paymentMethodId: 'payment-pix', startCycleId: nov, dayOfMonth: 5, totalInstallments: 3 };
@@ -445,4 +447,102 @@ test('updateCommitmentFromCycle troca grupo a partir de fromCycleId preservando 
     () => saveBudgetGroup(instState, { id: 'casa', name: 'Casa', icon: 'home', color: 'amber', active: true, allowedNatures: ['avulso', 'recorrente'] }),
     /Não é possível desmarcar/
   );
+});
+
+test('DEC-016: setRecurringOccurrencePaid marca/desmarca recorrente, rejeita outras naturezas e preserva paid em edições, geração e migração de startDay', () => {
+  let state = recurring();
+  const [recId] = Object.keys(state.recurringDefinitions);
+  state = addCommitment(state, 'parcelado', { ...input, description: 'Compra', group: 'parcelados', amount: 100 });
+  state = addManualExpense(state, nov, 'diarias', {
+    description: 'Café',
+    amount: 15,
+    categoryId: 'category-alimentacao',
+    paymentMethodId: 'payment-pix',
+    date: '2026-11-05',
+  });
+  state = generateCycleCommitments(state, nov, nov);
+
+  const recOcc = state.cycles[nov].find(item => item.nature === 'recorrente')!;
+  const instOcc = state.cycles[nov].find(item => item.nature === 'parcelado')!;
+  const avulsoOcc = state.cycles[nov].find(item => item.nature === 'avulso')!;
+
+  // Recorrente manual nasce não paga
+  assert.equal(recOcc.paid, undefined);
+
+  // Marca como paga
+  state = setRecurringOccurrencePaid(state, nov, recOcc.id, true);
+  assert.equal(state.cycles[nov].find(item => item.id === recOcc.id)?.paid, true);
+
+  // Rejeita avulsa, parcelada, ID inexistente e schema com paid fora de recorrente
+  assert.throws(() => setRecurringOccurrencePaid(state, nov, avulsoOcc.id, true));
+  assert.throws(() => setRecurringOccurrencePaid(state, nov, instOcc.id, true));
+  assert.throws(() => setRecurringOccurrencePaid(state, nov, 'inexistente', true));
+  assert.throws(() => parseExpenseDomainState(JSON.stringify({
+    ...state,
+    cycles: { ...state.cycles, [nov]: state.cycles[nov].map(item => item.id === avulsoOcc.id ? { ...item, paid: true } : item) },
+  })));
+  assert.throws(() => parseExpenseDomainState(JSON.stringify({
+    ...state,
+    cycles: { ...state.cycles, [nov]: state.cycles[nov].map(item => item.id === instOcc.id ? { ...item, paid: false } : item) },
+  })));
+
+  // Preserva paid em correctCommitmentOccurrence, updateCommitmentOccurrenceInCycle e updateCommitmentFromCycle
+  state = correctCommitmentOccurrence(state, nov, recOcc.id, 1050);
+  assert.equal(state.cycles[nov].find(item => item.id === recOcc.id)?.paid, true);
+
+  state = updateCommitmentOccurrenceInCycle(state, nov, recOcc.id, {
+    description: 'Aluguel ajustado',
+    amount: 1100,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+  });
+  assert.equal(state.cycles[nov].find(item => item.id === recOcc.id)?.paid, true);
+
+  state = updateCommitmentFromCycle(state, 'recorrente', recId, nov, {
+    description: 'Aluguel mensal',
+    amount: 1150,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    group: 'fixos',
+  });
+  assert.equal(state.cycles[nov].find(item => item.id === recOcc.id)?.paid, true);
+  assert.equal(state.cycles[nov].find(item => item.id === recOcc.id)?.group, 'fixos');
+
+  // Geração idempotente preserva paid em nov e cria dec sem paid
+  state = materializePendingCommitments(state, dec, dec);
+  assert.equal(state.cycles[nov].find(item => item.id === recOcc.id)?.paid, true);
+  const decRec = state.cycles[dec].find(item => item.definitionId === recId)!;
+  assert.equal(decRec.paid, undefined);
+
+  // Migração de startDay preserva paid: true na ocorrência remapeada
+  const migrated = migrateCycleStartDay(
+    {
+      version: 1,
+      startDay: 4,
+      selectedCycleId: nov,
+      cycles: { [nov]: createFinancialCycle(nov, 4), [dec]: createFinancialCycle(dec, 4) },
+    },
+    { version: 1, plans: { [nov]: createEmptyPlanning(nov) } },
+    state,
+    16,
+    new Date(2026, 10, 20)
+  );
+  const migratedNovRec = migrated.expenseDomain.cycles['2026-11-16'].find(item => item.definitionId === recId)!;
+  assert.equal(migratedNovRec.paid, true);
+
+  // Round-trip de backup v3 preserva paid: true e backup sem paid segue válido
+  const storage = memory();
+  storage.setItem(CYCLE_STORAGE_KEY, JSON.stringify({ version: 1, selectedCycleId: nov, cycles: { [nov]: createFinancialCycle(nov) } }));
+  saveExpenseDomainState(storage, state);
+  const backupWithPaid = buildBackup(storage, {});
+  const restored = memory();
+  applyBackup(restored, backupWithPaid);
+  assert.equal(loadExpenseDomainState(restored).cycles[nov].find(item => item.id === recOcc.id)?.paid, true);
+
+  // Desmarcar como não paga remove/desativa paid e mantém backup válido
+  state = setRecurringOccurrencePaid(state, nov, recOcc.id, false);
+  assert.equal(state.cycles[nov].find(item => item.id === recOcc.id)?.paid, undefined);
+  saveExpenseDomainState(storage, state);
+  const backupWithoutPaid = parseBackup(JSON.stringify(buildBackup(storage, {})));
+  assert.equal(backupWithoutPaid.expenseDomain?.cycles[nov].find(item => item.id === recOcc.id)?.paid, undefined);
 });

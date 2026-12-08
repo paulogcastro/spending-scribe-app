@@ -1,5 +1,5 @@
 import type { CyclePlanning } from '../types/finance';
-import { getBudgetGroupsMap, type ExpenseDomainState } from './expenseDomain';
+import { getBudgetGroupsMap, type ExpenseDomainState, type ExpenseNature } from './expenseDomain';
 import { computePlanning, computeSubgoals, roundMoney } from './cyclePlanning';
 import { adjacentCycle, createFinancialCycle, cycleStartDate } from './financialCycles';
 
@@ -54,6 +54,7 @@ export function computeCategoryBreakdown(domain: ExpenseDomainState, cycleId: st
 export interface CategoryBreakdownFilter {
   groupId?: string;
   paymentMethodId?: string;
+  nature?: ExpenseNature;
 }
 
 export interface CategoryReportItem {
@@ -90,9 +91,10 @@ export function computeCycleReport(
   cycleId: string,
   filter: CategoryBreakdownFilter = {}
 ): CycleReportSummary {
-  const matchesFilter = (item: { group: string; paymentMethodId: string }) => {
+  const matchesFilter = (item: { group: string; paymentMethodId: string; nature: ExpenseNature }) => {
     if (filter.groupId && item.group !== filter.groupId) return false;
     if (filter.paymentMethodId && item.paymentMethodId !== filter.paymentMethodId) return false;
+    if (filter.nature && item.nature !== filter.nature) return false;
     return true;
   };
 

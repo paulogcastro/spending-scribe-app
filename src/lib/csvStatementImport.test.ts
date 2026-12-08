@@ -453,16 +453,35 @@ test('importExpensesBatch suporta lote misto avulso + recorrente + parcelado com
   assert.equal(recurringDefs[0].status, 'ativa');
 
   const recOccurrence = items.find(item => item.nature === 'recorrente');
+  const avulsoOccurrence = items.find(item => item.nature === 'avulso');
+  const instOccurrence = items.find(item => item.nature === 'parcelado');
   assert.equal(recOccurrence?.id, `commitment:${recurringDefs[0].id}:${targetCycleId}`);
   assert.equal(recOccurrence?.definitionId, recurringDefs[0].id);
   assert.equal(recOccurrence?.origin, 'importacao');
+  assert.equal(recOccurrence?.paid, true);
   assert.equal(recOccurrence?.date, '2026-11-10');
+  assert.equal(avulsoOccurrence?.paid, undefined);
+  assert.equal(instOccurrence?.paid, undefined);
 
-  // Idempotência no ciclo destino
+  // Recorrente importada com origin !== 'importacao' (ex.: 'notificacao') nasce sem paid
+  const fromNotif = importExpensesBatch(base, targetCycleId, [{
+    mode: 'recorrente',
+    description: 'SPOTIFY',
+    amount: 21.9,
+    group: 'fixos',
+    categoryId: 'category-assinaturas',
+    paymentMethodId: 'payment-credito',
+    date: '2026-11-10',
+    dayOfMonth: 10,
+    origin: 'notificacao',
+  }]);
+  assert.equal(fromNotif.cycles[targetCycleId][0].paid, undefined);
+
+  // Idempotência no ciclo destino (preserva paid: true)
   assert.equal(generateCycleCommitments(imported, targetCycleId, targetCycleId).cycles[targetCycleId].length, 3);
-  assert.equal(materializePendingCommitments(imported, targetCycleId, targetCycleId).cycles[targetCycleId].length, 3);
+  assert.equal(materializePendingCommitments(imported, targetCycleId, targetCycleId).cycles[targetCycleId].find(i => i.nature === 'recorrente')?.paid, true);
 
-  // Ciclo seguinte projeta recorrência + parcela 4/10 sem persistir
+  // Ciclo seguinte projeta recorrência (sem paid) + parcela 4/10 sem persistir
   const nextCycleId = adjacentCycle(targetCycleId, 1).id;
   const nextPlanned = plannedCommitments(imported, nextCycleId);
   assert.equal(nextPlanned.length, 2);
@@ -470,6 +489,7 @@ test('importExpensesBatch suporta lote misto avulso + recorrente + parcelado com
   const nextInst = nextPlanned.find(item => item.nature === 'parcelado');
   assert.equal(nextRec?.description, 'NETFLIX');
   assert.equal(nextRec?.date, '2026-12-10');
+  assert.equal(nextRec?.paid, undefined);
   assert.deepEqual(nextInst?.installment, { number: 4, total: 10 });
   assert.equal(imported.cycles[nextCycleId], undefined);
 

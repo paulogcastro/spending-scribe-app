@@ -272,3 +272,99 @@ test('DEC-014/DEC-015: extra balance compõe limite e ritmo, extra investment fi
   assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2451.15 }, domain, local(2026, 11, 20)).closingBalanceDiff, -149.75);
   assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2600.9 }, domain, local(2026, 11, 20)).closingBalanceDiff, 0);
 });
+
+test('DEC-016: computeCycleReport filtra por nature isolado e combinado (atual e anterior) e paid não altera overview', () => {
+  const domain = createExpenseDomainState();
+  domain.cycles['2026-11-04'] = [
+    {
+      id: 'av-1', cycleId: '2026-11-04', description: 'Mercado', amount: 250,
+      group: 'diarias', nature: 'avulso', origin: 'manual', date: '2026-11-08',
+      categoryId: 'category-alimentacao', paymentMethodId: 'payment-pix',
+    },
+    {
+      id: 'rec-1', cycleId: '2026-11-04', description: 'Internet', amount: 120,
+      group: 'casa', nature: 'recorrente', origin: 'importacao', date: '2026-11-10',
+      categoryId: 'category-moradia', paymentMethodId: 'payment-credito', definitionId: 'def-rec-1', paid: true,
+    },
+    {
+      id: 'rec-2', cycleId: '2026-11-04', description: 'Aluguel', amount: 1200,
+      group: 'fixos', nature: 'recorrente', origin: 'manual', date: '2026-11-05',
+      categoryId: 'category-moradia', paymentMethodId: 'payment-pix', definitionId: 'def-rec-2',
+    },
+    {
+      id: 'parc-1', cycleId: '2026-11-04', description: 'Celular', amount: 300,
+      group: 'casa', nature: 'parcelado', origin: 'manual', date: '2026-11-12',
+      categoryId: 'category-outros', paymentMethodId: 'payment-credito', definitionId: 'def-parc-1',
+      installment: { number: 2, total: 6 },
+    },
+  ];
+  domain.cycles['2026-10-04'] = [
+    {
+      id: 'prev-av-1', cycleId: '2026-10-04', description: 'Mercado', amount: 200,
+      group: 'diarias', nature: 'avulso', origin: 'manual', date: '2026-10-08',
+      categoryId: 'category-alimentacao', paymentMethodId: 'payment-pix',
+    },
+    {
+      id: 'prev-rec-1', cycleId: '2026-10-04', description: 'Internet', amount: 100,
+      group: 'casa', nature: 'recorrente', origin: 'manual', date: '2026-10-10',
+      categoryId: 'category-moradia', paymentMethodId: 'payment-credito', definitionId: 'def-rec-1',
+    },
+    {
+      id: 'prev-rec-2', cycleId: '2026-10-04', description: 'Aluguel', amount: 1200,
+      group: 'fixos', nature: 'recorrente', origin: 'manual', date: '2026-10-05',
+      categoryId: 'category-moradia', paymentMethodId: 'payment-pix', definitionId: 'def-rec-2',
+    },
+    {
+      id: 'prev-parc-1', cycleId: '2026-10-04', description: 'Celular', amount: 300,
+      group: 'casa', nature: 'parcelado', origin: 'manual', date: '2026-10-12',
+      categoryId: 'category-outros', paymentMethodId: 'payment-credito', definitionId: 'def-parc-1',
+      installment: { number: 1, total: 6 },
+    },
+  ];
+
+  const onlyRecurring = computeCycleReport(domain, '2026-11-04', { nature: 'recorrente' });
+  assert.equal(onlyRecurring.total, 1320);
+  assert.equal(onlyRecurring.previousTotal, 1300);
+  assert.equal(onlyRecurring.deltaAmount, 20);
+  assert.equal(onlyRecurring.count, 2);
+
+  const onlyInstallments = computeCycleReport(domain, '2026-11-04', { nature: 'parcelado' });
+  assert.equal(onlyInstallments.total, 300);
+  assert.equal(onlyInstallments.previousTotal, 300);
+  assert.equal(onlyInstallments.deltaAmount, 0);
+  assert.equal(onlyInstallments.count, 1);
+
+  const onlyAvulso = computeCycleReport(domain, '2026-11-04', { nature: 'avulso' });
+  assert.equal(onlyAvulso.total, 250);
+  assert.equal(onlyAvulso.previousTotal, 200);
+  assert.equal(onlyAvulso.deltaAmount, 50);
+  assert.equal(onlyAvulso.deltaPercent, 25);
+
+  // Combinado: nature + groupId + paymentMethodId
+  const combined = computeCycleReport(domain, '2026-11-04', {
+    nature: 'recorrente',
+    groupId: 'casa',
+    paymentMethodId: 'payment-credito',
+  });
+  assert.equal(combined.total, 120);
+  assert.equal(combined.previousTotal, 100);
+  assert.equal(combined.deltaAmount, 20);
+  assert.equal(combined.deltaPercent, 20);
+  assert.equal(combined.count, 1);
+
+  // paid: true é checklist visual e não altera nenhum cálculo de computeCycleOverview
+  const plan = { ...createEmptyPlanning('2026-11-04'), plannedSalary: 5000, receivedSalary: 5000, investmentBaseGoal: 1000 };
+  const withPaid = computeCycleOverview(plan, domain, local(2026, 11, 15));
+  const domainWithoutPaid = {
+    ...domain,
+    cycles: {
+      ...domain.cycles,
+      '2026-11-04': domain.cycles['2026-11-04'].map(({ paid: ignored, ...rest }) => {
+        void ignored;
+        return rest;
+      }),
+    },
+  };
+  const withoutPaid = computeCycleOverview(plan, domainWithoutPaid, local(2026, 11, 15));
+  assert.deepEqual(withPaid, withoutPaid);
+});

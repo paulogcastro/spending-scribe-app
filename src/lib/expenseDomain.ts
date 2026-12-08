@@ -54,10 +54,12 @@ export type ExpenseOrigin = z.infer<typeof originSchema>;
 export const expenseOccurrenceSchema = z.object({
   ...common, cycleId, nature: natureSchema, date,
   origin: originSchema, definitionId: id.optional(), installment: installment.optional(),
+  paid: z.boolean().optional(),
 }).strict().superRefine((value, ctx) => {
   if ((value.nature === 'parcelado') !== (value.installment !== undefined)) ctx.addIssue({ code: 'custom', message: 'Dados de parcela incompatíveis com a natureza.' });
   if (value.nature === 'avulso' && value.definitionId !== undefined) ctx.addIssue({ code: 'custom', message: 'Despesa avulsa não possui definição permanente.' });
   if (value.nature !== 'avulso' && value.definitionId === undefined) ctx.addIssue({ code: 'custom', message: 'Recorrências e parcelas exigem uma definição permanente.' });
+  if (value.paid !== undefined && value.nature !== 'recorrente') ctx.addIssue({ code: 'custom', message: 'Status pago é permitido apenas para despesas recorrentes.' });
 });
 const status = z.enum(['ativa', 'suspensa', 'concluida']);
 const recurringFields = { ...common, active: z.boolean(), status: status.optional(), startDate: date, endDate: date.optional(), dayOfMonth: z.number().int().min(1).max(31) };
@@ -700,6 +702,7 @@ export function importExpensesBatch(
         paymentMethodId: item.paymentMethodId,
         date: item.date,
         origin,
+        ...(origin === 'importacao' ? { paid: true } : {}),
         ...(note ? { note } : {}),
       });
       continue;
@@ -802,6 +805,28 @@ export function correctCommitmentOccurrence(state: ExpenseDomainState, selected:
   const existing = state.cycles[selected]?.find(value => value.id === occurrenceId && value.nature !== 'avulso');
   if (!existing) throw new Error('Ocorrência não encontrada neste ciclo.');
   return parseExpenseDomainState(JSON.stringify({ ...state, cycles: { ...state.cycles, [selected]: state.cycles[selected].map(value => value.id === occurrenceId ? { ...value, amount } : value) } }));
+}
+
+export function setRecurringOccurrencePaid(
+  state: ExpenseDomainState,
+  cycleId: string,
+  occurrenceId: string,
+  paid: boolean
+): ExpenseDomainState {
+  const existing = state.cycles[cycleId]?.find(value => value.id === occurrenceId);
+  if (!existing || existing.nature !== 'recorrente') {
+    throw new Error('Ocorrência recorrente não encontrada neste ciclo.');
+  }
+  const nextOccurrence: ExpenseOccurrence = { ...existing };
+  if (paid) nextOccurrence.paid = true;
+  else delete nextOccurrence.paid;
+  return parseExpenseDomainState(JSON.stringify({
+    ...state,
+    cycles: {
+      ...state.cycles,
+      [cycleId]: state.cycles[cycleId].map(value => value.id === occurrenceId ? nextOccurrence : value),
+    },
+  }));
 }
 
 export function removeCommitmentOccurrenceInCycle(state: ExpenseDomainState, cycleId: string, occurrenceId: string): ExpenseDomainState {

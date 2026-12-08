@@ -23,6 +23,31 @@
 
 ## Registro de Entregas
 
+### 2026-12-08 — [Conversa: Backend] — `TASK-BE-007`: filtro por natureza no relatório e status `paid` em recorrentes (`DEC-016`)
+- **O que foi alterado:**
+  - **Filtro por natureza (`src/lib/cycleOverview.ts`):** adicionado `nature?: ExpenseNature` em `CategoryBreakdownFilter` e aplicado em `matchesFilter` dentro de `computeCycleReport`, filtrando igualmente `currentItems` e `previousItems` (combinável com `groupId` e `paymentMethodId`), sem alterar nenhuma fórmula de `computeCycleOverview`.
+  - **Status `paid?: boolean` em recorrentes (`src/lib/expenseDomain.ts`):**
+    - Adicionado `paid: z.boolean().optional()` em `expenseOccurrenceSchema` e validação no `superRefine` rejeitando `paid !== undefined` quando `nature !== 'recorrente'`.
+    - Exportada `setRecurringOccurrencePaid(state, cycleId, occurrenceId, paid)` validando ocorrência recorrente no ciclo (grava `paid: true` ou remove `paid` quando `false`, passando por `parseExpenseDomainState`).
+    - Em `importExpensesBatch`: para `mode === 'recorrente'` com `origin === 'importacao'`, materializa a ocorrência no `targetCycleId` com `paid: true` (ciclos futuros e outras origens seguem sem `paid`).
+    - Confirmada a preservação de `paid` em `correctCommitmentOccurrence`, `updateCommitmentOccurrenceInCycle`, `updateCommitmentFromCycle`, geração idempotente e `migrateCycleStartDay`, mantendo 100% de retrocompatibilidade com backups v1/v2/v3.
+  - **Testes unitários:** adicionados 2 testes e expandido 1 teste em `src/lib/cycleOverview.test.ts`, `src/lib/commitments.test.ts` e `src/lib/csvStatementImport.test.ts` (143/143 passando).
+- **Arquivos envolvidos:**
+  - `src/lib/cycleOverview.ts`
+  - `src/lib/expenseDomain.ts`
+  - `src/lib/cycleOverview.test.ts`
+  - `src/lib/commitments.test.ts`
+  - `src/lib/csvStatementImport.test.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (**143/143 testes**).
+  - `npm run build` → passou (`dist/assets/index-GqpFyBg2.js` `871.33 kB`).
+- **Pendências / Observações:**
+  - Zero alterações em componentes React/UI e zero novas dependências.
+  - PR aberto a partir da branch `feat/report-nature-filter-and-recurring-paid` sobre `main`; após merge em `main`, `TASK-FE-012` fica desbloqueada.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #36/#37, registro de `DEC-016` e publicação de `TASK-BE-007` + `TASK-FE-012`
 - **O que foi alterado:**
   - Validada na `main` (`8e80f13`) a integração dos PRs #36 (`TASK-BE-006`) e #37 (`TASK-FE-011`), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md`.

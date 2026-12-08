@@ -25,7 +25,7 @@
 
 ### `TASK-BE-007` — Filtro por natureza no relatório + status `paid` em recorrentes (`DEC-016`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta`
+- **Status:** `Concluída`
 - **Dependências:** nenhuma (`TASK-BE-006` e `TASK-FE-011` já mergeadas em `main`)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-012`, `DEC-013`, `DEC-016`
@@ -49,8 +49,8 @@
   - `computeCycleReport` filtra corretamente por `nature` sem regressões nos filtros existentes.
   - `paid?: boolean` funciona em recorrentes, é rejeitado em avulsas/parceladas, nasce `true` na importação CSV recorrente, não altera cálculos financeiros e mantém 100% de compatibilidade com backups v1/v2/v3.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-007)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-007 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/report-nature-filter-and-recurring-paid` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (143/143), `npm run build` (ok, `871.33 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
