@@ -23,6 +23,20 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #32/#33, registro de `DEC-014` e publicação de `TASK-BE-005` + `TASK-FE-010`
+- **O que foi alterado:**
+  - Sincronizada e validada a `main` (`b3acb23`) após os merges de `TASK-BE-004` (PR #32) e `TASK-FE-009` (PR #33), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md`.
+  - Registrada `DEC-014` em `docs/DECISIONS.md` especificando 4 evoluções vindas do teste real: (1) edição de grupo em avulsas e compromissos (escopo futuro preservando histórico), (2) destino individual por renda extra (`balance` vs `investment`), (3) meta de investimento em `% ↔ R$` (persistindo em `R$`) e (4) conferência opcional de fechamento de ciclo (`Renda − Despesas − Investido`, oculta por padrão sob toggle em *Configurações* `dindin-feature-closing-check-v1`).
+  - Publicadas `TASK-BE-005` (Backend · `ponytail`) e `TASK-FE-010` (Frontend · `impeccable`) no topo da fila ativa em `docs/TASKS.md` e atualizados `docs/ARCHITECTURE.md` (135 testes, bundle ~858 kB) e `roadmap.md`.
+- **Arquivos envolvidos:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros, apenas 3 avisos conhecidos em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (**135/135 testes**).
+  - `npm run build` → passou (`dist/assets/index-*.js`, ~858 kB).
+- **Pendências / Observações:**
+  - Execução em sequência: 1º **`TASK-BE-005`** (Back-End) → merge em `main` → 2º **`TASK-FE-010`** (Front-End).
+
 ### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-009`: seleção bidirecional de todos os grupos ativos e `Avulsa | Recorrente | Parcelada` na revisão CSV (`DEC-013`)
 - **O que foi alterado:**
   - **Em `src/components/CycleCsvImportDialog.tsx`:**

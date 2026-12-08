@@ -20,6 +20,7 @@
 | DEC-011 | Triagem de *Configurações* (`TASK-FE-007`: `F1`–`F18`, `sessionStorage` pós-reload sem `setState` prévio e `F15` em UI pura) | Aceita | 2026-12-07 |
 | DEC-012 | Importação de Fatura/Extrato CSV (foco Banco Inter) + Revisão/De-Para em lote (`TASK-BE-003` + `TASK-FE-008`) | Aceita | 2026-12-07 |
 | DEC-013 | Classificação bidirecional `Avulsa \| Recorrente \| Parcelada` e acesso a todos os grupos ativos na Importação CSV (`TASK-BE-004` + `TASK-FE-009`) | Aceita | 2026-12-07 |
+| DEC-014 | Edição de grupo de despesas, destino individual das rendas extras, meta de investimento em `% ↔ R$` e conferência opcional de fechamento (`TASK-BE-005` + `TASK-FE-010`) | Aceita | 2026-12-07 |
 
 ---
 
@@ -153,9 +154,29 @@
   - **Frontend (`TASK-FE-009`):** estender a regra bidirecional de `DEC-006` à revisão do CSV — exibir **todos os grupos ativos** no dropdown de **Grupo** e exibir em **toda linha** o seletor `Avulsa | Recorrente | Parcelada` (filtrado pelas naturezas aceitas por ao menos um grupo ativo). Escolher um grupo que não aceita a natureza atual ajusta automaticamente para a primeira natureza aceita pelo grupo (e escolher uma natureza incompatível ajusta para o primeiro grupo compatível). Exibir campo editável *Dia do mês* (`1..31`, default = dia da compra) quando `Recorrente`, e campos editáveis *Parcela atual* e *Total de parcelas* (pré-preenchidos por `detectedInstallment` quando houver, ou editáveis manualmente) quando `Parcelada`, respeitando `type="text" inputMode="numeric"` (`AGENTS.md`).
 - **Consequências:** permite classificar qualquer despesa importada em *Gastos fixos*, *Parcelados* ou qualquer grupo customizado sem violar `allowedNatures` nem a integridade dos compromissos futuros.
 
+## DEC-014 — Edição de grupo de despesas, destino individual das rendas extras, meta de investimento em `% ↔ R$` e conferência opcional de fechamento (`TASK-BE-005` + `TASK-FE-010`)
+- **Status:** Aceita (2026-12-07)
+- **Contexto:** durante o uso real com dados de novembro, surgiram 4 melhorias diretas de produto que tocam o domínio financeiro e a aba *Planejamento*: (1) alterar o grupo de uma despesa já lançada; (2) direcionar rendas extras para o saldo disponível ou para a meta de investimentos; (3) informar a meta de investimento em porcentagem do salário; e (4) conferir o saldo real da conta no fim do ciclo contra o esperado no app, de forma opcional e oculta por padrão.
+- **Decisão:**
+  - **1. Alterar grupo de despesas (`expenseDomain.ts` + UI):**
+    - Despesas **avulsas** (`updateManualExpense`): aceitar `group?: string` para qualquer grupo ativo que aceite `'avulso'`.
+    - **Recorrências e parcelamentos** (`updateCommitmentFromCycle`): aceitar `group?: string` apenas no escopo **"este ciclo e os próximos"** (para grupos ativos que aceitem a natureza do compromisso), criando/atualizando revisão a partir de `fromCycleId` (preservando ciclos anteriores no grupo antigo!) e atualizando `occurrence.group` em todas as ocorrências materializadas `>= fromCycleId` (mantendo o invariante `definitionAtCycle(original, key).group === occurrence.group`). Em `saveBudgetGroup`, validar remoção de `allowedNatures` também contra revisões (`allDefinitionRecords(state)`).
+  - **2. Destino individual por renda extra (`finance.ts`, `cyclePlanning.ts`, `cycleOverview.ts`):**
+    - Adicionar campo opcional retrocompatível `destination?: 'balance' | 'investment'` em `ExtraIncome` (padrão `'balance'` quando omitido).
+    - `investmentIncrement(plan)` passa a somar os valores das rendas extras com `destination === 'investment'`; `totalInvestmentGoal(plan) = investmentBaseGoal + investmentIncrement(plan)`.
+    - `mainExpenseGoal = plannedSalary - investmentBaseGoal` permanece **inalterado** (rendas extras nunca inflam o limite de despesas).
+    - Em `computeCycleOverview`: `income` inclui todas as rendas extras, e `balanceAfterReserve = income - expenses - totalInvestmentGoal` garante que rendas extras direcionadas a investimentos aumentam a meta de investimento sem inflar o saldo livre para gastar.
+  - **3. Meta de investimento em `% ↔ R$` (UI pura em `CyclePlanningSection.tsx`):**
+    - Exibir campos sincronizados bidirecionalmente `% do salário` ↔ `Valor em R$`, mantendo a persistência em `investmentBaseGoal` (`R$`) sem alterar schema nem backups v2/v3.
+  - **4. Conferência de fechamento de ciclo (opcional / oculta por padrão):**
+    - Adicionar campo opcional `actualClosingBalance?: number` em `CyclePlanning` (`>= 0`, **nunca copiado** em `copyConfigFrom`, 100% retrocompatível com backups v2/v3) + `setActualClosingBalance(plan, value)`.
+    - Em `computeCycleOverview`: expor `expectedClosingBalance = roundMoney(income - expenses - planning.investedAmount)`, `actualClosingBalance` e `closingBalanceDiff = actualClosingBalance !== undefined ? roundMoney(actualClosingBalance - expectedClosingBalance) : null`.
+    - Visibilidade controlada por flag local em `localStorage` (`dindin-feature-closing-check-v1`, **desligada por padrão**), ativável via toggle discreto em **Configurações → Recursos avançados** (`Switch`: *"Conferência de fechamento de ciclo"*). Quando desligada, não altera em nada a experiência de outros usuários.
+- **Consequências:** amplia o poder de planejamento e auditoria pessoal mantendo 100% de retrocompatibilidade com backups v1/v2/v3, sincronização Supabase e experiência limpa para usuários padrão.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Bundle inicial:** `dist/assets/index-*.js` com ~854 kB (próxima tarefa pronta na fila ativa: `TASK-FE-002`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~858 kB (agendado em `TASK-FE-002`, após `TASK-FE-010`).
 - *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*

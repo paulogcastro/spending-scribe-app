@@ -23,68 +23,89 @@
 
 ## Fila Ativa
 
-### `TASK-BE-004` — Suporte a `mode: 'recorrente'` em `importExpensesBatch` e `suggestedNature` pelo histórico (`DEC-013`)
+### `TASK-BE-005` — Domínio: edição de grupo, destino de rendas extras e conferência de fechamento (`DEC-014`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Concluída`
-- **Dependências:** nenhuma
+- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Dependências:** nenhuma (`TASK-BE-004` e `TASK-FE-009` já mergeadas em `main`)
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-006`, `DEC-012`, `DEC-013` + regras de recorrências e `allowedNatures` em `AGENTS.md`
-- **Objetivo:** habilitar o cadastro de despesas recorrentes (ex.: *Gastos fixos*) no lote atômico de importação CSV e sugerir a natureza a partir do histórico ativo do usuário.
+- **Decisões aplicáveis:** `DEC-014` + regras de ciclos, `allowedNatures`, rendas extras e retrocompatibilidade de backups v1/v2/v3 em `AGENTS.md`
+- **Objetivo:** implementar na camada pura de domínio (`src/types/finance.ts`, `src/lib/expenseDomain.ts`, `src/lib/cyclePlanning.ts`, `src/lib/cycleOverview.ts`) os 3 novos contratos de dados/cálculo da `DEC-014` com 100% de retrocompatibilidade e cobertura de testes unitários.
 - **Escopo e contrato:**
-  - **Em `src/lib/expenseDomain.ts`:**
-    - Estender `ImportExpenseBatchItem` para aceitar também:
-      - `{ mode: 'recorrente'; description: string; amount: number; group: string; categoryId: string; paymentMethodId: string; date: string; dayOfMonth: number; note?: string; origin?: ExpenseOrigin }`.
-    - Em `importExpensesBatch(state, targetCycleId, items)`:
-      - Validar que o grupo existe, está ativo e aceita `'recorrente'` (`isExpenseNatureCompatible(item.group, 'recorrente', groupsMap)`), e que `dayOfMonth` é inteiro entre `1` e `31`.
-      - Criar `RecurringDefinition` em `newRecurring[recordId]` (`startDate: targetCycleId`, `dayOfMonth`, `active: true`, `status: 'ativa'`) e materializar imediatamente a ocorrência no `targetCycleId` com `id: commitment:${recordId}:${targetCycleId}`, `nature: 'recorrente'`, `origin` (`'importacao'`), mantendo atomicidade total do lote e idempotência com `generateCycleCommitments` / `materializePendingCommitments`.
-  - **Em `src/lib/csvStatementImport.ts`:**
-    - Em `ImportCandidateItem` e `buildImportCandidates`: incluir `suggestedNature?: ExpenseNature` derivada da mesma ocorrência mais recente do histórico que gerou `suggestedGroup`/`suggestedCategoryId` (somente se o grupo sugerido aceitar essa natureza).
-  - **Testes unitários em `src/lib/csvStatementImport.test.ts`:**
-    - Lote misto com `avulso`, `recorrente` (ex.: grupo `fixos`) e `parcelado` validando atomicidade, `origin: 'importacao'`, idempotência no ciclo destino e geração/projeção correta no ciclo seguinte.
-    - Rejeição atômica se `mode: 'recorrente'` for enviado para grupo incompatível (ex.: `diarias`) ou com `dayOfMonth` inválido (`0`/`32`), sem gravar nenhum item do lote.
-    - `buildImportCandidates` preenchendo `suggestedNature: 'recorrente'` + `suggestedGroup: 'fixos'` a partir do histórico ativo.
-  - **Fora de escopo:** alterações em componentes React / UI (ficam na `TASK-FE-009`), novas dependências ou novas chaves no `localStorage`.
+  - **1. Alterar grupo em `src/lib/expenseDomain.ts`:**
+    - `updateManualExpense`: aceitar `group?: ManualExpenseGroup` no input; quando informado e diferente de `item.group`, validar que o grupo existe, está ativo e aceita `'avulso'` (`isExpenseNatureCompatible(nextGroup, 'avulso', groupsMap)`).
+    - `updateCommitmentFromCycle`: aceitar `group?: string` em `CommitmentOccurrenceUpdate`; quando informado e diferente de `current.group`, validar que o grupo existe, está ativo e aceita `kind`, gravar o novo `group` na revisão a partir de `fromCycleId` (ou na definição base se não houver histórico/ocorrência anterior, preservando ciclos `< fromCycleId` no grupo antigo!) e atualizar `occurrence.group` nas ocorrências materializadas `>= fromCycleId` (mantendo o invariante `definitionAtCycle(original, key).group === occurrence.group`).
+    - Em `saveBudgetGroup`: ao bloquear a remoção de uma natureza em `allowedNatures`, checar também revisões (usando `allDefinitionRecords(state)`), não apenas `def.group` raiz.
+  - **2. Destino individual por renda extra (`src/types/finance.ts`, `src/lib/cyclePlanning.ts`, `src/lib/cycleOverview.ts`):**
+    - Em `ExtraIncome`: adicionar `destination?: 'balance' | 'investment'` (padrão `'balance'` quando omitido).
+    - Em `cyclePlanning.ts`:
+      - `addExtraIncome` e `updateExtraIncome` aceitam `destination?: 'balance' | 'investment'`.
+      - `parsePlan` valida `destination` opcional (`'balance' | 'investment'`) preservando planos/backups antigos sem o campo.
+      - Exportar `extraIncomeToBalanceTotal(plan)` (soma de rendas extras com `(item.destination ?? 'balance') === 'balance'`).
+      - Atualizar `investmentIncrement(plan)` para somar rendas extras com `item.destination === 'investment'`.
+      - Atualizar `totalInvestmentGoal(plan)` para `roundMoney(plan.investmentBaseGoal + investmentIncrement(plan))`.
+      - Manter `mainExpenseGoal(plan) = roundMoney(plan.plannedSalary - plan.investmentBaseGoal)` inalterado.
+      - Incluir `extraIncomeToBalanceTotal` no retorno de `computePlanning(plan)`.
+  - **3. Conferência de fechamento de ciclo (`src/types/finance.ts`, `src/lib/cyclePlanning.ts`, `src/lib/cycleOverview.ts`):**
+    - Em `CyclePlanning`: adicionar `actualClosingBalance?: number` (`>= 0`, **nunca copiado** em `copyConfigFrom`, validado em `parsePlan` e preservado opcionalmente).
+    - Exportar `setActualClosingBalance(plan, value: number | undefined): CyclePlanning` (quando `undefined`, remove o campo do plano; quando número, valida `>= 0` e arredonda).
+    - Em `computeCycleOverview`: retornar também:
+      - `expectedClosingBalance: roundMoney(income - expenses - planning.investedAmount)`
+      - `actualClosingBalance: plan.actualClosingBalance`
+      - `closingBalanceDiff: plan.actualClosingBalance !== undefined ? roundMoney(plan.actualClosingBalance - expectedClosingBalance) : null`.
+  - **4. Testes unitários:**
+    - `expenseDomain.test.ts` / `manualExpenses.test.ts`: trocar grupo em avulsa (válido, inativo e incompatível rejeitados).
+    - `commitments.test.ts`: trocar grupo de recorrência/parcelamento em `updateCommitmentFromCycle` preservando ciclos passados no grupo antigo, atualizando `>= fromCycleId` e respeitando `allowedNatures` inclusive em revisões.
+    - `cyclePlanning.test.ts` / `cycleOverview.test.ts`: rendas extras com `destination: 'balance'` vs `'investment'` (verificando `investmentIncrement`, `totalInvestmentGoal`, `mainExpenseGoal` intacto, `balanceAfterReserve` neutro para extra de investimento); `setActualClosingBalance`, `copyConfigFrom` não copiando `actualClosingBalance`, e `expectedClosingBalance`/`closingBalanceDiff` positivo, negativo, zero e `null`.
+    - `backup.test.ts`: confirmar retrocompatibilidade com backups v2/v3 sem `destination` e sem `actualClosingBalance`, e preservação dos novos campos no round-trip v3.
+  - **Fora de escopo:** alterações em componentes React / UI (ficam na `TASK-FE-010`), novas dependências ou alterações em `useCloudAuth.ts`.
 - **Critérios de aceitação:**
-  - `importExpensesBatch` suporta `avulso`, `recorrente` e `parcelado` de forma 100% atômica e retrocompatível com backups v3.
+  - Todos os testes existentes + novos testes passando (`npm test`).
+  - 100% retrocompatível com backups v1/v2/v3 e `localStorage` existente.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/csv-import-recurring-support` (PR aberto sobre `main`)
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (135/135), `npm run build` (ok, `854.73 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-BE-005)*
+- **Validação:** *(a preencher pelo executor de TASK-BE-005 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
-### `TASK-FE-009` — Seleção bidirecional de todos os grupos ativos e `Avulsa | Recorrente | Parcelada` na revisão CSV (`DEC-013`)
+### `TASK-FE-010` — UI: edição de grupo, destino de rendas extras, meta em `% ↔ R$` e conferência opcional de fechamento (`DEC-014`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Concluída` *(aguardando aprovação do usuário para commit/PR)*
-- **Dependências:** `TASK-BE-004`
+- **Status:** `Pronta` *(2ª prioridade — iniciar após merge de `TASK-BE-005` em `main`)*
+- **Dependências:** `TASK-BE-005`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-004`, `DEC-006`, `DEC-012`, `DEC-013` + regras de campos numéricos inteiros (`type="text" inputMode="numeric"`) em `AGENTS.md`
-- **Objetivo:** permitir classificar qualquer item da importação CSV como **Avulsa**, **Recorrente** (*Gastos fixos*, etc.) ou **Parcelada** (*Parcelados*, etc.) — mesmo quando o CSV não traz `X/Y` — exibindo todos os grupos ativos com sincronização bidirecional entre Grupo e Natureza.
+- **Decisões aplicáveis:** `DEC-004`, `DEC-006`, `DEC-010`, `DEC-011`, `DEC-014` + regras de UX/tokens semânticos em `AGENTS.md`
+- **Objetivo:** expor na interface de forma limpa, responsiva (`320px+`, claro/escuro) e não intrusiva as 4 funcionalidades da `DEC-014` consumindo o contrato entregue em `TASK-BE-005`.
 - **Escopo:**
-  - **Em `src/components/CycleCsvImportDialog.tsx`:**
-    - **Todos os grupos ativos visíveis no seletor de Grupo** (incluindo *Gastos fixos* e *Parcelados*). Ao selecionar um grupo que não aceita a natureza atual da linha, ajustar automaticamente para a primeira natureza permitida por esse grupo (ex.: escolher *Gastos fixos* muda para `recorrente`; escolher *Parcelados* muda para `parcelado`).
-    - **Seletor `Avulsa | Recorrente | Parcelada` disponível em toda linha** (filtrado apenas pelas naturezas aceitas por pelo menos um grupo ativo, igual a `DEC-006`). Ao trocar a natureza para uma incompatível com o grupo atual, ajustar automaticamente para o primeiro grupo ativo compatível.
-    - **Pré-seleção inteligente do histórico:** respeitar `candidate.suggestedNature` (da `TASK-BE-004`) junto com `suggestedGroup`/`suggestedCategoryId` quando disponível.
-    - **Campos condicionais por natureza** (usando `type="text" inputMode="numeric"` com estado de texto para apagar/digitar livremente conforme `AGENTS.md`, e validação clara antes de importar):
-      - `recorrente`: campo editável **Dia do mês** (`1..31`, pré-preenchido com o dia da data civil do lançamento).
-      - `parcelado`: campos editáveis **Parcela atual** (`>= 1`) e **Total de parcelas** (`>= Parcela atual`), pré-preenchidos com `detectedInstallment` quando detectado, ou valores iniciais editáveis (ex.: `1` e `2`) quando ativado manualmente.
-    - **Atalho *"Aplicar às X iguais"*:** propagar também natureza (e grupo compatível) de forma consistente quando aplicado no lote, preservando dados válidos de parcela/dia de cada linha.
-    - **Envio ao domínio:** enviar `mode: 'avulso' | 'recorrente' | 'parcelado'` para `importExpensesBatch` e refletir no `toast.success` o resumo do lote (avulsas, recorrências e parcelamentos).
-  - **Fora de escopo:** alterações em `src/lib/*`, `useCloudAuth.ts` ou instalação de pacotes no `package.json`.
+  - **1. Alterar grupo na edição de despesas:**
+    - `src/components/CycleExpenseDialog.tsx`: habilitar o `<Select>` de **Grupo** ao editar despesa avulsa (`!editor.id` deixa de travar o campo), exibindo grupos ativos que aceitem `'avulso'` (mais o grupo atual caso esteja inativo) e enviando `group` em `updateManualExpense`.
+    - `src/components/CycleExpenses.tsx`: no modal de edição de recorrência/parcelamento, exibir seletor de **Grupo** (grupos ativos compatíveis com a natureza do compromisso) habilitado **somente no escopo *"Este ciclo e os próximos"*** (mesmo padrão seguro de *Total de parcelas*, com nota discreta explicando quando estiver em *"Apenas este ciclo"*).
+  - **2. Destino das rendas extras (`src/components/CyclePlanningSection.tsx`):**
+    - No modal *Nova / Editar renda extra*, adicionar escolha clara de destino: **`Saldo disponível do ciclo`** *(padrão)* vs **`Meta de investimentos`**.
+    - Na lista de rendas extras, exibir badge discreta **`→ Investimento`** quando `destination === 'investment'`.
+    - No card *Meta de investimento*, quando `investmentIncrement > 0`, exibir claramente o detalhamento (`Meta-base + Rendas extras para investimento = Meta total`), mantendo a explicação no resumo coerente com o destino escolhido.
+  - **3. Meta de investimento em `% ↔ R$` (`src/components/CyclePlanningSection.tsx`):**
+    - No card *Meta de investimento*, exibir campo **`% do salário`** sincronizado bidirecionalmente com **`Meta de investimento (R$)`** (desabilitando `%` com dica quando `salaryDraft <= 0`, usando `onBlur` suave para dízimas sem mudar a persistência em `investmentBaseGoal` em `R$`).
+  - **4. Conferência de fechamento de ciclo — oculta por padrão (`src/components/SettingsSection.tsx`, `src/components/CyclePlanningSection.tsx`, `src/pages/Index.tsx`):**
+    - Em **Configurações**, adicionar toggle discreto (ex.: seção *Recursos avançados* → `Switch`: *"Conferência de fechamento de ciclo"*) persistido em `localStorage` sob `dindin-feature-closing-check-v1` (**desligado por padrão**; não aparece nada extra para quem não ativar).
+    - Quando ativado, exibir no rodapé da aba **Planejamento** um card recolhível/discreto **Conferência de fechamento** mostrando:
+      - `Saldo esperado no app` (`Renda total − Despesas − Investido registrado`),
+      - campo `CurrencyInput` para **Valor real na conta** com botões explícitos **Salvar** / **Limpar** (chamando `setActualClosingBalance`),
+      - diagnóstico objetivo da diferença (`Faltam R$ X — verifique lançamentos não registrados`, `Sobram R$ X` ou `Valores batendo!`), com nota breve lembrando que compras no cartão entram no ciclo antes do pagamento da fatura.
+  - **Fora de escopo:** alterações na lógica pura de `src/lib/*`, `useCloudAuth.ts` ou instalação de pacotes no `package.json`.
 - **Critérios de aceitação:**
-  - Usuário consegue jogar qualquer linha do CSV para *Gastos fixos* (como recorrente) ou para *Parcelados* (com parcela atual/total editáveis mesmo sem `X/Y` no CSV) sem travamento de teclado numérico.
-  - Validado no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro), `>= 44px` no mobile, zero overflow horizontal.
+  - Todas as 4 entregas validadas no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro), confirmando que com o toggle de conferência desligado a interface de *Planejamento* permanece visualmente limpa e inalterada.
+  - `DEC-004`, `DEC-010`, `DEC-011` e `DEC-014` preservados integralmente.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/csv-import-natures-and-groups` *(PR pendente de aprovação do usuário)*
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (135/135), `npm run build` OK (`858.10 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-010)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-010 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
-### `TASK-FE-002` — Code-splitting do bundle inicial (~854 kB)
+### `TASK-FE-002` — Code-splitting do bundle inicial (~858 kB)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta` *(após `TASK-FE-009` — `DEC-013`)*
-- **Dependências:** `TASK-FE-009`
+- **Status:** `Pronta` *(após `TASK-FE-010` — `DEC-014`)*
+- **Dependências:** `TASK-FE-010`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`
+- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`, `DEC-014`
 - **Objetivo:** reduzir o tamanho do chunk JS inicial carregado no celular separando abas secundárias (*Planejamento*, *Configurações*) e modais pesados (relatórios, compromissos, importação CSV, onboarding, tour) sob demanda (`React.lazy` / `manualChunks`), preservando fallback suave e funcionamento offline do Service Worker (`public/sw.js`).
 - **Critérios de aceitação:**
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
@@ -112,6 +133,8 @@
 
 ## Histórico de Tarefas Concluídas
 
+- **`TASK-FE-009` — PR #33 (`feat/csv-import-natures-and-groups`, mergeado em `main`):** seleção bidirecional de todos os grupos ativos e `Avulsa | Recorrente | Parcelada` com campos editáveis de dia do mês e parcela atual/total na revisão CSV (`DEC-013`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `135/135` testes, `build` ok (`858.10 kB`), inspeção visual 1440/390/320px.
+- **`TASK-BE-004` — PR #32 (`feat/csv-import-recurring-support`, mergeado em `main`):** suporte a `mode: 'recorrente'` em `importExpensesBatch` e `suggestedNature` pelo histórico em `buildImportCandidates` + 2 testes (`135/135`).
 - **`TASK-FE-008` — PR #31 (`feat/csv-statement-import-ui`, mergeado em `main`):** tela/modal de importação CSV e revisão/de-para (`CycleCsvImportDialog.tsx`, botão `Importar CSV` em `CycleExpenses.tsx`, alvo `44×44px` no botão fechar de `dialog.tsx`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `133/133` testes, `build` ok (`853.87 kB`), teste visual/funcional 1440/390/320px com CSV do Inter.
 - **`TASK-BE-003` — PR #30 (`feat/csv-statement-import-engine`, mergeado em `main`):** motor puro `src/lib/csvStatementImport.ts` (UTF-8/Windows-1252, Fatura e Extrato do Banco Inter + padrão BR, ignorados transparentes, parcelas `X/Y`, de-para pelo histórico ativo, detecção de duplicatas) + `importExpensesBatch` atômico em `src/lib/expenseDomain.ts` + 7 testes em `csvStatementImport.test.ts` (`133/133`).
 - **`TASK-FE-007` — PR #29 (`feat/configuracoes-ux`, mergeado em `main`):** polimento completo da aba *Configurações* (`F1`–`F18`, `DEC-011`: confirmação + `dindin-post-reload-notice-v1` em `src/lib/postReloadNotice.ts` sem `setState` pré-reload, card `Gastos diários` calmo `DEC-004`, modais de grupo/catálogo, confirmação de exclusões, previews de ícone/cor, layout `320px`, copy simples de backup, acessibilidade e ocultação de `· Outros`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `126/126` testes, `build` ok (`820.71 kB`), inspeção visual 1440/390/320px.
