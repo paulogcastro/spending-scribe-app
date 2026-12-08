@@ -176,12 +176,19 @@ export function computeCycleOverview(plan: CyclePlanning, domain: ExpenseDomainS
   const expenses = roundMoney(Object.values(groupTotals).reduce((sum, value) => sum + value, 0));
   const effectiveSalary = plan.receivedSalary > 0 ? plan.receivedSalary : plan.plannedSalary;
   const income = roundMoney(effectiveSalary + planning.extraIncomeTotal);
+  const expectedClosingBalance = roundMoney(income - expenses - planning.investedAmount);
+  const actualClosingBalance = plan.actualClosingBalance;
+  const closingBalanceDiff =
+    actualClosingBalance !== undefined ? roundMoney(actualClosingBalance - expectedClosingBalance) : null;
   return {
     ...planning, subgoals, income, expenses, groupTotals,
     availableToInvest: roundMoney(income - expenses),
     expenseRemaining: roundMoney(planning.mainExpenseGoal - expenses),
     // This is a planned reserve, not an investment realization (not tracked by cycle yet).
     balanceAfterReserve: roundMoney(income - expenses - planning.totalInvestmentGoal),
+    expectedClosingBalance,
+    actualClosingBalance,
+    closingBalanceDiff,
     pace: getCyclePace(plan.cycleId, subgoals.diarias.amount, groupTotals.diarias, today),
   };
 }

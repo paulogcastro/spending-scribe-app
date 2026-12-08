@@ -8,14 +8,18 @@ import {
   copyConfigFrom,
   createEmptyPlanning,
   dailyResidualPercent,
+  extraIncomeToBalanceTotal,
   extraIncomeTotal,
   getCyclePlanning,
+  investmentIncrement,
   loadPlanningState,
   mainExpenseGoal,
   parsePlanningState,
   removeExtraIncome,
   savePlanningState,
+  setActualClosingBalance,
   setDistributionPercent,
+  setInvestedAmount,
   setInvestmentBaseGoal,
   setPlannedSalary,
   setReceivedSalary,
@@ -263,4 +267,69 @@ test('renda extra aceita data civil opcional de recebimento, persiste e rejeita 
 
   assert.throws(() => addExtraIncome(plan, { description: 'Erro', amount: 100, date: '2026-02-31' }));
   assert.throws(() => addExtraIncome(plan, { description: 'Erro', amount: 100, date: '18/11/2026' }));
+});
+
+test('destino individual da renda extra separa saldo livre e incremento de investimento sem alterar mainExpenseGoal', () => {
+  let plan = createEmptyPlanning('2026-11-04');
+  plan = setPlannedSalary(plan, 6000);
+  plan = setInvestmentBaseGoal(plan, 1000);
+  plan = addExtraIncome(plan, { description: 'Freela', amount: 400 }); // padrão 'balance'
+  plan = addExtraIncome(plan, { description: 'PLR', amount: 600, destination: 'investment' });
+
+  assert.equal(extraIncomeTotal(plan), 1000);
+  assert.equal(extraIncomeToBalanceTotal(plan), 400);
+  assert.equal(investmentIncrement(plan), 600);
+  assert.equal(totalInvestmentGoal(plan), 1600);
+  assert.equal(mainExpenseGoal(plan), 5000);
+
+  const derived = computePlanning(plan);
+  assert.equal(derived.extraIncomeTotal, 1000);
+  assert.equal(derived.extraIncomeToBalanceTotal, 400);
+  assert.equal(derived.investmentIncrement, 600);
+  assert.equal(derived.totalInvestmentGoal, 1600);
+  assert.equal(derived.mainExpenseGoal, 5000);
+
+  // Alternar destino de 'investment' -> 'balance' recalcula imediatamente
+  const plrId = plan.extraIncomes[1].id;
+  plan = updateExtraIncome(plan, plrId, { destination: 'balance' });
+  assert.equal(extraIncomeToBalanceTotal(plan), 1000);
+  assert.equal(investmentIncrement(plan), 0);
+  assert.equal(totalInvestmentGoal(plan), 1000);
+
+  // Persistência valida destination e rejeita valor inválido
+  const parsed = parsePlanningState(JSON.stringify(upsertPlanning({ version: 1, plans: {} }, plan)));
+  assert.equal(parsed.plans['2026-11-04'].extraIncomes[1].destination, 'balance');
+  assert.throws(() => addExtraIncome(plan, { description: 'Erro', amount: 50, destination: 'other' as never }));
+  assert.throws(() => parsePlanningState(JSON.stringify({
+    version: 1,
+    plans: { '2026-11-04': { ...plan, extraIncomes: [{ id: 'x', description: 'Bad', amount: 10, destination: 'invalid' }] } },
+  })));
+});
+
+test('setActualClosingBalance grava, limpa e nunca é copiado por copyConfigFrom', () => {
+  let plan = createEmptyPlanning('2026-11-04');
+  plan = setPlannedSalary(plan, 5000);
+  plan = setInvestedAmount(plan, 1000);
+  plan = setActualClosingBalance(plan, 1234.567);
+  assert.equal(plan.actualClosingBalance, 1234.57);
+
+  const parsed = parsePlanningState(JSON.stringify(upsertPlanning({ version: 1, plans: {} }, plan)));
+  assert.equal(parsed.plans['2026-11-04'].actualClosingBalance, 1234.57);
+
+  // copyConfigFrom nunca copia actualClosingBalance nem investedAmount
+  const next = copyConfigFrom(plan, '2026-12-04');
+  assert.equal(next.actualClosingBalance, undefined);
+  assert.equal(next.investedAmount, undefined);
+
+  // Remover fechamento com undefined
+  const cleared = setActualClosingBalance(plan, undefined);
+  assert.equal(cleared.actualClosingBalance, undefined);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleared, 'actualClosingBalance'), false);
+
+  // Rejeita negativo ou inválido
+  assert.throws(() => setActualClosingBalance(plan, -1));
+  assert.throws(() => parsePlanningState(JSON.stringify({
+    version: 1,
+    plans: { '2026-11-04': { ...plan, actualClosingBalance: -10 } },
+  })));
 });

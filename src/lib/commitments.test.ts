@@ -354,3 +354,95 @@ test('cancelCommitmentFromCycle respeita startDay customizado quando startDate c
   assert.equal(commitmentStatus(state.recurringDefinitions[defId], '2026-03-16'), 'ativa');
   assert.equal(commitmentStatus(state.recurringDefinitions[defId], '2026-04-16'), 'concluida');
 });
+
+test('updateCommitmentFromCycle troca grupo a partir de fromCycleId preservando passado e saveBudgetGroup checa revisões', () => {
+  // Recorrência começa em 'casa' (nov) e muda para 'fixos' a partir de dec
+  let recState = addCommitment(createExpenseDomainState(), 'recorrente', {
+    ...input,
+    description: 'Internet',
+    group: 'casa',
+    amount: 120,
+  });
+  const [recId] = Object.keys(recState.recurringDefinitions);
+  recState = generateCycleCommitments(recState, nov, nov);
+  recState = generateCycleCommitments(recState, dec, dec);
+  assert.equal(recState.cycles[nov][0].group, 'casa');
+  assert.equal(recState.cycles[dec][0].group, 'casa');
+
+  // Rejeita grupo incompatível ('diarias' só aceita avulso) e grupo inativo
+  assert.throws(() => updateCommitmentFromCycle(recState, 'recorrente', recId, dec, {
+    description: 'Internet',
+    amount: 120,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    group: 'diarias',
+  }));
+  const withInactiveCarro = saveBudgetGroup(recState, { id: 'carro', name: 'Carro', icon: 'car', color: 'blue', active: false });
+  assert.throws(() => updateCommitmentFromCycle(withInactiveCarro, 'recorrente', recId, dec, {
+    description: 'Internet',
+    amount: 120,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    group: 'carro',
+  }));
+
+  // Troca válida a partir de dec: nov permanece em 'casa', dec e jan vão para 'fixos'
+  recState = updateCommitmentFromCycle(recState, 'recorrente', recId, dec, {
+    description: 'Internet',
+    amount: 120,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    group: 'fixos',
+  });
+  assert.equal(recState.cycles[nov][0].group, 'casa');
+  assert.equal(recState.cycles[dec][0].group, 'fixos');
+  assert.equal(plannedCommitments(recState, jan)[0].group, 'fixos');
+
+  // saveBudgetGroup bloqueia remover 'recorrente' de grupo referenciado apenas em revisão (sem ocorrência materializada nele)
+  let revOnly = addCommitment(createExpenseDomainState(), 'recorrente', {
+    ...input,
+    description: 'Seguro',
+    group: 'casa',
+    amount: 200,
+  });
+  const [revOnlyId] = Object.keys(revOnly.recurringDefinitions);
+  revOnly = generateCycleCommitments(revOnly, nov, nov);
+  revOnly = updateCommitmentFromCycle(revOnly, 'recorrente', revOnlyId, dec, {
+    description: 'Seguro',
+    amount: 200,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    group: 'carro',
+  });
+  assert.throws(
+    () => saveBudgetGroup(revOnly, { id: 'carro', name: 'Carro', icon: 'car', color: 'blue', active: true, allowedNatures: ['avulso', 'parcelado'] }),
+    /Não é possível desmarcar/
+  );
+
+  // Parcelamento começa em 'parcelados' (nov) e muda para 'casa' a partir de dec, preservando nov em 'parcelados'
+  let instState = addCommitment(createExpenseDomainState(), 'parcelado', {
+    ...input,
+    description: 'Geladeira',
+    group: 'parcelados',
+    amount: 400,
+    totalInstallments: 4,
+  });
+  const [instId] = Object.keys(instState.installmentDefinitions);
+  instState = generateCycleCommitments(instState, nov, nov);
+  instState = generateCycleCommitments(instState, dec, dec);
+  instState = updateCommitmentFromCycle(instState, 'parcelado', instId, dec, {
+    description: 'Geladeira',
+    amount: 400,
+    categoryId: input.categoryId,
+    paymentMethodId: input.paymentMethodId,
+    group: 'casa',
+  });
+  assert.equal(instState.cycles[nov][0].group, 'parcelados');
+  assert.equal(instState.cycles[dec][0].group, 'casa');
+  assert.equal(plannedCommitments(instState, jan)[0].group, 'casa');
+  assert.deepEqual(plannedCommitments(instState, jan)[0].installment, { number: 3, total: 4 });
+  assert.throws(
+    () => saveBudgetGroup(instState, { id: 'casa', name: 'Casa', icon: 'home', color: 'amber', active: true, allowedNatures: ['avulso', 'recorrente'] }),
+    /Não é possível desmarcar/
+  );
+});

@@ -1,4 +1,4 @@
-import type { BudgetGroup, CyclePlanning, CyclePlanningState, ExtraIncome } from '../types/finance';
+import type { BudgetGroup, CyclePlanning, CyclePlanningState, ExtraIncome, ExtraIncomeDestination } from '../types/finance';
 import { adjacentCycle, createFinancialCycle, cycleDayFromId } from './financialCycles';
 
 export const PLANNING_STORAGE_KEY = 'spending-scribe-cycle-planning-v1';
@@ -40,13 +40,21 @@ export function extraIncomeTotal(plan: CyclePlanning): number {
   return roundMoney(plan.extraIncomes.reduce((sum, item) => sum + item.amount, 0));
 }
 
-// Rendas extras não alteram a meta de investimento; aumentam o caixa livre do ciclo.
-export function investmentIncrement(_plan: CyclePlanning): number {
-  return 0;
+export function extraIncomeToBalanceTotal(plan: CyclePlanning): number {
+  return roundMoney(
+    plan.extraIncomes.reduce((sum, item) => sum + ((item.destination ?? 'balance') === 'balance' ? item.amount : 0), 0)
+  );
+}
+
+// Rendas extras direcionadas a investimentos aumentam a meta de investimento (sem alterar a meta de despesas).
+export function investmentIncrement(plan: CyclePlanning): number {
+  return roundMoney(
+    plan.extraIncomes.reduce((sum, item) => sum + (item.destination === 'investment' ? item.amount : 0), 0)
+  );
 }
 
 export function totalInvestmentGoal(plan: CyclePlanning): number {
-  return roundMoney(plan.investmentBaseGoal);
+  return roundMoney(plan.investmentBaseGoal + investmentIncrement(plan));
 }
 
 // Meta principal de despesas: exclusivamente salário planejado menos meta de investimento.
@@ -91,6 +99,7 @@ export function computePlanning(plan: CyclePlanning) {
   const investmentAchievementPercent = goal > 0 ? Math.round((invested / goal) * 100) : 0;
   return {
     extraIncomeTotal: extraIncomeTotal(plan),
+    extraIncomeToBalanceTotal: extraIncomeToBalanceTotal(plan),
     investmentIncrement: investmentIncrement(plan),
     totalInvestmentGoal: goal,
     investedAmount: invested,
@@ -123,6 +132,16 @@ export function setInvestmentBaseGoal(plan: CyclePlanning, value: number): Cycle
 export function setInvestedAmount(plan: CyclePlanning, value: number): CyclePlanning {
   assertMoney(value, 'O valor investido não pode ser negativo.');
   return { ...plan, investedAmount: roundMoney(value) };
+}
+
+export function setActualClosingBalance(plan: CyclePlanning, value: number | undefined): CyclePlanning {
+  if (value === undefined) {
+    const { actualClosingBalance: ignored, ...rest } = plan;
+    void ignored;
+    return rest;
+  }
+  assertMoney(value, 'O saldo real de fechamento não pode ser negativo.');
+  return { ...plan, actualClosingBalance: roundMoney(value) };
 }
 
 export function setDistributionPercent(plan: CyclePlanning, group: BudgetGroup, value: number): CyclePlanning {
@@ -159,16 +178,27 @@ function normalizeOptionalCivilDate(value: unknown): string | undefined {
   return value;
 }
 
-export function addExtraIncome(plan: CyclePlanning, item: { description: string; amount: number; date?: string }): CyclePlanning {
+function normalizeOptionalDestination(value: unknown): ExtraIncomeDestination | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (value === 'balance' || value === 'investment') return value;
+  throw new Error('Destino da renda extra inválido.');
+}
+
+export function addExtraIncome(
+  plan: CyclePlanning,
+  item: { description: string; amount: number; date?: string; destination?: ExtraIncomeDestination }
+): CyclePlanning {
   const description = item.description.trim();
   if (!description) throw new Error('A renda extra precisa de uma descrição.');
   assertMoney(item.amount, 'O valor da renda extra não pode ser negativo.');
   const date = normalizeOptionalCivilDate(item.date);
+  const destination = normalizeOptionalDestination(item.destination);
   const entry: ExtraIncome = {
     id: crypto.randomUUID(),
     description,
     amount: roundMoney(item.amount),
     ...(date ? { date } : {}),
+    ...(destination ? { destination } : {}),
   };
   return { ...plan, extraIncomes: [...plan.extraIncomes, entry] };
 }
@@ -178,6 +208,8 @@ export function updateExtraIncome(plan: CyclePlanning, id: string, updates: Part
   if (updates.description !== undefined && !updates.description.trim()) throw new Error('A renda extra precisa de uma descrição.');
   const hasDateUpdate = Object.prototype.hasOwnProperty.call(updates, 'date');
   const nextDate = hasDateUpdate ? normalizeOptionalCivilDate(updates.date) : undefined;
+  const hasDestinationUpdate = Object.prototype.hasOwnProperty.call(updates, 'destination');
+  const nextDestination = hasDestinationUpdate ? normalizeOptionalDestination(updates.destination) : undefined;
   return {
     ...plan,
     extraIncomes: plan.extraIncomes.map(item => {
@@ -190,6 +222,10 @@ export function updateExtraIncome(plan: CyclePlanning, id: string, updates: Part
       if (hasDateUpdate) {
         if (nextDate) next.date = nextDate;
         else delete next.date;
+      }
+      if (hasDestinationUpdate) {
+        if (nextDestination) next.destination = nextDestination;
+        else delete next.destination;
       }
       return next;
     }),
@@ -236,13 +272,21 @@ function parsePlan(cycleId: string, value: unknown): CyclePlanning {
   const money = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (!money(plan.plannedSalary) || !money(plan.receivedSalary) || !money(plan.investmentBaseGoal)) throw new Error('Valores de planejamento inválidos.');
   if (plan.investedAmount !== undefined && !money(plan.investedAmount)) throw new Error('Valor investido inválido.');
+  if (plan.actualClosingBalance !== undefined && !money(plan.actualClosingBalance)) throw new Error('Saldo real de fechamento inválido.');
   if ((plan.investmentBaseGoal as number) > (plan.plannedSalary as number)) throw new Error('Meta-base maior que o salário planejado.');
   if (!Array.isArray(plan.extraIncomes)) throw new Error('Rendas extras inválidas.');
   const extraIncomes: ExtraIncome[] = plan.extraIncomes.map(item => {
     const entry = item as Partial<ExtraIncome> | null;
     if (!entry || typeof entry.id !== 'string' || typeof entry.description !== 'string' || !money(entry.amount)) throw new Error('Renda extra inválida.');
     const date = normalizeOptionalCivilDate(entry.date);
-    return { id: entry.id, description: entry.description, amount: entry.amount as number, ...(date ? { date } : {}) };
+    const destination = normalizeOptionalDestination(entry.destination);
+    return {
+      id: entry.id,
+      description: entry.description,
+      amount: entry.amount as number,
+      ...(date ? { date } : {}),
+      ...(destination ? { destination } : {}),
+    };
   });
   const dist = plan.distribution as Partial<Record<string, number>> | null;
   if (!dist || typeof dist !== 'object' || Array.isArray(dist)) throw new Error('Distribuição de percentuais inválida.');
@@ -268,6 +312,7 @@ function parsePlan(cycleId: string, value: unknown): CyclePlanning {
     extraIncomes,
     investmentBaseGoal: plan.investmentBaseGoal as number,
     ...(plan.investedAmount !== undefined ? { investedAmount: plan.investedAmount as number } : {}),
+    ...(plan.actualClosingBalance !== undefined ? { actualClosingBalance: plan.actualClosingBalance as number } : {}),
     distribution,
   };
 }

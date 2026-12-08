@@ -184,3 +184,52 @@ test('D7: excluir grupo padrão não usado e criar grupo customizado preserva su
   assert.equal(summary.groupTotals[petGroup.id], 150);
   assert.equal(summary.expenses, 150);
 });
+
+test('DEC-014: extra de investimento é neutro no saldo livre e conferência de fechamento calcula expected/diff', () => {
+  const basePlan = {
+    ...createEmptyPlanning('2026-11-04'),
+    plannedSalary: 5000,
+    receivedSalary: 5000,
+    investmentBaseGoal: 1000,
+    investedAmount: 1200,
+    extraIncomes: [
+      { id: 'e1', description: 'Freela', amount: 300, destination: 'balance' as const },
+      { id: 'e2', description: 'Bônus', amount: 500, destination: 'investment' as const },
+    ],
+  };
+  const domain = createExpenseDomainState();
+  domain.cycles['2026-11-04'] = [
+    {
+      id: 'exp-1',
+      cycleId: '2026-11-04',
+      description: 'Despesas do ciclo',
+      amount: 2000,
+      group: 'diarias',
+      nature: 'avulso',
+      origin: 'manual',
+      date: '2026-11-10',
+      categoryId: 'category-alimentacao',
+      paymentMethodId: 'payment-pix',
+    },
+  ];
+
+  // Sem actualClosingBalance informado -> diff é null
+  const withoutActual = computeCycleOverview(basePlan, domain, local(2026, 11, 20));
+  assert.equal(withoutActual.income, 5800);
+  assert.equal(withoutActual.extraIncomeTotal, 800);
+  assert.equal(withoutActual.extraIncomeToBalanceTotal, 300);
+  assert.equal(withoutActual.investmentIncrement, 500);
+  assert.equal(withoutActual.totalInvestmentGoal, 1500);
+  assert.equal(withoutActual.mainExpenseGoal, 4000);
+  // balanceAfterReserve = 5800 - 2000 - 1500 = 2300 (o bônus de 500 p/ investimento fica neutro!)
+  assert.equal(withoutActual.balanceAfterReserve, 2300);
+  // expectedClosingBalance = 5800 - 2000 - 1200 (investedAmount) = 2600
+  assert.equal(withoutActual.expectedClosingBalance, 2600);
+  assert.equal(withoutActual.actualClosingBalance, undefined);
+  assert.equal(withoutActual.closingBalanceDiff, null);
+
+  // Diff positivo (sobra), negativo (falta) e zero (batendo)
+  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2750 }, domain, local(2026, 11, 20)).closingBalanceDiff, 150);
+  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2450.25 }, domain, local(2026, 11, 20)).closingBalanceDiff, -149.75);
+  assert.equal(computeCycleOverview({ ...basePlan, actualClosingBalance: 2600 }, domain, local(2026, 11, 20)).closingBalanceDiff, 0);
+});

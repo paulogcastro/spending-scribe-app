@@ -23,6 +23,36 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Backend] — `TASK-BE-005`: edição de grupo, destino individual de rendas extras e conferência de fechamento (`DEC-014`)
+- **O que foi alterado:**
+  - **Edição de grupo (`src/lib/expenseDomain.ts`):**
+    - `updateManualExpense` aceita `group?: ManualExpenseGroup`, validando grupo ativo e compatível com `'avulso'` quando alterado (e mantendo edição permitida no próprio grupo caso já esteja inativo).
+    - `updateCommitmentFromCycle` aceita `group?: string` em `CommitmentOccurrenceUpdate`, validando grupo ativo e compatível com `kind`, gravando o novo grupo a partir de `fromCycleId` (preservando ciclos `< fromCycleId` no grupo antigo via revisão) e atualizando `occurrence.group` em ocorrências materializadas `>= fromCycleId` mantendo `definitionAtCycle(original, key).group === occurrence.group`.
+    - `saveBudgetGroup` passou a validar remoção de `allowedNatures` contra todas as definições e revisões (`allDefinitionRecords(state)`).
+  - **Destino individual por renda extra (`src/types/finance.ts`, `src/lib/cyclePlanning.ts`, `src/lib/cycleOverview.ts`):**
+    - Adicionados `ExtraIncomeDestination = 'balance' | 'investment'` e `destination?: ExtraIncomeDestination` em `ExtraIncome` (padrão `'balance'` quando omitido).
+    - `addExtraIncome`, `updateExtraIncome` e `parsePlan` validam e preservam `destination` opcionalmente (100% retrocompatível com backups antigos).
+    - Exportada `extraIncomeToBalanceTotal(plan)`, atualizadas `investmentIncrement(plan)` (soma extras com `destination === 'investment'`) e `totalInvestmentGoal(plan)` (`investmentBaseGoal + investmentIncrement`), incluído `extraIncomeToBalanceTotal` em `computePlanning`, e mantido `mainExpenseGoal = plannedSalary - investmentBaseGoal` inalterado (com `balanceAfterReserve` neutro para extras direcionados a investimento).
+  - **Conferência de fechamento (`src/types/finance.ts`, `src/lib/cyclePlanning.ts`, `src/lib/cycleOverview.ts`):**
+    - Adicionado `actualClosingBalance?: number` em `CyclePlanning` (`>= 0`, validado em `parsePlan`, nunca copiado em `copyConfigFrom`) e exportada `setActualClosingBalance(plan, value | undefined)`.
+    - `computeCycleOverview` passou a expor `expectedClosingBalance` (`income - expenses - planning.investedAmount`), `actualClosingBalance` e `closingBalanceDiff` (`actual - expected` ou `null`).
+  - **Testes unitários:** 6 novos testes em `manualExpenses.test.ts`, `commitments.test.ts`, `cyclePlanning.test.ts`, `cycleOverview.test.ts` e `backup.test.ts`.
+- **Arquivos envolvidos:**
+  - `src/types/finance.ts`
+  - `src/lib/expenseDomain.ts`
+  - `src/lib/cyclePlanning.ts`
+  - `src/lib/cycleOverview.ts`
+  - `src/lib/manualExpenses.test.ts`, `src/lib/commitments.test.ts`, `src/lib/cyclePlanning.test.ts`, `src/lib/cycleOverview.test.ts`, `src/lib/backup.test.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (**141/141 testes**).
+  - `npm run build` → passou (`dist/assets/index-DY8nwJr7.js` `859.29 kB`).
+- **Pendências / Observações:**
+  - Zero alterações em UI, zero novas dependências, 100% retrocompatível com backups v1/v2/v3 e `localStorage` existente.
+  - PR aberto a partir da branch `feat/domain-group-edit-extra-dest-closing` sobre `main`; após merge em `main`, `TASK-FE-010` fica desbloqueada.
+
 ### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #32/#33, registro de `DEC-014` e publicação de `TASK-BE-005` + `TASK-FE-010`
 - **O que foi alterado:**
   - Sincronizada e validada a `main` (`b3acb23`) após os merges de `TASK-BE-004` (PR #32) e `TASK-FE-009` (PR #33), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md`.

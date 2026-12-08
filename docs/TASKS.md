@@ -25,7 +25,7 @@
 
 ### `TASK-BE-005` — Domínio: edição de grupo, destino de rendas extras e conferência de fechamento (`DEC-014`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta` *(1ª prioridade — aguardando aprovação do usuário para iniciar)*
+- **Status:** `Concluída`
 - **Dependências:** nenhuma (`TASK-BE-004` e `TASK-FE-009` já mergeadas em `main`)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-014` + regras de ciclos, `allowedNatures`, rendas extras e retrocompatibilidade de backups v1/v2/v3 em `AGENTS.md`
@@ -62,8 +62,8 @@
   - Todos os testes existentes + novos testes passando (`npm test`).
   - 100% retrocompatível com backups v1/v2/v3 e `localStorage` existente.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-005)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-005 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/domain-group-edit-extra-dest-closing` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (141/141), `npm run build` (ok, `859.29 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 

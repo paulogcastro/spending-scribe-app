@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addManualExpense, createExpenseDomainState, listManualExpenses, updateManualExpense, removeManualExpense, saveExpenseCatalogRecord, saveExpenseDomainState, loadExpenseDomainState, EXPENSE_DOMAIN_STORAGE_KEY, isExpenseNatureCompatible, parseExpenseDomainState, localExpenseDate } from './expenseDomain';
+import { addManualExpense, createExpenseDomainState, listManualExpenses, updateManualExpense, removeManualExpense, saveBudgetGroup, saveExpenseCatalogRecord, saveExpenseDomainState, loadExpenseDomainState, EXPENSE_DOMAIN_STORAGE_KEY, isExpenseNatureCompatible, parseExpenseDomainState, localExpenseDate } from './expenseDomain';
 const input = { description: 'Almoço', amount: 50, categoryId: 'category-alimentacao', paymentMethodId: 'payment-pix', date: '2026-10-01', note: 'Teste' };
 const cycleId = '2026-11-04';
 test('CRUD avulso preserva ID, grupo e ciclo; data fora do ciclo não realoca a despesa', () => {
@@ -70,4 +70,27 @@ test('Investimento sai dos seeds; registro antigo referenciado é preservado e d
 });
 test('data inicial usa dia civil local, inclusive à noite', () => {
   assert.equal(localExpenseDate(new Date(2026, 10, 20, 22, 58)), '2026-11-20');
+});
+test('updateManualExpense permite trocar grupo para grupo ativo compatível e rejeita inativo ou incompatível', () => {
+  let state = addManualExpense(createExpenseDomainState(), cycleId, 'diarias', input);
+  const item = state.cycles[cycleId][0];
+
+  // Troca válida: diarias -> casa (ambos aceitam avulso)
+  state = updateManualExpense(state, cycleId, item.id, { ...input, group: 'casa' });
+  assert.equal(state.cycles[cycleId][0].group, 'casa');
+  assert.equal(listManualExpenses(state, cycleId, 'diarias').length, 0);
+  assert.equal(listManualExpenses(state, cycleId, 'casa').length, 1);
+
+  // Rejeita grupos incompatíveis com avulso (fixos / parcelados) e grupo inexistente
+  assert.throws(() => updateManualExpense(state, cycleId, item.id, { ...input, group: 'fixos' }));
+  assert.throws(() => updateManualExpense(state, cycleId, item.id, { ...input, group: 'parcelados' }));
+  assert.throws(() => updateManualExpense(state, cycleId, item.id, { ...input, group: 'inexistente' }));
+
+  // Rejeita mover para grupo inativo, mas permite continuar editando item no próprio grupo inativo
+  state = saveBudgetGroup(state, { id: 'carro', name: 'Carro', icon: 'car', color: 'blue', active: false });
+  assert.throws(() => updateManualExpense(state, cycleId, item.id, { ...input, group: 'carro' }));
+  state = saveBudgetGroup(state, { id: 'casa', name: 'Casa', icon: 'home', color: 'amber', active: false });
+  state = updateManualExpense(state, cycleId, item.id, { ...input, amount: 90, group: 'casa' });
+  assert.equal(state.cycles[cycleId][0].amount, 90);
+  assert.equal(state.cycles[cycleId][0].group, 'casa');
 });

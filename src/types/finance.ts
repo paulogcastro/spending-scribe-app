@@ -188,11 +188,14 @@ export interface FinanceState {
 }
 
 // Planejamento por ciclo (Bloco 2): estrutura própria, separada do MonthlyData legado.
+export type ExtraIncomeDestination = 'balance' | 'investment';
+
 export interface ExtraIncome {
   id: string;
   description: string;
   amount: number;
   date?: string; // Data civil local do recebimento (YYYY-MM-DD)
+  destination?: ExtraIncomeDestination; // Padrão: 'balance' (saldo livre do ciclo)
 }
 
 // Grupos com percentual editável; Gastos diários é sempre o residual.
@@ -202,9 +205,10 @@ export interface CyclePlanning {
   cycleId: string; // Mesmo identificador do FinancialCycle (YYYY-MM-DD, dia 04)
   plannedSalary: number; // Salário CLT planejado
   receivedSalary: number; // Salário efetivamente recebido (realização, nunca copiada)
-  extraIncomes: ExtraIncome[]; // Rendas extras: aumentam o caixa livre do ciclo
+  extraIncomes: ExtraIncome[]; // Rendas extras: saldo livre ou meta de investimentos
   investmentBaseGoal: number; // Meta fixa de investimento (0..plannedSalary)
   investedAmount?: number; // Valor efetivamente investido no ciclo (realização, nunca copiada)
+  actualClosingBalance?: number; // Saldo real informado no fechamento (opcional, nunca copiado)
   distribution: Record<BudgetGroup, number>; // Percentuais 0–100
 }
 

@@ -82,3 +82,39 @@ test('extra income description cannot be saved empty or blank', () => {
   assert.throws(() => updateExtraIncome(planA, 'x', { description: '   ' }));
   assert.equal(updateExtraIncome(planA, 'x', { description: ' Bônus ' }).extraIncomes[0].description, 'Bônus');
 });
+test('backups v2/v3 antigos sem destination/actualClosingBalance seguem válidos e v3 preserva novos campos', () => {
+  // v2 legado sem destination e sem actualClosingBalance
+  const legacyV2 = {
+    version: 2,
+    exportedAt: '2026-11-14T00:00:00Z',
+    months: { '2026-11': month },
+    merchantCategories: {},
+    cycleState,
+    cyclePlanning: planning,
+  };
+  const parsedV2 = parseBackup(JSON.stringify(legacyV2));
+  assert.equal(parsedV2.cyclePlanning?.plans['2026-11-04'].extraIncomes[0].destination, undefined);
+  assert.equal(parsedV2.cyclePlanning?.plans['2026-11-04'].actualClosingBalance, undefined);
+
+  // Round-trip v3 preservando destination e actualClosingBalance
+  const enrichedPlanA = {
+    ...planA,
+    actualClosingBalance: 2450.5,
+    extraIncomes: [
+      { id: 'x', description: 'Freela', amount: 300, destination: 'balance' as const },
+      { id: 'y', description: 'PLR', amount: 700, destination: 'investment' as const },
+    ],
+  };
+  const enrichedStorage = memory({
+    [CYCLE_STORAGE_KEY]: JSON.stringify(cycleState),
+    [PLANNING_STORAGE_KEY]: JSON.stringify({ version: 1, plans: { '2026-11-04': enrichedPlanA, '2026-12-04': planB } }),
+    [MERCHANT_STORAGE_KEY]: '{}',
+  });
+  const exported = buildBackup(enrichedStorage, { '2026-11': month as never });
+  const restored = memory();
+  applyBackup(restored, exported);
+  const restoredPlan = JSON.parse(restored.getItem(PLANNING_STORAGE_KEY)!).plans['2026-11-04'];
+  assert.equal(restoredPlan.actualClosingBalance, 2450.5);
+  assert.equal(restoredPlan.extraIncomes[0].destination, 'balance');
+  assert.equal(restoredPlan.extraIncomes[1].destination, 'investment');
+});
