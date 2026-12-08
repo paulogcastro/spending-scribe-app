@@ -23,6 +23,23 @@
 
 ## Registro de Entregas
 
+### 2026-12-08 — [Conversa: Frontend] — `TASK-FE-013`: toggle opcional e transparência de absorção de estouros em `Gastos diários` (`DEC-017`)
+- **O que foi alterado:**
+  - **Preferência local e wiring (`src/pages/Index.tsx`, `src/components/SettingsSection.tsx`):**
+    - Adicionado switch acessível *"Ajustar Gastos diários com estouros"* em **Configurações → Recursos avançados**, persistido em `localStorage` sob `dindin-feature-diarias-overrun-v1` (desligado por padrão), com toast ao ligar/desligar e repasse de `{ absorbOverrunInDiarias }` para `computeCycleOverview`.
+  - **Transparência em *Ritmo · Gastos diários* (`src/components/CycleOverview.tsx`):**
+    - Quando `summary.diariasOverrunDiscount > 0`, exibe linha discreta com tokens semânticos (`− R$ X por estouros em outros grupos`), mantendo o visual idêntico quando desligado ou sem estouros.
+  - **Transparência no card *Gastos diários* (`src/components/CycleExpenses.tsx`, `src/components/BudgetProgressBar.tsx`):**
+    - Quando `diariasOverrun.discount > 0`, usa `effectiveGoal` como meta exibida e `remaining` (`pace.remaining`) como restante/excedido, exibe nota curta (`Planejado R$ X · −R$ Y de estouros em outros grupos`) e suporta `forceExceeded` em `BudgetProgressBar` para mostrar barra cheia excedida (`100%`, `bg-destructive`, badge `Excedido`) mesmo quando `effectiveGoal === 0`.
+- **Arquivos envolvidos:** `src/pages/Index.tsx`, `src/components/SettingsSection.tsx`, `src/components/CycleOverview.tsx`, `src/components/CycleExpenses.tsx`, `src/components/BudgetProgressBar.tsx`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (144/144).
+  - `npm run build` → passou (`dist/assets/index-DxjC25Go.js`, `876.08 kB`).
+  - Verificação visual e funcional no navegador (`http://localhost:4186/`) em `1440×900`, `390×844` e `320×568` (claro e escuro): cenário A (toggle desligado por padrão sem alteração visual), cenário B (toggle ligado + persistência após reload + estouro parcial `R$ 300,00` reduzindo diários de `R$ 1.000,00` para `R$ 700,00` e restante `R$ 600,00` idêntico nos dois cards), cenário C (estouro `R$ 1.200,00 > 100%` com `effectiveGoal = R$ 0,00`, `pace = R$ 0,00/dia`, restante `-R$ 300,00`, barra cheia `Excedido` em `bg-destructive`), `0` erros de console e `0` overflow horizontal.
+- **Pendências / Observações:** Alterações prontas na branch `feat/diarias-overrun-absorption-ui` (ainda não commitadas), aguardando aprovação do usuário para commit e abertura de PR.
+
 ### 2026-12-08 — [Conversa: Backend] — `TASK-BE-008`: cálculo dinâmico de absorção de estouros em `Gastos diários` (`DEC-017`)
 - **O que foi alterado:**
   - Exportada a interface `CycleOverviewOptions` (`{ absorbOverrunInDiarias?: boolean }`) e adicionado o parâmetro opcional `options?: CycleOverviewOptions` em `computeCycleOverview` (`src/lib/cycleOverview.ts`, 100% retrocompatível, padrão `false`).

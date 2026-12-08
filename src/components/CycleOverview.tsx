@@ -221,6 +221,11 @@ export function CycleOverview({ planning, domain, readOnly, overview, onGoToPlan
           <p className={`text-xs tabular-nums ${pace.remaining < 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
             Restante em diários: {pace.hasGoal ? formatCurrency(pace.remaining) : 'Sem meta definida'}
           </p>
+          {summary.diariasOverrunDiscount > 0 && (
+            <p className={`text-xs font-medium tabular-nums ${pace.remaining < 0 ? 'text-destructive' : 'text-warning'}`}>
+              − {formatCurrency(summary.diariasOverrunDiscount)} por estouros em outros grupos
+            </p>
+          )}
         </div>
       </div>
     </section>
