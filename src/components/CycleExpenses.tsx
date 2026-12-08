@@ -153,7 +153,7 @@ export function CycleExpenses({
               aria-label={`${groupRecord.name} do ciclo`}
               className={`overflow-hidden rounded-2xl border shadow-card transition-shadow hover:shadow-card-hover ${styles.cardClass} ${isOddLast ? 'lg:col-span-2' : ''}`}
             >
-              <div className="flex items-start justify-between gap-3 border-b border-border/70 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4">
+              <div className="flex items-start justify-between gap-3 border-b border-border/70 px-4 py-3.5 sm:items-center sm:px-5 sm:py-4 lg:min-h-[6.5rem]">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-sm sm:h-10 sm:w-10 ${styles.badgeClass}`}>
                     <Icon className="h-4 w-4" />
@@ -235,7 +235,7 @@ export function CycleExpenses({
                     const categoryName = domain.state.categories[item.categoryId]?.name;
                     const paymentName = domain.state.paymentMethods[item.paymentMethodId]?.name;
                     return (
-                      <li key={item.id} className="flex items-start justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-card/50 sm:items-center sm:px-5 sm:py-3.5">
+                      <li key={item.id} className="flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-card/50 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5">
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                             <p className="break-words text-sm font-semibold">{item.description}</p>
@@ -277,12 +277,9 @@ export function CycleExpenses({
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                             <span className="tabular-nums">{formatDate(item.date)} {item.date.slice(0, 4)}</span>
                             {categoryName && (
-                              <>
-                                <span>·</span>
-                                <span className="rounded-md bg-card/90 px-1.5 py-0.5 font-medium text-foreground">
-                                  {categoryName}
-                                </span>
-                              </>
+                              <span className="rounded-md bg-card/90 px-1.5 py-0.5 font-medium text-foreground">
+                                {categoryName}
+                              </span>
                             )}
                             {paymentName && (
                               <span className="rounded-md bg-secondary/80 px-1.5 py-0.5">
@@ -294,9 +291,14 @@ export function CycleExpenses({
                           {item.note && (
                             <p className="break-words text-xs text-muted-foreground">{item.note}</p>
                           )}
+                        </div>
 
-                          {!isProjected && item.nature === 'recorrente' && (
-                            <div className="pt-0.5">
+                        <div className="flex items-center justify-between gap-2 sm:shrink-0 sm:justify-end">
+                          <span className={`text-sm font-bold tabular-nums sm:mr-1 ${isProjected ? 'text-muted-foreground' : 'text-foreground'}`}>
+                            {formatCurrency(item.amount)}
+                          </span>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+                            {!isProjected && item.nature === 'recorrente' && (
                               <button
                                 type="button"
                                 aria-pressed={Boolean(item.paid)}
@@ -312,7 +314,7 @@ export function CycleExpenses({
                                     toast.success(nextPaid ? 'Recorrência marcada como paga.' : 'Recorrência marcada como não paga.');
                                   }
                                 }}
-                                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 sm:min-h-8 sm:px-2.5 ${
+                                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 sm:min-h-9 sm:px-2.5 ${
                                   item.paid
                                     ? 'border-success/40 bg-success/15 text-success hover:bg-success/20'
                                     : 'border-border bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -325,15 +327,7 @@ export function CycleExpenses({
                                 )}
                                 <span>{item.paid ? 'Paga' : 'Não paga'}</span>
                               </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
-                          <span className={`text-sm font-bold tabular-nums sm:mr-1 ${isProjected ? 'text-muted-foreground' : 'text-foreground'}`}>
-                            {formatCurrency(item.amount)}
-                          </span>
-                          <div className="flex items-center gap-2">
+                            )}
                             {!isProjected && item.nature === 'parcelado' && item.definitionId && item.installment && item.installment.number < item.installment.total && (
                               <Button
                                 variant="ghost"
