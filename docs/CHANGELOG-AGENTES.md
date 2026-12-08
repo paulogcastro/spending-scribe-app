@@ -23,6 +23,16 @@
 
 ## Registro de Entregas
 
+### 2026-12-08 — [Conversa: Arquitetura] — Registro de `DEC-017` e publicação de `TASK-BE-008` + `TASK-FE-013`
+- **O que foi alterado:**
+  - Registrada `DEC-017` em `docs/DECISIONS.md` (absorção opcional e conservadora de estouros de outros grupos no limite/ritmo de `Gastos diários`, sob toggle local `dindin-feature-diarias-overrun-v1` desligado por padrão em *Configurações → Recursos avançados*, sem alterar `%` salvos no Planejamento).
+  - Publicadas `TASK-BE-008` (Backend · `ponytail`, `Pronta`) e `TASK-FE-013` (Frontend · `impeccable`, aguardando `TASK-BE-008`) em `docs/TASKS.md`, priorizadas antes de `TASK-FE-002`.
+  - Atualizados `docs/ARCHITECTURE.md` (chave `dindin-feature-diarias-overrun-v1`) e `roadmap.md`.
+- **Arquivos envolvidos:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:** documentação pura sobre `main` já validada (`tsc` 0 erros, `eslint .` 0 erros, `143/143` testes, `build` `873.81 kB`).
+- **Pendências / Observações:**
+  - Execução em sequência: 1º **`TASK-BE-008`** (Back-End) → merge em `main` → 2º **`TASK-FE-013`** (Front-End) → depois `TASK-FE-002` (code-splitting).
+
 ### 2026-12-08 — [Conversa: Arquitetura] — Sincronização pós-PRs #38, #39 e #40 (`DEC-016` + polimento *Despesas*)
 - **O que foi alterado:**
   - Validada na `main` (`d2949cb`) a integração completa de `PR #38` (`TASK-BE-007`), `PR #39` (`TASK-FE-012`) e `PR #40` (`polish/despesas-main-page`, executado via `impeccable polish` em `Index.tsx`, `CycleOverview.tsx` e `CycleExpenses.tsx`).

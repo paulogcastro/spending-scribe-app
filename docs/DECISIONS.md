@@ -203,9 +203,27 @@
     - Substituir o botão largo `outline` com rótulo *"Antecipar"* por um botão de ícone discreto (`FastForward`, `variant="ghost"`, `size="icon"`, `h-11 w-11`) no mesmo padrão visual dos botões de Editar e Excluir, com tooltip e `aria-label` descritivos.
 - **Consequências:** facilita auditoria rápida por tipo de gasto no relatório, acompanhamento de contas fixas pagas no mês e leitura limpa das parcelas sem alterar fórmulas financeiras nem quebrar backups existentes.
 
+## DEC-017 — Absorção opcional de estouros de outros grupos em `Gastos diários` (`TASK-BE-008` + `TASK-FE-013`)
+- **Status:** Aceita (2026-12-08)
+- **Contexto:** quando um grupo orçamentário excede sua submeta (por exemplo, imprevisto no *Carro*), o *Saldo disponível* e o *Limite principal* já descontam o excesso, mas *Ritmo · Gastos diários* e o card *Gastos diários* continuam exibindo o limite originalmente planejado — podendo induzir o usuário a gastar toda a verba de diários e comprometer a meta de investimento no fim do ciclo.
+- **Decisão:**
+  - **1. Preferência opcional em *Configurações → Recursos avançados*:** controlada pela chave local `dindin-feature-diarias-overrun-v1` no `localStorage` (**desligada por padrão**, sem alterar schema, backups v1/v2/v3 nem sincronização Supabase), seguindo exatamente o padrão da *Conferência de fechamento* (`DEC-014`).
+  - **2. Cálculo dinâmico em tempo real (`computeCycleOverview` em `src/lib/cycleOverview.ts`):**
+    - Nunca reescreve os percentuais salvos em *Planejamento* (preserva o plano original como referência e para cópia no próximo ciclo; reverte na hora ao corrigir/excluir despesas).
+    - **Regra conservadora (assimétrica):** calcula `otherGroupsOverrun = roundMoney(Σ max(0, spent_g − goal_g))` para todo grupo `g !== 'diarias'` (incluindo gastos em grupos com meta `0%`). Sobras em outros grupos **não** aumentam `Gastos diários` (evitando falsa folga antes do vencimento de contas fixas/parcelas).
+    - Estender `computeCycleOverview(plan, domain, today = new Date(), options?: { absorbOverrunInDiarias?: boolean })` de forma retrocompatível (padrão `false`), expondo:
+      - `otherGroupsOverrun`: soma total dos estouros dos demais grupos (`>= 0`).
+      - `diariasOverrunDiscount`: valor efetivamente descontado de `Gastos diários` (`options?.absorbOverrunInDiarias && subgoals.diarias.amount > 0 ? otherGroupsOverrun : 0`).
+      - `effectiveDiariasGoal`: `roundMoney(Math.max(0, subgoals.diarias.amount - diariasOverrunDiscount))`.
+    - Calcular `pace` com `getCyclePace(plan.cycleId, subgoals.diarias.amount, roundMoney(groupTotals.diarias + diariasOverrunDiscount), today)`: assim `pace.remaining === roundMoney(subgoals.diarias.amount - diariasOverrunDiscount - groupTotals.diarias)`, `pace.daily`/`pace.weekly` reduzem até `R$ 0,00` e `pace.hasGoal` permanece `true` mesmo quando o estouro excede 100% da meta de diários (evitando falso estado *"Sem meta definida"*).
+  - **3. Transparência consistente na aba *Despesas* (`CycleOverview.tsx` e `CycleExpenses.tsx`):**
+    - Quando o toggle está ativo **e** `diariasOverrunDiscount > 0`, tanto o card **Ritmo · Gastos diários** quanto o card do grupo **Gastos diários** refletem o limite/restante ajustado e exibem uma nota discreta explicando quanto foi descontado por estouros em outros grupos (mantendo referência ao valor planejado).
+    - Quando o toggle está desligado ou `otherGroupsOverrun === 0`, nada muda visualmente na aba *Despesas*.
+- **Consequências:** protege a meta de investimento do ciclo sem corromper o planejamento salvo e sem impactar usuários que preferirem acompanhar cada grupo de forma isolada.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Bundle inicial:** `dist/assets/index-*.js` com ~874 kB (pronto para execução em `TASK-FE-002`, após conclusão dos PRs #38, #39 e #40).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~874 kB (agendado em `TASK-FE-002`, após `TASK-FE-013`).
 - *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*

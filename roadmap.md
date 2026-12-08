@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (`main` pós-PRs #38, #39 e #40; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-016`).
+> Última atualização: Dezembro/2026 (`main` pós-PRs #38, #39 e #40; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-017`).
 
 ## Concluído
 
@@ -52,7 +52,11 @@
 - [x] **Interface (`TASK-FE-012` / PR #39 — Frontend):** filtro por natureza no *Relatório do ciclo*, controle pago/não pago em recorrentes, destaque visual **`Última parcela`** em parcelamentos (`X/X`, `X > 1`) e botão discreto de ícone para *Antecipar*.
 - [x] **Polimento visual fino da aba *Despesas* (PR #40 — Frontend / `impeccable polish`):** refinamento responsivo em `768px`/`320px`, espaçamento acima do FAB mobile (`pb-36`), alinhamento dos cabeçalhos de cards de grupo e posicionamento limpo do status *Paga/Não paga* em `CycleExpenses.tsx`.
 
-### 5. Confiabilidade e Performance *(fechamento da estabilização)*
+### 5. Absorção Opcional de Estouros em `Gastos diários` *(próximo — `DEC-017`)*
+- [ ] **Domínio (`TASK-BE-008` — Backend):** cálculo dinâmico conservador de estouros de outros grupos (`otherGroupsOverrun`, `diariasOverrunDiscount`, `effectiveDiariasGoal`) em `computeCycleOverview` sem alterar `%` salvos no Planejamento.
+- [ ] **Interface (`TASK-FE-013` — Frontend):** toggle opcional em *Configurações → Recursos avançados* (`dindin-feature-diarias-overrun-v1`, desligado por padrão) e exibição consistente/transparente nos cards *Ritmo · Gastos diários* e *Gastos diários*.
+
+### 6. Confiabilidade e Performance *(fechamento da estabilização)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
 - [x] **Limpeza de código legado órfão e dependências sem uso:** removidos 60 arquivos órfãos (~6,1 mil linhas, incluindo telas mensais antigas, `useFinances`, `useExpenses` e componentes UI não utilizados), 3 providers ociosos e 33 dependências sem uso no `package.json`.
 - [x] **Sincronização atômica na nuvem e correções de auditoria:** update otimista com trigger `updated_at` no Supabase, sync pós-reload de `startDay`/backup, correção de parcelamento em *Nova despesa*, proteção de seletores de mês e testes unitários em `src/lib/cloudSync.test.ts`.
@@ -62,11 +66,11 @@
 - [x] **Higiene de lint raiz (`TASK-BE-002` / PR #27):** `tailwind.config.ts` convertido para import ESM, zerando erros em `npx eslint .`.
 - [ ] **Code-splitting do bundle (~874 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
 
-### 6. Automação Android (MacroDroid + Caixa de Entrada)
+### 7. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.
 - [ ] Criar tela/badge de **Aprovação de lançamentos** no DinDin Flow para o usuário revisar descrição/valor, escolher ciclo/grupo/categoria/pagamento e aprovar ou descartar (evitando duplicar pagamento de fatura).
 
-### 7. Decisões Guardadas para Avaliação Futura
+### 8. Decisões Guardadas para Avaliação Futura
 - [ ] **Campo de observação (`note`) na conferência de importação CSV:** permitir informar observações opcionais por despesa diretamente na tela de revisão de CSV (`CycleCsvImportDialog.tsx` — o contrato `ImportExpenseBatchItem` em `expenseDomain.ts` já suporta `note?: string`, exigindo apenas UI).
 - [ ] **Reserva à vista (Pix / Dinheiro) opcional:** campo opcional no Planejamento para acompanhar quanto resta do valor separado na conta corrente após descontar despesas pagas via Pix/Dinheiro no ciclo.
 - [ ] **Painel Administrativo de contas:** gestão de contas cadastradas (último acesso, bloquear/reativar com RLS no Supabase, sem expor dados financeiros) quando o app for aberto para mais usuários.

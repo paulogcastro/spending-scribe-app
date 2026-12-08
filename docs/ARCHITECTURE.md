@@ -41,6 +41,7 @@ O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local
 - `dindin-cloud-conflict-backup-v1`: cópia de contingência do snapshot local caso um push offline conflite com edição mais recente de outro dispositivo.
 - `dindin-migrated-diarias-color-v1`: flag one-shot da migração de cor padrão de `Gastos diários` (`red` → `emerald`, `DEC-004`), limpa em `clearLocalFinanceSession()`.
 - `dindin-feature-closing-check-v1`: preferência local opcional (desligada por padrão) para exibir a *Conferência de fechamento de ciclo* em *Planejamento* (`DEC-014`).
+- `dindin-feature-diarias-overrun-v1`: preferência local opcional (desligada por padrão) para absorver estouros de outros grupos no limite/ritmo de `Gastos diários` (`DEC-017`).
 - `dindin-cloud-last-user-id`, `dindin-onboarding-done-v1`, `dindin-tour-done-v1`: controle de sessão/onboarding.
 
 ### Chaves no `sessionStorage`

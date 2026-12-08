@@ -23,12 +23,71 @@
 
 ## Fila Ativa
 
+### `TASK-BE-008` — Cálculo dinâmico de absorção de estouros em `Gastos diários` (`DEC-017`)
+- **Responsável:** Backend *(skill: `ponytail`)*
+- **Status:** `Pronta`
+- **Dependências:** nenhuma (`main` pós PRs #38, #39 e #40)
+- **Branch base esperada:** `main`
+- **Decisões aplicáveis:** `DEC-014`, `DEC-015`, `DEC-017`
+- **Objetivo:** estender `computeCycleOverview` em `src/lib/cycleOverview.ts` para calcular estouros de outros grupos (`g !== 'diarias'`) e, quando habilitado por opção (`absorbOverrunInDiarias: true`), descontar esse excesso dinamicamente do orçamento efetivo e do ritmo diário/semanal (`pace`) de `Gastos diários`, sem mutar o planejamento salvo nem alterar o comportamento padrão quando a opção estiver desligada.
+- **Escopo e contrato:**
+  - **Em `src/lib/cycleOverview.ts`:**
+    - Exportar interface/tipo opcional `CycleOverviewOptions { absorbOverrunInDiarias?: boolean }` e atualizar a assinatura de `computeCycleOverview(plan, domain, today = new Date(), options?: CycleOverviewOptions)` (100% retrocompatível; `absorbOverrunInDiarias` padrão `false`).
+    - Calcular `otherGroupsOverrun = roundMoney(soma de Math.max(0, (groupTotals[id] ?? 0) - (subgoals[id]?.amount ?? 0)) para todo id !== 'diarias')` (incluindo grupos com meta `0%`, sem compensar sobras de outros grupos).
+    - Calcular `diariasOverrunDiscount = options?.absorbOverrunInDiarias && subgoals.diarias.amount > 0 ? otherGroupsOverrun : 0`.
+    - Calcular `effectiveDiariasGoal = roundMoney(Math.max(0, subgoals.diarias.amount - diariasOverrunDiscount))`.
+    - Passar `roundMoney(groupTotals.diarias + diariasOverrunDiscount)` como `spent` para `getCyclePace(plan.cycleId, subgoals.diarias.amount, ..., today)`, garantindo:
+      - `pace.remaining === roundMoney(subgoals.diarias.amount - diariasOverrunDiscount - groupTotals.diarias)`.
+      - `pace.daily` e `pace.weekly` caem proporcionalmente até `0` quando o estouro consome a meta de diários.
+      - `pace.hasGoal` permanece `true` quando `subgoals.diarias.amount > 0`, mesmo se `otherGroupsOverrun >= subgoals.diarias.amount` (`effectiveDiariasGoal === 0`).
+    - Expor `otherGroupsOverrun`, `diariasOverrunDiscount` e `effectiveDiariasGoal` no objeto retornado por `computeCycleOverview`, sem alterar `subgoals`, `income`, `expenses`, `expenseRemaining`, `balanceAfterReserve` nem `expectedClosingBalance`.
+  - **Testes unitários (`src/lib/cycleOverview.test.ts`):**
+    - Cobrir: (a) padrão (`absorbOverrunInDiarias` omitido/`false`) preserva `pace` intacto e `diariasOverrunDiscount === 0` mesmo com estouro em outros grupos (expondo `otherGroupsOverrun`); (b) com `absorbOverrunInDiarias: true`, estouro parcial em outro grupo (e gasto em grupo com meta `0%`) reduz `effectiveDiariasGoal`, `pace.remaining`, `pace.daily` e `pace.weekly` no centavo; (c) sobras em outros grupos **não** aumentam `Gastos diários`; (d) estouro maior que toda a meta de diários zera `effectiveDiariasGoal`, `pace.daily` e `pace.weekly` em `0` mantendo `pace.hasGoal === true` e `pace.remaining` negativo exato; (e) quando `subgoals.diarias.amount === 0`, `diariasOverrunDiscount === 0` e `pace.hasGoal === false`.
+  - **Fora de escopo:** alterações em UI/componentes React, schema/backups ou novas dependências.
+- **Critérios de aceitação:**
+  - Fórmula conservadora, pura e determinística, 100% retrocompatível com chamadores/testes existentes.
+  - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
+- **Branch/PR:** *(a preencher pelo executor de TASK-BE-008)*
+- **Validação:** *(a preencher pelo executor de TASK-BE-008 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+
+---
+
+### `TASK-FE-013` — Toggle opcional e transparência de absorção de estouros em `Gastos diários` (`DEC-017`)
+- **Responsável:** Frontend *(skill: `impeccable`)*
+- **Status:** `Bloqueada` *(aguardando conclusão e merge de `TASK-BE-008` em `main`)*
+- **Dependências:** `TASK-BE-008`
+- **Branch base esperada:** `main`
+- **Decisões aplicáveis:** `DEC-004`, `DEC-008`, `DEC-014`, `DEC-017`
+- **Objetivo:** adicionar o toggle opcional *"Ajustar Gastos diários com estouros de outros grupos"* em **Configurações → Recursos avançados** (`dindin-feature-diarias-overrun-v1`, desligado por padrão) e exibir o limite/ritmo ajustado de forma transparente e consistente nos cards **Ritmo · Gastos diários** (`CycleOverview.tsx`) e **Gastos diários** (`CycleExpenses.tsx`) quando ativo e houver estouro.
+- **Escopo:**
+  - **1. Preferência local e wiring (`src/pages/Index.tsx` e `src/components/SettingsSection.tsx`):**
+    - Em `SettingsSection.tsx` (seção *Recursos avançados*, junto à *Conferência de fechamento*), adicionar `Switch` acessível para *"Ajustar Gastos diários com estouros"* (explicando em 1 frase clara que excessos de outros grupos reduzem o ritmo disponível de *Gastos diários* sem alterar os `%` salvos no Planejamento).
+    - Em `Index.tsx`: persistir a preferência na chave `dindin-feature-diarias-overrun-v1` no `localStorage` (padrão `false`, mesmo padrão seguro de `CLOSING_CHECK_FEATURE_KEY`), exibir toast ao ligar/desligar e passar `{ absorbOverrunInDiarias }` para `computeCycleOverview` (propagando `overview` já pronto para `CycleOverview` e `CycleExpenses`).
+  - **2. Card *Ritmo · Gastos diários* (`src/components/CycleOverview.tsx`):**
+    - Quando `summary.diariasOverrunDiscount > 0`, exibir linha discreta e clara explicando o desconto (ex.: *"− R$ X por estouros em outros grupos"*) junto ao restante em diários, mantendo visual calmo e tokens semânticos (`warning`/`destructive`/`muted-foreground`). Quando `diariasOverrunDiscount === 0`, manter o visual idêntico ao atual.
+  - **3. Card do grupo *Gastos diários* (`src/components/CycleExpenses.tsx`):**
+    - Para o grupo `diarias`, quando `summary.diariasOverrunDiscount > 0`:
+      - Usar `summary.effectiveDiariasGoal` como meta exibida e `summary.pace.remaining` como saldo restante/excedido (garantindo 100% de consistência com o card *Ritmo · Gastos diários* no topo).
+      - Ajustar `BudgetProgressBar` para refletir corretamente o consumo sobre a meta efetiva (incluindo quando `effectiveDiariasGoal === 0` e há estouro absorvido, exibindo barra cheia em estado excedido em vez de ocultá-la).
+      - Exibir nota curta e transparente mantendo a referência do plano original (ex.: *"Planejado R$ X · −R$ Y de estouros em outros grupos"*).
+    - Quando o toggle estiver desligado ou `otherGroupsOverrun === 0`, não alterar em nada a interface da aba *Despesas*.
+  - **Fora de escopo:** alterações em `src/lib/*`, alterações na aba *Planejamento* ou novas dependências.
+- **Critérios de aceitação:**
+  - Toggle desligado por padrão em **Configurações → Recursos avançados**, persistindo após reload.
+  - Com toggle ligado + estouro parcial e estouro >100% da meta de diários, *Ritmo · Gastos diários* e card *Gastos diários* exibem números idênticos e explicação clara sem quebrar layout em `1440×900`, `390×844` e `320×568` (modos claro e escuro).
+  - Com toggle desligado, nenhum elemento muda na aba *Despesas*.
+  - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-013)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-013 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+
+---
+
 ### `TASK-FE-002` — Code-splitting do bundle inicial (~874 kB)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Pronta`
-- **Dependências:** nenhuma (`TASK-FE-012` e PR #40 já mergeados em `main`)
+- **Status:** `Bloqueada` *(aguardando conclusão de `TASK-FE-013` — `DEC-017`)*
+- **Dependências:** `TASK-FE-013`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`
+- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`, `DEC-017`
 - **Objetivo:** reduzir o tamanho do chunk JS inicial carregado no celular separando abas secundárias (*Planejamento*, *Configurações*) e modais pesados (relatórios, compromissos, importação CSV, onboarding, tour) sob demanda (`React.lazy` / `manualChunks`), preservando fallback suave e funcionamento offline do Service Worker (`public/sw.js`).
 - **Critérios de aceitação:**
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
