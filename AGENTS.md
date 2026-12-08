@@ -27,7 +27,7 @@
   - O usuário pode criar, editar, reordenar, inativar ou excluir (se não usado) grupos em **Configurações**, e definir por checkboxes quais naturezas cada grupo aceita (`allowedNatures`, mínimo 1), bloqueando a remoção de tipos que já possuam lançamentos/compromissos no histórico.
   - `Gastos diários` (`diarias`) é o grupo residual obrigatório e alimenta o ritmo diário/semanal.
 - **Recorrências, parcelamentos e antecipação:**
-  - Manter geração idempotente, progresso de parcelas, edições futuras, antecipação/quitação (`anticipateInstallment`) e edição do total de parcelas (`updateCommitmentFromCycle`) em funções puras em `src/lib/expenseDomain.ts`.
+  - Manter geração idempotente, progresso de parcelas, edições futuras, antecipação/quitação (`anticipateInstallment`), edição do total de parcelas (`updateCommitmentFromCycle`) e controle visual de pagamento em recorrentes (`paid?: boolean`, `setRecurringOccurrencePaid`, sem impacto nos cálculos financeiros — ver `DEC-016`) em funções puras em `src/lib/expenseDomain.ts`.
   - Projeções futuras nunca são persistidas nem somadas ao realizado do ciclo atual.
   - Edições no total de parcelas preservam ciclos anteriores intactos (criando revisão a partir do ciclo editado quando há ocorrência anterior).
   - No modal **Nova despesa** (`CycleExpenseDialog`), despesas parceladas exibem ambos os campos editáveis e sincronizados bidirecionalmente (**Valor total da compra** ↔ **Valor da parcela**).

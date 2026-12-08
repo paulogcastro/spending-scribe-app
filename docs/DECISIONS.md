@@ -207,5 +207,5 @@
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Bundle inicial:** `dist/assets/index-*.js` com ~871 kB (agendado em `TASK-FE-002`, após `TASK-FE-012`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~874 kB (pronto para execução em `TASK-FE-002`, após conclusão dos PRs #38, #39 e #40).
 - *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*

@@ -1,6 +1,6 @@
 # Roadmap — DinDin Flow
 
-> Última atualização: Dezembro/2026 (`main` pós-PRs #36 e #37; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-016`).
+> Última atualização: Dezembro/2026 (`main` pós-PRs #38, #39 e #40; prioridades alinhadas em `docs/DECISIONS.md` — `DEC-002` e `DEC-008` a `DEC-016`).
 
 ## Concluído
 
@@ -47,9 +47,10 @@
 - [x] **Interface (`TASK-FE-010` / PR #35 — Frontend):** seletor de grupo na edição de despesas/compromissos, escolha de destino nas rendas extras, meta de investimento em `% ↔ R$` e conferência de fechamento oculta por padrão sob toggle em *Configurações* (`dindin-feature-closing-check-v1`).
 - [x] **Rendas extras para o saldo compondo `mainExpenseGoal` (`TASK-BE-006` PR #36 + `TASK-FE-011` PR #37 / `DEC-015`):** `extraIncomeToBalanceTotal` somado ao limite principal e à distribuição proporcional em `%`, com textos contextuais alinhados em *Planejamento* e *Despesas*.
 
-### 4. Relatório por Natureza, Recorrentes Pagas e Polimento de Parcelas *(próximo — `DEC-016`)*
-- [ ] **Domínio (`TASK-BE-007` — Backend):** filtro `nature` (`avulso | recorrente | parcelado`) em `computeCycleReport` + status visual `paid?: boolean` em ocorrências recorrentes (com `paid: true` automático na importação CSV e preservação em edições/backups v3).
-- [ ] **Interface (`TASK-FE-012` — Frontend):** filtro por natureza no *Relatório do ciclo*, controle pago/não pago em recorrentes, destaque visual **`Última parcela`** em parcelamentos (`X/X`, `X > 1`) e botão discreto de ícone para *Antecipar*.
+### 4. Relatório por Natureza, Recorrentes Pagas e Polimento de Parcelas *(concluído — `DEC-016`)*
+- [x] **Domínio (`TASK-BE-007` / PR #38 — Backend):** filtro `nature` (`avulso | recorrente | parcelado`) em `computeCycleReport` + status visual `paid?: boolean` em ocorrências recorrentes (com `paid: true` automático na importação CSV e preservação em edições/backups v3).
+- [x] **Interface (`TASK-FE-012` / PR #39 — Frontend):** filtro por natureza no *Relatório do ciclo*, controle pago/não pago em recorrentes, destaque visual **`Última parcela`** em parcelamentos (`X/X`, `X > 1`) e botão discreto de ícone para *Antecipar*.
+- [x] **Polimento visual fino da aba *Despesas* (PR #40 — Frontend / `impeccable polish`):** refinamento responsivo em `768px`/`320px`, espaçamento acima do FAB mobile (`pb-36`), alinhamento dos cabeçalhos de cards de grupo e posicionamento limpo do status *Paga/Não paga* em `CycleExpenses.tsx`.
 
 ### 5. Confiabilidade e Performance *(fechamento da estabilização)*
 - [x] **Recuperação de Backup v3 com `localStorage` corrompido:** `applyBackup` em `src/lib/backup.ts` salva cópia de contingência e permite restaurar backup íntegro após confirmação quando o domínio local está corrompido.
@@ -59,7 +60,7 @@
 - [x] **Blindagem de sincronização offline (`DEC-003`, PR #23):** marcador persistido de pendência local (`dindin-cloud-dirty-v1`), retry automático ao voltar `online`/foco/reabertura, cópia de contingência em conflito (`dindin-cloud-conflict-backup-v1`) e testes em `cloudSync.test.ts`.
 - [x] **Tipagem limpa (`tsconfig.app.json`) e verificação de `D7` (PR #23):** exportado `ExpenseNature`, resolvido narrowing de `SaveCloudResult` (0 erros em `npx tsc -p tsconfig.app.json --noEmit`) e comprovado por teste em `cycleOverview.test.ts` que grupos excluídos/customizados preservam submetas sem distorção.
 - [x] **Higiene de lint raiz (`TASK-BE-002` / PR #27):** `tailwind.config.ts` convertido para import ESM, zerando erros em `npx eslint .`.
-- [ ] **Code-splitting do bundle (~871 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
+- [ ] **Code-splitting do bundle (~874 kB, `TASK-FE-002`):** dividir chunks no Vite (`manualChunks` / `React.lazy` em abas secundárias e modais pesados) para reduzir o carregamento inicial no celular.
 
 ### 6. Automação Android (MacroDroid + Caixa de Entrada)
 - [ ] Criar tabela de caixa de entrada (`pending_expenses`) e **Edge Function** autenticada no Supabase para receber notificações bancárias enviadas pelo **MacroDroid**.

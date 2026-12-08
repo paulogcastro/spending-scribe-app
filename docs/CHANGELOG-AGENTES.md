@@ -23,6 +23,20 @@
 
 ## Registro de Entregas
 
+### 2026-12-08 — [Conversa: Arquitetura] — Sincronização pós-PRs #38, #39 e #40 (`DEC-016` + polimento *Despesas*)
+- **O que foi alterado:**
+  - Validada na `main` (`d2949cb`) a integração completa de `PR #38` (`TASK-BE-007`), `PR #39` (`TASK-FE-012`) e `PR #40` (`polish/despesas-main-page`, executado via `impeccable polish` em `Index.tsx`, `CycleOverview.tsx` e `CycleExpenses.tsx`).
+  - Movidas `TASK-BE-007` e `TASK-FE-012` e registrado o PR #40 no histórico de concluídas em `docs/TASKS.md` e `roadmap.md`, liberando `TASK-FE-002` (`Pronta`).
+  - Atualizados `AGENTS.md` (menção à regra `paid?: boolean` da `DEC-016`), `docs/ARCHITECTURE.md` (commit `d2949cb`, `143` testes, bundle `~874 kB`, filtro por natureza em `computeCycleReport`) e `docs/DECISIONS.md`.
+- **Arquivos envolvidos:** `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (**143/143 testes**).
+  - `npm run build` → passou (`dist/assets/index-B2tqmOqu.js`, `873.81 kB`, gzip `245.61 kB`).
+- **Pendências / Observações:**
+  - `TASK-FE-002` (code-splitting) está `Pronta`; em discussão com o usuário (`/grill-me`) uma possível regra para ajustar o orçamento/ritmo de `Gastos diários` quando outros grupos estouram suas metas.
+
 ### 2026-12-08 — [Conversa: Frontend] — `TASK-FE-012`: filtro por natureza no relatório, checklist pago em recorrentes, badge de última parcela e polimento do botão *Antecipar* (`DEC-016`)
 - **O que foi alterado:**
   - **Filtro por natureza em `src/components/CycleCategoryReportDialog.tsx`:** adicionado seletor de tipo/natureza (*Todos os tipos*, *Avulso*, *Recorrente*, *Parcelado*) combinável com Grupo e Forma de pagamento (`aria-label` adequado, `h-11 sm:h-9`), enviando `nature` para `computeCycleReport`, filtrando também `drilldownItems` e resetando via *Limpar filtros* (`hasFilters`).
