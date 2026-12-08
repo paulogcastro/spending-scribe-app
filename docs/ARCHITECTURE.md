@@ -1,13 +1,13 @@
 # DinDin Flow — Arquitetura Atual
 
 > **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
-> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `b3acb23` após PRs #32 e #33).
+> **Última auditoria verificada no código:** 2026-12-07 (`main`, commit `d017813` após PRs #34 e #35).
 
 ## 1. Visão Geral
 
 O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local-first híbrida**:
 
-- **Domínio puro (`src/lib/*`):** toda regra matemática financeira, validação Zod, ciclos civis locais, compromissos, importação CSV e backups vivem em funções puras sem dependência de DOM/React, cobertas por 135 testes unitários (`npm test`).
+- **Domínio puro (`src/lib/*`):** toda regra matemática financeira, validação Zod, ciclos civis locais, compromissos, importação CSV e backups vivem em funções puras sem dependência de DOM/React, cobertas por 141 testes unitários (`npm test`).
 - **Camada de estado (`src/hooks/*`):** hooks React finos leem/gravam chaves versionadas no `localStorage` e bloqueiam mutações (`readOnly`) se detectarem corrupção na leitura inicial.
 - **Interface (`src/pages/*`, `src/components/*`):** React 18, Tailwind CSS, shadcn/ui (Radix) e Sonner em uma tela principal (`/` em `src/pages/Index.tsx`) dividida em 3 abas (*Despesas*, *Planejamento*, *Configurações*), responsiva a partir de 320 px.
 - **Nuvem opcional (`Supabase`):** quando `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` estão configuradas, `useCloudAuth` exige autenticação (e-mail/senha ou Google OAuth) e sincroniza os 3 snapshots JSON locais com `public.user_finance_data` (RLS por `auth.uid()`). Sem variáveis de ambiente, o app funciona 100% local.
@@ -40,6 +40,7 @@ O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local
 - `dindin-cloud-dirty-v1`: pendência local de sincronização offline (`{ userId, baseUpdatedAt, markedAt }`), limpa após sync bem-sucedido ou troca de usuário/logout.
 - `dindin-cloud-conflict-backup-v1`: cópia de contingência do snapshot local caso um push offline conflite com edição mais recente de outro dispositivo.
 - `dindin-migrated-diarias-color-v1`: flag one-shot da migração de cor padrão de `Gastos diários` (`red` → `emerald`, `DEC-004`), limpa em `clearLocalFinanceSession()`.
+- `dindin-feature-closing-check-v1`: preferência local opcional (desligada por padrão) para exibir a *Conferência de fechamento de ciclo* em *Planejamento* (`DEC-014`).
 - `dindin-cloud-last-user-id`, `dindin-onboarding-done-v1`, `dindin-tour-done-v1`: controle de sessão/onboarding.
 
 ### Chaves no `sessionStorage`
@@ -58,7 +59,7 @@ Tabela única `public.user_finance_data`:
 ## 4. Invariantes de Domínio (Protegidos por Testes)
 
 1. **Datas civis locais:** ciclos são `[startDate, endDate)` sem conversão UTC; a data de compra nunca move uma despesa de ciclo.
-2. **Salário e rendas extras:** `effectiveSalary = receivedSalary > 0 ? receivedSalary : plannedSalary`; rendas extras somam ao saldo disponível (`income`) e não alteram `mainExpenseGoal = plannedSalary - investmentBaseGoal`.
+2. **Salário e rendas extras:** `effectiveSalary = receivedSalary > 0 ? receivedSalary : plannedSalary`; cada renda extra possui destino (`'balance'` padrão ou `'investment'`). Rendas extras para `'balance'` compõem `mainExpenseGoal = plannedSalary + extraIncomeToBalanceTotal - investmentBaseGoal` e a distribuição proporcional (`DEC-015`, em execução via `TASK-BE-006`); rendas extras para `'investment'` somam em `totalInvestmentGoal` sem aumentar `mainExpenseGoal`.
 3. **Residual obrigatório:** `Gastos diários` (`diarias`) absorve o percentual/valor residual para fechar exatamente com `mainExpenseGoal` após arredondamento em centavos.
 4. **Projeções vs. realizado:** compromissos futuros nunca são persistidos nem somados ao realizado do ciclo atual; revisões e antecipações preservam ciclos anteriores intactos.
 5. **Backups atômicos:** toda restauração valida antes de escrever e faz rollback em erro; v1/v2 nunca apagam domínios mais novos.
@@ -66,12 +67,12 @@ Tabela única `public.user_finance_data`:
 ## 5. Validação e Qualidade
 
 - **Tipagem:** `npx tsc -p tsconfig.app.json --noEmit` (**0 erros**; atenção: `npx tsc --noEmit` sem `-p` não verifica `src/` porque `tsconfig.json` tem `"files": []`).
-- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **135 testes passando**).
+- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **141 testes passando**).
 - **Lint:** `npx eslint .` (**0 erros** em todo o repositório; apenas 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
-- **Build:** `npm run build` (bundle JS atual de ~858 kB em chunk único).
+- **Build:** `npm run build` (bundle JS atual de ~871 kB em chunk único).
 
 ## 6. Riscos e Dívidas Técnicas Conhecidos
 
-- **[Performance] Bundle único (~858 kB):** abas e modais pesados (incluindo `CycleCsvImportDialog.tsx`) ainda são importados estaticamente (agendado em `TASK-FE-002`).
+- **[Performance] Bundle único (~871 kB):** abas e modais pesados (incluindo `CycleCsvImportDialog.tsx`) ainda são importados estaticamente (agendado em `TASK-FE-002`).
 - **[Escalabilidade futura]** Documento único em `user_finance_data` envia o snapshot completo a cada sync (adequado para uso pessoal/familiar; exige revisão caso haja alta concorrência multi-dispositivo).
 - **[Manutenibilidade]** `src/lib/expenseDomain.ts` (873 linhas) e `src/components/CyclePlanningSection.tsx` (~38 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.

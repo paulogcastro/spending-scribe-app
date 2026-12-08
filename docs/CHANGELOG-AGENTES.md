@@ -23,6 +23,19 @@
 
 ## Registro de Entregas
 
+### 2026-12-07 — [Conversa: Arquitetura] — Revisão dos PRs #34/#35, registro de `DEC-015` e publicação de `TASK-BE-006` + `TASK-FE-011`
+- **O que foi alterado:**
+  - Validada na `main` (`d017813`) a integração dos PRs #34 (`TASK-BE-005`) e #35 (`TASK-FE-010`), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md`.
+  - Registrada `DEC-015` (Modelo A): rendas extras destinadas ao *Saldo do ciclo* (`'balance'`) passam a compor `mainExpenseGoal = plannedSalary + extraIncomeToBalanceTotal - investmentBaseGoal` e distribuem proporcionalmente pelos `%` dos grupos, enquanto rendas extras para *Meta de investimentos* (`'investment'`) seguem fora do limite de despesas.
+  - Atualizados `AGENTS.md`, `PRODUCT.md`, `docs/ARCHITECTURE.md` (flag `dindin-feature-closing-check-v1`, 141 testes, bundle ~871 kB), `docs/DECISIONS.md`, `docs/TASKS.md` (publicando `TASK-BE-006` e `TASK-FE-011`) e `roadmap.md`.
+- **Arquivos envolvidos:** `AGENTS.md`, `PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros, apenas 3 avisos conhecidos em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (**141/141 testes**).
+- **Pendências / Observações:**
+  - Execução em sequência: 1º **`TASK-BE-006`** (Back-End, alteração cirúrgica em `cyclePlanning.ts` + testes) → merge em `main` → 2º **`TASK-FE-011`** (Front-End, ajuste de copy/estados em `CyclePlanningSection.tsx` e `CycleOverview.tsx`).
+
 ### 2026-12-07 — [Conversa: Frontend] — `TASK-FE-010`: edição de grupo, destino de rendas extras, meta em `% ↔ R$` e conferência opcional de fechamento (`DEC-014`)
 - **O que foi alterado:**
   - **Edição de grupo de despesas (`src/components/CycleExpenseDialog.tsx`, `src/components/CycleExpenses.tsx`):**

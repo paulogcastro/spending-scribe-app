@@ -21,6 +21,7 @@
 | DEC-012 | Importação de Fatura/Extrato CSV (foco Banco Inter) + Revisão/De-Para em lote (`TASK-BE-003` + `TASK-FE-008`) | Aceita | 2026-12-07 |
 | DEC-013 | Classificação bidirecional `Avulsa \| Recorrente \| Parcelada` e acesso a todos os grupos ativos na Importação CSV (`TASK-BE-004` + `TASK-FE-009`) | Aceita | 2026-12-07 |
 | DEC-014 | Edição de grupo de despesas, destino individual das rendas extras, meta de investimento em `% ↔ R$` e conferência opcional de fechamento (`TASK-BE-005` + `TASK-FE-010`) | Aceita | 2026-12-07 |
+| DEC-015 | Rendas extras destinadas ao *Saldo do ciclo* compõem `mainExpenseGoal` e a distribuição proporcional (`TASK-BE-006` + `TASK-FE-011`) | Aceita | 2026-12-07 |
 
 ---
 
@@ -174,9 +175,20 @@
     - Visibilidade controlada por flag local em `localStorage` (`dindin-feature-closing-check-v1`, **desligada por padrão**), ativável via toggle discreto em **Configurações → Recursos avançados** (`Switch`: *"Conferência de fechamento de ciclo"*). Quando desligada, não altera em nada a experiência de outros usuários.
 - **Consequências:** amplia o poder de planejamento e auditoria pessoal mantendo 100% de retrocompatibilidade com backups v1/v2/v3, sincronização Supabase e experiência limpa para usuários padrão.
 
+## DEC-015 — Rendas extras destinadas ao *Saldo do ciclo* compõem `mainExpenseGoal` e a distribuição proporcional (`TASK-BE-006` + `TASK-FE-011`)
+- **Status:** Aceita (2026-12-07) — *atualiza a regra de `mainExpenseGoal` da `DEC-014`*
+- **Contexto:** com a introdução do destino individual por renda extra na `DEC-014` (`'balance'` vs `'investment'`), manter `mainExpenseGoal = plannedSalary - investmentBaseGoal` gerava contradição visual: ao destinar uma renda extra para compor o saldo do ciclo e gastar parte dela, o card *Despesas vs. Limite* sinalizava estouro mesmo havendo saldo após reserva positivo.
+- **Decisão (Modelo A):**
+  - `mainExpenseGoal(plan)` passa a ser **`roundMoney(plan.plannedSalary + extraIncomeToBalanceTotal(plan) - plan.investmentBaseGoal)`**.
+  - `computeSubgoals(plan)` continua distribuindo `mainExpenseGoal(plan)` proporcionalmente pelos `%` configurados em cada grupo (fechando com o residual em `Gastos diários` e atualizando automaticamente o ritmo diário/semanal).
+  - Rendas extras com `destination: 'investment'` **não** entram em `mainExpenseGoal` (continuam somando apenas em `investmentIncrement` → `totalInvestmentGoal`).
+  - A validação `investmentBaseGoal <= plannedSalary` permanece inalterada (a meta-base continua protegida contra eventual exclusão de renda extra).
+  - Atualizar as explicações contextuais em `CyclePlanningSection.tsx` e `CycleOverview.tsx` para refletir exatamente a nova fórmula, garantindo coerência entre `Saldo após reserva`, `Limite principal` e `Distribuição`.
+- **Consequências:** fecha todas as contas do ciclo no centavo (`expenseRemaining === balanceAfterReserve` quando o salário do ciclo está preenchido) e elimina alarmes falsos de estouro de meta. Quem não quiser liberar uma renda extra para gastos basta marcá-la como **Meta de investimentos**.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Bundle inicial:** `dist/assets/index-*.js` com ~858 kB (agendado em `TASK-FE-002`, após `TASK-FE-010`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~871 kB (agendado em `TASK-FE-002`, após `TASK-FE-011`).
 - *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*

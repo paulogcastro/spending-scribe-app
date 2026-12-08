@@ -20,7 +20,7 @@
 - **Salário único do ciclo e rendas extras:**
   - Na aba **Planejamento**, o usuário informa um único **Salário do ciclo** (que sincroniza internamente `plannedSalary` e `receivedSalary` por compatibilidade com backups) e cadastra **Rendas extras** (com descrição, valor e data civil opcional de recebimento) via modal dedicado.
   - Em `computeCycleOverview`, o saldo disponível usa `receivedSalary > 0 ? receivedSalary : plannedSalary` + rendas extras, para que ciclos novos copiados do ciclo anterior não fiquem negativos antes do dia do pagamento.
-  - Rendas extras aumentam o saldo/caixa livre do ciclo e **não** aumentam o limite principal de despesas (`mainExpenseGoal = plannedSalary - investmentBaseGoal`).
+  - Cada renda extra define destino individual (`destination`: `'balance'` padrão ou `'investment'`, ver `DEC-014`/`DEC-015`): rendas extras para **Saldo do ciclo** (`'balance'`) compõem o limite principal de despesas (`mainExpenseGoal = plannedSalary + extraIncomeToBalanceTotal - investmentBaseGoal`) e distribuem proporcionalmente pelos percentuais dos grupos; rendas extras para **Meta de investimentos** (`'investment'`) somam em `totalInvestmentGoal` sem aumentar o limite de despesas nem o saldo livre após reserva.
   - Os 3 cards de **Planejamento** (*Renda do ciclo*, *Meta de investimento* e *Distribuição do orçamento*) usam rascunho local com botões explícitos **Salvar** / **Cancelar** e feedback via toast (sem texto "Alterações não salvas").
 - **Grupos orçamentários dinâmicos, naturezas e categorias:**
   - Grupo orçamentário, natureza (`avulso`, `recorrente`, `parcelado`) e categoria são três dimensões independentes.
