@@ -33,6 +33,7 @@ import {
   importExpensesBatch,
   type BudgetGroupRecord,
   type ExpenseDomainState,
+  type ExpenseNature,
   type ImportExpenseBatchItem,
 } from '@/lib/expenseDomain';
 import { cycleDisplayEndDate, cycleStartDate } from '@/lib/financialCycles';
@@ -47,6 +48,12 @@ const IGNORED_REASON_LABELS: Record<ImportIgnoredReason, string> = {
   valor_zerado: 'Valor zerado',
 };
 
+const NATURE_LABELS: readonly [ExpenseNature, string][] = [
+  ['avulso', 'Avulsa'],
+  ['recorrente', 'Recorrente'],
+  ['parcelado', 'Parcelada'],
+];
+
 export interface ImportReviewRowState {
   candidate: ImportCandidateItem;
   selected: boolean;
@@ -55,26 +62,58 @@ export interface ImportReviewRowState {
   categoryId: string;
   paymentMethodId: string;
   paymentOverridden: boolean;
-  mode: 'avulso' | 'parcelado';
+  mode: ExpenseNature;
+  dayOfMonthText: string;
+  firstInstallmentText: string;
+  totalInstallmentsText: string;
   fromHistory: boolean;
+}
+
+function parsePositiveInt(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isInteger(value) && value >= 1 ? value : null;
+}
+
+function defaultDayFromIsoDate(isoDate: string): string {
+  const parsed = Number(isoDate.split('-')[2]);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 31) return String(parsed);
+  return '5';
 }
 
 function buildReviewRows(
   candidates: ImportCandidateItem[],
   domainState: ExpenseDomainState,
-  defaultPaymentMethodId: string
+  defaultPaymentMethodId: string,
+  orderedGroups: BudgetGroupRecord[]
 ): ImportReviewRowState[] {
   const groupsMap = getBudgetGroupsMap(domainState);
+  const availableNatures = NATURE_LABELS
+    .map(([nature]) => nature)
+    .filter(nature => orderedGroups.some(group => group.allowedNatures.includes(nature)));
+  const fallbackMode: ExpenseNature = availableNatures.includes('avulso')
+    ? 'avulso'
+    : (availableNatures[0] ?? 'avulso');
+
   return candidates.map(candidate => {
     const rawGroup = candidate.suggestedGroup;
     const rawCategory = candidate.suggestedCategoryId;
-    const groupValid = Boolean(
-      rawGroup &&
-      groupsMap[rawGroup]?.active &&
-      groupsMap[rawGroup]?.allowedNatures.includes('avulso')
-    );
+    const groupRecord = rawGroup ? groupsMap[rawGroup] : undefined;
+    const groupValid = Boolean(groupRecord?.active);
     const categoryValid = Boolean(rawCategory && domainState.categories[rawCategory]?.active);
     const fromHistory = groupValid && categoryValid;
+
+    let initialMode: ExpenseNature = fallbackMode;
+    if (fromHistory && groupRecord) {
+      if (candidate.suggestedNature && groupRecord.allowedNatures.includes(candidate.suggestedNature)) {
+        initialMode = candidate.suggestedNature;
+      } else if (groupRecord.allowedNatures.includes('avulso')) {
+        initialMode = 'avulso';
+      } else if (groupRecord.allowedNatures[0]) {
+        initialMode = groupRecord.allowedNatures[0];
+      }
+    }
 
     return {
       candidate,
@@ -84,7 +123,10 @@ function buildReviewRows(
       categoryId: fromHistory ? (rawCategory ?? '') : '',
       paymentMethodId: defaultPaymentMethodId,
       paymentOverridden: false,
-      mode: 'avulso',
+      mode: initialMode,
+      dayOfMonthText: defaultDayFromIsoDate(candidate.date),
+      firstInstallmentText: candidate.detectedInstallment ? String(candidate.detectedInstallment.current) : '1',
+      totalInstallmentsText: candidate.detectedInstallment ? String(candidate.detectedInstallment.total) : '2',
       fromHistory,
     };
   });
@@ -116,6 +158,29 @@ function refreshReviewRowsForCycle(
   });
 }
 
+function getRowValidationError(row: ImportReviewRowState): string | null {
+  if (!row.description.trim()) {
+    return 'Informe uma descrição para importar este item.';
+  }
+  if (!row.group || !row.categoryId || !row.paymentMethodId) {
+    return 'Escolha grupo, categoria e forma de pagamento para liberar a importação.';
+  }
+  if (row.mode === 'recorrente') {
+    const day = parsePositiveInt(row.dayOfMonthText);
+    if (day === null || day > 31) {
+      return 'Informe o dia do mês entre 1 e 31 para esta recorrência.';
+    }
+  }
+  if (row.mode === 'parcelado') {
+    const current = parsePositiveInt(row.firstInstallmentText);
+    const total = parsePositiveInt(row.totalInstallmentsText);
+    if (current === null || total === null || current > total) {
+      return 'Informe parcela atual e total de parcelas válidos (atual menor ou igual ao total).';
+    }
+  }
+  return null;
+}
+
 function buildBatchItems(rows: ImportReviewRowState[]): ImportExpenseBatchItem[] {
   return rows
     .filter(row => row.selected)
@@ -129,12 +194,21 @@ function buildBatchItems(rows: ImportReviewRowState[]): ImportExpenseBatchItem[]
         date: row.candidate.date,
         origin: row.candidate.origin,
       };
-      if (row.mode === 'parcelado' && row.candidate.detectedInstallment) {
+      if (row.mode === 'recorrente') {
+        return {
+          ...base,
+          mode: 'recorrente' as const,
+          dayOfMonth: parsePositiveInt(row.dayOfMonthText) ?? Number(defaultDayFromIsoDate(row.candidate.date)),
+        };
+      }
+      if (row.mode === 'parcelado') {
+        const firstInstallment = parsePositiveInt(row.firstInstallmentText) ?? 1;
+        const totalInstallments = Math.max(firstInstallment, parsePositiveInt(row.totalInstallmentsText) ?? 2);
         return {
           ...base,
           mode: 'parcelado' as const,
-          firstInstallment: row.candidate.detectedInstallment.current,
-          totalInstallments: row.candidate.detectedInstallment.total,
+          firstInstallment,
+          totalInstallments,
         };
       }
       return {
@@ -152,10 +226,6 @@ function formatCycleShortLabel(cycleId: string): string {
   const [, sm, sd] = cycleId.split('-');
   const [, em, ed] = end.split('-');
   return `${title} (${sd}/${sm}–${ed}/${em})`;
-}
-
-function isRowMissingFields(row: ImportReviewRowState): boolean {
-  return !row.description.trim() || !row.group || !row.categoryId || !row.paymentMethodId;
 }
 
 export function CycleCsvImportDialog({
@@ -213,11 +283,9 @@ export function CycleCsvImportDialog({
     [domain.state.paymentMethods]
   );
 
-  const compatibleGroupsByMode = useMemo<Record<'avulso' | 'parcelado', BudgetGroupRecord[]>>(
-    () => ({
-      avulso: orderedGroups.filter(group => group.allowedNatures.includes('avulso')),
-      parcelado: orderedGroups.filter(group => group.allowedNatures.includes('parcelado')),
-    }),
+  // DEC-006 / DEC-013: exibir apenas naturezas aceitas por ao menos um grupo ativo.
+  const natureOptions = useMemo(
+    () => NATURE_LABELS.filter(([nature]) => orderedGroups.some(group => group.allowedNatures.includes(nature))),
     [orderedGroups]
   );
 
@@ -234,7 +302,7 @@ export function CycleCsvImportDialog({
     const candidates = buildImportCandidates(parsed.rows, domain.state, cycleForCheck);
     setStatementMode(parsed.detectedMode);
     setParsedStatement(parsed);
-    setReviewRows(buildReviewRows(candidates, domain.state, paymentFallback));
+    setReviewRows(buildReviewRows(candidates, domain.state, paymentFallback, orderedGroups));
     setShowIgnored(parsed.rows.length === 0 && parsed.ignoredRows.length > 0);
   };
 
@@ -323,17 +391,42 @@ export function CycleCsvImportDialog({
     );
   };
 
-  const handleRowInstallmentMode = (rowId: string, nextMode: 'avulso' | 'parcelado') => {
+  // DEC-006 / DEC-013: troca bidirecional entre Grupo e Natureza mantendo compatibilidade com allowedNatures.
+  const handleRowGroupChange = (rowId: string, nextGroupId: string) => {
+    const targetGroup = groupsMap[nextGroupId];
+    if (!targetGroup) return;
+    updateRow(rowId, row => {
+      const nextMode = targetGroup.allowedNatures.includes(row.mode)
+        ? row.mode
+        : (targetGroup.allowedNatures[0] ?? row.mode);
+      return {
+        ...row,
+        group: nextGroupId,
+        mode: nextMode,
+        fromHistory:
+          row.fromHistory &&
+          nextGroupId === row.candidate.suggestedGroup &&
+          row.categoryId === row.candidate.suggestedCategoryId &&
+          (!row.candidate.suggestedNature || nextMode === row.candidate.suggestedNature),
+      };
+    });
+  };
+
+  const handleRowNatureChange = (rowId: string, nextMode: ExpenseNature) => {
     updateRow(rowId, row => {
       if (row.mode === nextMode) return row;
-      const compatible = compatibleGroupsByMode[nextMode];
-      const keepCurrent = compatible.some(group => group.id === row.group);
-      const nextGroup = keepCurrent ? row.group : (compatible[0]?.id ?? '');
+      const keepCurrent = row.group && groupsMap[row.group]?.allowedNatures.includes(nextMode);
+      const compatible = orderedGroups.find(group => group.allowedNatures.includes(nextMode));
+      const nextGroup = keepCurrent ? row.group : (compatible?.id ?? row.group);
       return {
         ...row,
         mode: nextMode,
         group: nextGroup,
-        fromHistory: nextGroup === row.candidate.suggestedGroup && row.categoryId === row.candidate.suggestedCategoryId && row.fromHistory,
+        fromHistory:
+          row.fromHistory &&
+          nextGroup === row.candidate.suggestedGroup &&
+          row.categoryId === row.candidate.suggestedCategoryId &&
+          (!row.candidate.suggestedNature || nextMode === row.candidate.suggestedNature),
       };
     });
   };
@@ -341,6 +434,11 @@ export function CycleCsvImportDialog({
   const handleApplyToMatching = (sourceRow: ImportReviewRowState) => {
     const key = sourceRow.candidate.normalizedMerchantKey;
     if (!key || !sourceRow.group || !sourceRow.categoryId) return;
+
+    const targetGroup = groupsMap[sourceRow.group];
+    const effectiveMode = targetGroup?.allowedNatures.includes(sourceRow.mode)
+      ? sourceRow.mode
+      : (targetGroup?.allowedNatures[0] ?? sourceRow.mode);
 
     let updatedCount = 0;
     setReviewRows(current =>
@@ -353,17 +451,15 @@ export function CycleCsvImportDialog({
           return row;
         }
         updatedCount += 1;
-        const sourceGroupSupportsTarget = groupsMap[sourceRow.group]?.allowedNatures.includes(row.mode);
-        const compatibleFallback = compatibleGroupsByMode[row.mode][0]?.id ?? '';
-        const nextGroup = sourceGroupSupportsTarget
-          ? sourceRow.group
-          : (row.group || compatibleFallback);
-        const nextPayment = row.paymentMethodId || sourceRow.paymentMethodId;
         return {
           ...row,
-          group: nextGroup,
+          group: sourceRow.group,
+          mode: effectiveMode,
           categoryId: sourceRow.categoryId,
-          paymentMethodId: nextPayment,
+          paymentMethodId: row.paymentMethodId || sourceRow.paymentMethodId,
+          dayOfMonthText: row.dayOfMonthText || sourceRow.dayOfMonthText,
+          firstInstallmentText: row.firstInstallmentText || sourceRow.firstInstallmentText,
+          totalInstallmentsText: row.totalInstallmentsText || sourceRow.totalInstallmentsText,
           fromHistory: false,
         };
       })
@@ -402,12 +498,19 @@ export function CycleCsvImportDialog({
     const ok = domain.mutate(state => importExpensesBatch(state, targetCycleId, batchItems));
     if (!ok) return;
 
+    const recurringCount = batchItems.filter(item => item.mode === 'recorrente').length;
     const installmentCount = batchItems.filter(item => item.mode === 'parcelado').length;
+    const detailParts: string[] = [];
+    if (recurringCount > 0) {
+      detailParts.push(`${recurringCount} ${recurringCount === 1 ? 'recorrente' : 'recorrentes'}`);
+    }
+    if (installmentCount > 0) {
+      detailParts.push(`${installmentCount} ${installmentCount === 1 ? 'parcelada' : 'parceladas'}`);
+    }
+
     const cycleSuffix = targetCycleId !== cycleId ? ` em ${formatCycleShortLabel(targetCycleId)}` : '';
-    const message =
-      installmentCount > 0
-        ? `${batchItems.length} ${batchItems.length === 1 ? 'despesa importada' : 'despesas importadas'}${cycleSuffix} (${installmentCount} ${installmentCount === 1 ? 'parcelada' : 'parceladas'}).`
-        : `${batchItems.length} ${batchItems.length === 1 ? 'despesa importada' : 'despesas importadas'}${cycleSuffix}.`;
+    const detailSuffix = detailParts.length > 0 ? ` (${detailParts.join(', ')})` : '';
+    const message = `${batchItems.length} ${batchItems.length === 1 ? 'despesa importada' : 'despesas importadas'}${cycleSuffix}${detailSuffix}.`;
     toast.success(message);
     onOpenChange(false);
   };
@@ -416,7 +519,7 @@ export function CycleCsvImportDialog({
   const selectedCount = selectedRows.length;
   const selectedTotal = selectedRows.reduce((sum, row) => sum + row.candidate.amount, 0);
   const duplicateCount = reviewRows.filter(row => row.candidate.possibleDuplicate).length;
-  const incompleteSelectedCount = selectedRows.filter(isRowMissingFields).length;
+  const incompleteSelectedCount = selectedRows.filter(row => getRowValidationError(row) !== null).length;
   const missingCategoryTotalCount = reviewRows.filter(row => !row.categoryId || !row.group).length;
   const ignoredCount = parsedStatement?.ignoredRows.length ?? 0;
 
@@ -692,9 +795,9 @@ export function CycleCsvImportDialog({
                   <div className="space-y-3">
                     {reviewRows.map(row => {
                       const { candidate } = row;
-                      const missing = row.selected && isRowMissingFields(row);
-                      const compatibleGroups = compatibleGroupsByMode[row.mode];
-                      const hasParceladoGroup = compatibleGroupsByMode.parcelado.length > 0;
+                      const validationError = row.selected ? getRowValidationError(row) : null;
+                      const missing = validationError !== null;
+                      const rowLabel = row.description || candidate.description;
 
                       const merchantKey = candidate.normalizedMerchantKey;
                       const rawUnclassifiedMatching = merchantKey
@@ -702,8 +805,18 @@ export function CycleCsvImportDialog({
                         : 0;
                       const otherMatchingCount =
                         row.group && row.categoryId && merchantKey
-                          ? Math.max(0, rawUnclassifiedMatching - (row.categoryId ? 0 : 1))
+                          ? Math.max(0, rawUnclassifiedMatching)
                           : 0;
+
+                      const dayInvalid = row.mode === 'recorrente' && (() => {
+                        const day = parsePositiveInt(row.dayOfMonthText);
+                        return day === null || day > 31;
+                      })();
+                      const installmentInvalid = row.mode === 'parcelado' && (() => {
+                        const cur = parsePositiveInt(row.firstInstallmentText);
+                        const tot = parsePositiveInt(row.totalInstallmentsText);
+                        return cur === null || tot === null || cur > tot;
+                      })();
 
                       return (
                         <div
@@ -729,7 +842,7 @@ export function CycleCsvImportDialog({
                                   onCheckedChange={checked =>
                                     updateRow(candidate.id, prev => ({ ...prev, selected: checked === true }))
                                   }
-                                  aria-label={`Selecionar ${row.description || candidate.description}`}
+                                  aria-label={`Selecionar ${rowLabel}`}
                                 />
                               </label>
 
@@ -741,6 +854,11 @@ export function CycleCsvImportDialog({
                                   {candidate.sourceHint && (
                                     <span className="rounded-full bg-secondary px-2 py-0.5 text-muted-foreground">
                                       {candidate.sourceHint}
+                                    </span>
+                                  )}
+                                  {candidate.detectedInstallment && (
+                                    <span className="rounded-full bg-secondary px-2 py-0.5 font-medium text-foreground tabular-nums">
+                                      Arquivo: {candidate.detectedInstallment.current}/{candidate.detectedInstallment.total}
                                     </span>
                                   )}
                                   {row.fromHistory && (
@@ -799,79 +917,50 @@ export function CycleCsvImportDialog({
                             )}
                           </div>
 
-                          {/* Linha 3 (opcional): Só este ciclo (Avulsa) vs Parcelado (X/Y) */}
-                          {candidate.detectedInstallment && (
-                            <div className="space-y-1.5 rounded-lg border border-border/80 bg-secondary/25 p-2.5">
-                              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-xs font-medium text-foreground tabular-nums">
-                                  Parcela {candidate.detectedInstallment.current}/{candidate.detectedInstallment.total} identificada
-                                </span>
-                                <div
-                                  role="radiogroup"
-                                  aria-label={`Modo de lançamento para ${row.description || candidate.description}`}
-                                  className="grid grid-cols-1 gap-1 rounded-lg border border-border bg-card p-1 min-[360px]:grid-cols-2"
-                                >
+                          {/* Linha 3: Seletor Avulsa | Recorrente | Parcelada (toda linha, sincronização bidirecional DEC-006/DEC-013) */}
+                          {natureOptions.length > 1 && (
+                            <div
+                              role="radiogroup"
+                              aria-label={`Natureza de ${rowLabel}`}
+                              className="grid grid-cols-1 gap-1 rounded-xl border border-border bg-secondary/40 p-1 min-[375px]:grid-cols-3"
+                            >
+                              {natureOptions.map(([value, label]) => {
+                                const active = row.mode === value;
+                                return (
                                   <button
+                                    key={value}
                                     type="button"
                                     role="radio"
-                                    aria-checked={row.mode === 'avulso'}
-                                    onClick={() => handleRowInstallmentMode(candidate.id, 'avulso')}
-                                    className={`min-h-11 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors sm:min-h-8 ${
-                                      row.mode === 'avulso'
+                                    aria-checked={active}
+                                    onClick={() => handleRowNatureChange(candidate.id, value)}
+                                    className={`min-h-11 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:min-h-9 ${
+                                      active
                                         ? 'bg-primary text-primary-foreground shadow-sm'
                                         : 'text-muted-foreground hover:text-foreground'
                                     }`}
                                   >
-                                    Só este ciclo (Avulsa)
+                                    {label}
                                   </button>
-                                  <button
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={row.mode === 'parcelado'}
-                                    disabled={!hasParceladoGroup}
-                                    onClick={() => handleRowInstallmentMode(candidate.id, 'parcelado')}
-                                    className={`min-h-11 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 sm:min-h-8 ${
-                                      row.mode === 'parcelado'
-                                        ? 'bg-primary text-primary-foreground shadow-sm'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                    }`}
-                                  >
-                                    Parcelado ({candidate.detectedInstallment.current}/{candidate.detectedInstallment.total})
-                                  </button>
-                                </div>
-                              </div>
-                              {!hasParceladoGroup && (
-                                <p className="text-xs text-muted-foreground">
-                                  Nenhum grupo ativo aceita parcelamentos; mantendo como avulsa neste ciclo.
-                                </p>
-                              )}
+                                );
+                              })}
                             </div>
                           )}
 
-                          {/* Linha 4: Seletores de Grupo, Categoria e Forma de pagamento */}
+                          {/* Linha 4: Seletores de Grupo (todos os ativos), Categoria e Forma de pagamento */}
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                             <Select
                               value={row.group || undefined}
-                              onValueChange={groupId =>
-                                updateRow(candidate.id, prev => ({
-                                  ...prev,
-                                  group: groupId,
-                                  fromHistory:
-                                    groupId === candidate.suggestedGroup &&
-                                    prev.categoryId === candidate.suggestedCategoryId &&
-                                    prev.fromHistory,
-                                }))
-                              }
+                              onValueChange={groupId => handleRowGroupChange(candidate.id, groupId)}
                             >
                               <SelectTrigger
-                                aria-label={`Grupo de ${row.description || candidate.description}`}
+                                aria-label={`Grupo de ${rowLabel}`}
                                 aria-invalid={row.selected && !row.group}
                                 className="h-11 w-full min-w-0 sm:h-9"
                               >
                                 <SelectValue placeholder="Grupo..." />
                               </SelectTrigger>
                               <SelectContent>
-                                {compatibleGroups.map(group => (
+                                {orderedGroups.map(group => (
                                   <SelectItem key={group.id} value={group.id}>
                                     {group.name}
                                   </SelectItem>
@@ -886,14 +975,14 @@ export function CycleCsvImportDialog({
                                   ...prev,
                                   categoryId,
                                   fromHistory:
+                                    prev.fromHistory &&
                                     prev.group === candidate.suggestedGroup &&
-                                    categoryId === candidate.suggestedCategoryId &&
-                                    prev.fromHistory,
+                                    categoryId === candidate.suggestedCategoryId,
                                 }))
                               }
                             >
                               <SelectTrigger
-                                aria-label={`Categoria de ${row.description || candidate.description}`}
+                                aria-label={`Categoria de ${rowLabel}`}
                                 aria-invalid={row.selected && !row.categoryId}
                                 className="h-11 w-full min-w-0 sm:h-9"
                               >
@@ -919,7 +1008,7 @@ export function CycleCsvImportDialog({
                               }
                             >
                               <SelectTrigger
-                                aria-label={`Forma de pagamento de ${row.description || candidate.description}`}
+                                aria-label={`Forma de pagamento de ${rowLabel}`}
                                 aria-invalid={row.selected && !row.paymentMethodId}
                                 className="h-11 w-full min-w-0 sm:h-9"
                               >
@@ -935,11 +1024,94 @@ export function CycleCsvImportDialog({
                             </Select>
                           </div>
 
-                          {missing && (
+                          {/* Linha 5 (condicional): campos numéricos livres para Recorrente ou Parcelada */}
+                          {row.mode === 'recorrente' && (
+                            <div className="flex flex-col gap-2 rounded-lg border border-border/80 bg-secondary/25 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                              <div className="space-y-0.5">
+                                <Label htmlFor={`csv-day-${candidate.id}`} className="text-xs font-medium text-foreground">
+                                  Dia do mês (1 a 31)
+                                </Label>
+                                <p className="text-xs text-muted-foreground">
+                                  Repete nos próximos ciclos a partir do ciclo de destino.
+                                </p>
+                              </div>
+                              <Input
+                                id={`csv-day-${candidate.id}`}
+                                type="text"
+                                inputMode="numeric"
+                                value={row.dayOfMonthText}
+                                onChange={event =>
+                                  updateRow(candidate.id, prev => ({
+                                    ...prev,
+                                    dayOfMonthText: event.target.value.replace(/[^\d]/g, ''),
+                                  }))
+                                }
+                                aria-label={`Dia do mês de ${rowLabel}`}
+                                aria-invalid={row.selected && dayInvalid}
+                                placeholder="1 a 31"
+                                className="h-11 w-full tabular-nums sm:h-9 sm:w-28"
+                              />
+                            </div>
+                          )}
+
+                          {row.mode === 'parcelado' && (
+                            <div className="space-y-2 rounded-lg border border-border/80 bg-secondary/25 p-2.5">
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="space-y-1">
+                                  <Label htmlFor={`csv-inst-cur-${candidate.id}`} className="text-xs font-medium text-foreground">
+                                    Parcela atual
+                                  </Label>
+                                  <Input
+                                    id={`csv-inst-cur-${candidate.id}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={row.firstInstallmentText}
+                                    onChange={event =>
+                                      updateRow(candidate.id, prev => ({
+                                        ...prev,
+                                        firstInstallmentText: event.target.value.replace(/[^\d]/g, ''),
+                                      }))
+                                    }
+                                    aria-label={`Parcela atual de ${rowLabel}`}
+                                    aria-invalid={row.selected && installmentInvalid}
+                                    placeholder="Ex.: 1"
+                                    className="h-11 w-full tabular-nums sm:h-9"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <Label htmlFor={`csv-inst-tot-${candidate.id}`} className="text-xs font-medium text-foreground">
+                                    Total de parcelas
+                                  </Label>
+                                  <Input
+                                    id={`csv-inst-tot-${candidate.id}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={row.totalInstallmentsText}
+                                    onChange={event =>
+                                      updateRow(candidate.id, prev => ({
+                                        ...prev,
+                                        totalInstallmentsText: event.target.value.replace(/[^\d]/g, ''),
+                                      }))
+                                    }
+                                    aria-label={`Total de parcelas de ${rowLabel}`}
+                                    aria-invalid={row.selected && installmentInvalid}
+                                    placeholder="Ex.: 10"
+                                    className="h-11 w-full tabular-nums sm:h-9"
+                                  />
+                                </div>
+                              </div>
+                              <p className="text-xs text-muted-foreground tabular-nums">
+                                {candidate.detectedInstallment
+                                  ? `Detectado no CSV: ${candidate.detectedInstallment.current}/${candidate.detectedInstallment.total}. Lança esta no ciclo de destino e projeta as seguintes.`
+                                  : 'Lança esta parcela no ciclo de destino e projeta as restantes até o total.'}
+                              </p>
+                            </div>
+                          )}
+
+                          {validationError && (
                             <p className="text-xs text-destructive">
-                              {!row.description.trim()
-                                ? 'Informe uma descrição para importar este item.'
-                                : 'Escolha grupo, categoria e forma de pagamento para liberar a importação.'}
+                              {validationError}
                             </p>
                           )}
                         </div>
@@ -956,7 +1128,7 @@ export function CycleCsvImportDialog({
           <div className="text-xs text-muted-foreground">
             {parsedStatement && selectedCount > 0 && incompleteSelectedCount > 0 ? (
               <span className="font-medium text-destructive">
-                Falta classificar {incompleteSelectedCount}{' '}
+                Falta completar {incompleteSelectedCount}{' '}
                 {incompleteSelectedCount === 1 ? 'despesa selecionada' : 'despesas selecionadas'}.
               </span>
             ) : parsedStatement && selectedCount > 0 ? (
