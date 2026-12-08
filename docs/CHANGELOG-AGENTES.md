@@ -23,6 +23,22 @@
 
 ## Registro de Entregas
 
+### 2026-12-08 — [Conversa: Frontend] — `TASK-FE-012`: filtro por natureza no relatório, checklist pago em recorrentes, badge de última parcela e polimento do botão *Antecipar* (`DEC-016`)
+- **O que foi alterado:**
+  - **Filtro por natureza em `src/components/CycleCategoryReportDialog.tsx`:** adicionado seletor de tipo/natureza (*Todos os tipos*, *Avulso*, *Recorrente*, *Parcelado*) combinável com Grupo e Forma de pagamento (`aria-label` adequado, `h-11 sm:h-9`), enviando `nature` para `computeCycleReport`, filtrando também `drilldownItems` e resetando via *Limpar filtros* (`hasFilters`).
+  - **Checklist pago/não pago em recorrentes (`src/components/CycleExpenses.tsx`):** em ocorrências realizadas (`!isProjected && item.nature === 'recorrente'`), adicionado botão acessível (`aria-pressed={Boolean(item.paid)}`, `min-h-11 sm:min-h-8`, respeitando `domain.readOnly`) para alternar **Paga** ↔ **Não paga** via `setRecurringOccurrencePaid`, usando apenas tokens semânticos (`success`/`secondary`/`border`). Oculto em previstas, avulsas e parceladas.
+  - **Destaque de última parcela e botão *Antecipar* discreto (`src/components/CycleExpenses.tsx`):**
+    - Em parcelamentos com `item.installment.total > 1 && item.installment.number === item.installment.total`, exibida badge semântica **`Última parcela`** (`bg-success/15 text-success`), sem marcar quitações `1/1`.
+    - Botão largo `outline` *"Antecipar"* substituído por botão de ícone discreto (`FastForward`, `variant="ghost"`, `size="icon"`, `h-11 w-11`) alinhado visualmente com Editar/Excluir e com `title`/`aria-label` descritivos.
+- **Arquivos envolvidos:** `src/components/CycleCategoryReportDialog.tsx`, `src/components/CycleExpenses.tsx`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (143/143).
+  - `npm run build` → passou (`dist/assets/index-B6zv4ioh.js`, `873.64 kB`).
+  - Verificação visual e funcional no navegador (`http://localhost:4184/`) em `1440×900`, `390×844` e `320×568` (claro e escuro): filtro por natureza isolado/combinado e drill-down no *Relatório*, persistência de `Paga`/`Não paga` após reload (ausente em previstas/avulsas/parceladas), badge `Última parcela` em `2/2` (ausente em `1/2` e `1/1`), botão `FastForward` `44×44px` abrindo antecipação, `0` erros de console e `0` overflow horizontal.
+- **Pendências / Observações:** Alterações prontas na branch `feat/report-nature-paid-recurring-and-installments-ui` (ainda não commitadas), aguardando aprovação do usuário para commit e abertura de PR.
+
 ### 2026-12-08 — [Conversa: Backend] — `TASK-BE-007`: filtro por natureza no relatório e status `paid` em recorrentes (`DEC-016`)
 - **O que foi alterado:**
   - **Filtro por natureza (`src/lib/cycleOverview.ts`):** adicionado `nature?: ExpenseNature` em `CategoryBreakdownFilter` e aplicado em `matchesFilter` dentro de `computeCycleReport`, filtrando igualmente `currentItems` e `previousItems` (combinável com `groupId` e `paymentMethodId`), sem alterar nenhuma fórmula de `computeCycleOverview`.

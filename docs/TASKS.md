@@ -56,7 +56,7 @@
 
 ### `TASK-FE-012` — Filtro por natureza no relatório, checklist pago em recorrentes, badge de última parcela e polimento do botão *Antecipar* (`DEC-016`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Bloqueada` *(aguardando conclusão e merge de `TASK-BE-007` em `main`)*
+- **Status:** `Concluída` *(aguardando aprovação do usuário para abrir o PR)*
 - **Dependências:** `TASK-BE-007`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-004`, `DEC-008`, `DEC-016`
@@ -78,8 +78,8 @@
   - Recorrentes realizadas podem ser marcadas/desmarcadas como pagas com persistência imediata e visual claro; última parcela (`X/X` com `X > 1`) se destaca de imediato; botão *Antecipar* harmonizado como botão de ícone discreto.
   - Verificado no navegador em `1440×900`, `390×844` e `320×568` (modos claro e escuro), zero erros de console e zero overflow horizontal.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-012)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-012 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/report-nature-paid-recurring-and-installments-ui` *(PR pendente de aprovação do usuário)*
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (143/143), `npm run build` OK (`873.64 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
