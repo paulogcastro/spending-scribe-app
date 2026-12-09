@@ -196,6 +196,7 @@ export interface ExtraIncome {
   amount: number;
   date?: string; // Data civil local do recebimento (YYYY-MM-DD)
   destination?: ExtraIncomeDestination; // Padrão: 'balance' (saldo livre do ciclo)
+  investmentPercent?: number; // 0..100 (opcional; quando omitido, usa destination)
 }
 
 // Grupos com percentual editável; Gastos diários é sempre o residual.

@@ -96,13 +96,14 @@ test('backups v2/v3 antigos sem destination/actualClosingBalance seguem válidos
   assert.equal(parsedV2.cyclePlanning?.plans['2026-11-04'].extraIncomes[0].destination, undefined);
   assert.equal(parsedV2.cyclePlanning?.plans['2026-11-04'].actualClosingBalance, undefined);
 
-  // Round-trip v3 preservando destination e actualClosingBalance
+  // Round-trip v3 preservando destination, investmentPercent e actualClosingBalance
   const enrichedPlanA = {
     ...planA,
     actualClosingBalance: 2450.5,
     extraIncomes: [
       { id: 'x', description: 'Freela', amount: 300, destination: 'balance' as const },
       { id: 'y', description: 'PLR', amount: 700, destination: 'investment' as const },
+      { id: 'z', description: 'Consultoria', amount: 1000, investmentPercent: 30 },
     ],
   };
   const enrichedStorage = memory({
@@ -116,5 +117,9 @@ test('backups v2/v3 antigos sem destination/actualClosingBalance seguem válidos
   const restoredPlan = JSON.parse(restored.getItem(PLANNING_STORAGE_KEY)!).plans['2026-11-04'];
   assert.equal(restoredPlan.actualClosingBalance, 2450.5);
   assert.equal(restoredPlan.extraIncomes[0].destination, 'balance');
+  assert.equal(restoredPlan.extraIncomes[0].investmentPercent, undefined);
   assert.equal(restoredPlan.extraIncomes[1].destination, 'investment');
+  assert.equal(restoredPlan.extraIncomes[1].investmentPercent, undefined);
+  assert.equal(restoredPlan.extraIncomes[2].destination, undefined);
+  assert.equal(restoredPlan.extraIncomes[2].investmentPercent, 30);
 });

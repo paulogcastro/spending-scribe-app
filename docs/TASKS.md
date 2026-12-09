@@ -25,7 +25,7 @@
 
 ### `TASK-BE-009` — Divisão percentual individual de rendas extras (`DEC-018`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Pronta`
+- **Status:** `Concluída`
 - **Dependências:** nenhuma (`TASK-BE-008` e `TASK-FE-013` já mergeadas em `main`)
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-014`, `DEC-015`, `DEC-018`
@@ -50,8 +50,8 @@
   - `balanceAmount + investmentAmount === item.amount` sempre no centavo; fórmulas de `cyclePlanning.ts` e `cycleOverview.ts` fecham sem distorções.
   - 100% retrocompatível com backups v1/v2/v3 e `localStorage` existente.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-BE-009)*
-- **Validação:** *(a preencher pelo executor de TASK-BE-009 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/extra-income-percent-split-domain` (PR aberto sobre `main`)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (146/146), `npm run build` (ok, `876.78 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 

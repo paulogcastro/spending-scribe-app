@@ -459,3 +459,49 @@ test('DEC-017: absorção opcional de estouros de outros grupos em Gastos diári
   assert.equal(zeroDiarias.effectiveDiariasGoal, 0);
   assert.equal(zeroDiarias.pace.hasGoal, false);
 });
+
+test('DEC-018: renda extra dividida (%) propaga para mainExpenseGoal, submetas, totalInvestmentGoal, balanceAfterReserve e pace', () => {
+  const cycleId = '2026-11-04';
+  const today = local(2026, 11, 24); // 10 dias restantes
+  const plan = {
+    ...createEmptyPlanning(cycleId),
+    plannedSalary: 5000,
+    receivedSalary: 5000,
+    investmentBaseGoal: 1000,
+    distribution: { carro: 10, casa: 20, fixos: 10, parcelados: 10 },
+    extraIncomes: [
+      // R$ 100,00 com 33.33% investimento -> R$ 33,33 investimento e R$ 66,67 orçamento de gastos
+      { id: 'e-split', description: 'Freela', amount: 100, investmentPercent: 33.33 },
+    ],
+  };
+  const domain = createExpenseDomainState();
+  domain.cycles[cycleId] = [
+    {
+      id: 'd1',
+      cycleId,
+      description: 'Mercado',
+      amount: 1000,
+      group: 'diarias',
+      nature: 'avulso',
+      origin: 'manual',
+      date: '2026-11-10',
+      categoryId: 'category-alimentacao',
+      paymentMethodId: 'payment-pix',
+    },
+  ];
+
+  const summary = computeCycleOverview(plan, domain, today);
+  assert.equal(summary.income, 5100);
+  assert.equal(summary.extraIncomeTotal, 100);
+  assert.equal(summary.extraIncomeToBalanceTotal, 66.67);
+  assert.equal(summary.investmentIncrement, 33.33);
+  assert.equal(summary.totalInvestmentGoal, 1033.33);
+  assert.equal(summary.mainExpenseGoal, 4066.67); // 5000 + 66.67 - 1000
+  // Fecha no centavo: expenseRemaining === balanceAfterReserve === 3066.67
+  assert.equal(summary.expenseRemaining, 3066.67);
+  assert.equal(summary.balanceAfterReserve, 3066.67);
+  assert.equal(summary.subgoals.casa.amount, 813.33); // 20% de 4066.67
+  assert.equal(summary.subgoals.diarias.amount, 2033.33); // residual exato
+  assert.equal(summary.pace.remaining, 1033.33);
+  assert.equal(summary.pace.daily, 103.33);
+});
