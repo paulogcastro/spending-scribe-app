@@ -57,7 +57,7 @@
 
 ### `TASK-FE-014` — Divisão percentual de renda extra no modal e média semanal em *Planejamento* (`DEC-018`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Bloqueada` *(aguardando conclusão e merge de `TASK-BE-009` em `main`)*
+- **Status:** `Concluída` *(implementado na branch `feat/extra-income-split-and-weekly-avg-ui`, aguardando aprovação para PR)*
 - **Dependências:** `TASK-BE-009`
 - **Branch base esperada:** `main`
 - **Decisões aplicáveis:** `DEC-010`, `DEC-014`, `DEC-015`, `DEC-018`
@@ -76,8 +76,8 @@
   - Card *Média prevista em Gastos diários* exibe valores coerentes `/ dia` e `/ semana`.
   - Verificado no navegador em `1440×900`, `390×844` e `320×568` (modos claro e escuro), zero erros de console e zero overflow horizontal.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** *(a preencher pelo executor de TASK-FE-014)*
-- **Validação:** *(a preencher pelo executor de TASK-FE-014 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
+- **Branch/PR:** `feat/extra-income-split-and-weekly-avg-ui` (PR pendente de aprovação do usuário)
+- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (ok), `npx eslint .` (0 erros, apenas 3 avisos pré-existentes), `npm test` (146/146 ok), `npm run build` (ok) e validação visual no navegador em `1440×900`, `390×844` e `320×568` (claro e escuro). Detalhes em `docs/CHANGELOG-AGENTES.md`.
 
 ---
 
