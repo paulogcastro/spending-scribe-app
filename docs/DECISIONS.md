@@ -221,9 +221,29 @@
     - Quando o toggle está desligado ou `otherGroupsOverrun === 0`, nada muda visualmente na aba *Despesas*.
 - **Consequências:** protege a meta de investimento do ciclo sem corromper o planejamento salvo e sem impactar usuários que preferirem acompanhar cada grupo de forma isolada.
 
+## DEC-018 — Divisão percentual por renda extra e média semanal de `Gastos diários` em *Planejamento* (`TASK-BE-009` + `TASK-FE-014`)
+- **Status:** Aceita (2026-12-09) — *estende `DEC-014` e `DEC-015` com 100% de retrocompatibilidade*
+- **Contexto:** no uso real das rendas extras, nem sempre o usuário quer destinar 100% para o orçamento de gastos ou 100% para investimentos — muitas vezes deseja dividir uma renda extra em proporções específicas (ex.: 70% orçamento de gastos / 30% investimentos). Além disso, o card *Média prevista em Gastos diários* na aba *Planejamento* exibia apenas a média por dia, faltando a referência semanal.
+- **Decisão:**
+  - **1. Divisão percentual individual por renda extra (`src/types/finance.ts`, `src/lib/cyclePlanning.ts`):**
+    - Adicionar campo opcional retrocompatível `investmentPercent?: number` (`0` a `100`, arredondado com `roundMoney`) em `ExtraIncome`.
+    - Exportar função pura centralizada `extraIncomeSplit(item: ExtraIncome): { balanceAmount: number; investmentAmount: number; investmentPercent: number; balancePercent: number }`:
+      - `investmentPercent`: se `item.investmentPercent !== undefined`, usa esse valor; caso contrário, se `item.destination === 'investment'`, equivale a `100`, senão `0`.
+      - `investmentAmount = roundMoney((item.amount * investmentPercent) / 100)`.
+      - `balanceAmount = roundMoney(item.amount - investmentAmount)` *(residual exato em centavos, garantindo `balanceAmount + investmentAmount === item.amount` sem perda de centavo)*.
+    - Atualizar `extraIncomeToBalanceTotal(plan)` (soma `balanceAmount`) e `investmentIncrement(plan)` (soma `investmentAmount`), propagando automaticamente para `mainExpenseGoal`, `computeSubgoals`, `totalInvestmentGoal`, `computeCycleOverview` e `pace`.
+    - Em `addExtraIncome` e `updateExtraIncome`, aceitar `investmentPercent?: number` (validando `0..100`) e manter `destination` coerente nos extremos (`0%` → `'balance'` sem `investmentPercent`; `100%` → `'investment'` sem `investmentPercent`; `0 < pct < 100` → grava `investmentPercent` e omite/normaliza `destination`). Validar `investmentPercent` em `parsePlan`, preservando 100% de retrocompatibilidade com backups v1/v2/v3 antigos sem esse campo.
+  - **2. Interface de divisão no modal *Nova / Editar renda extra* (`src/components/CyclePlanningSection.tsx`):**
+    - Oferecer **3 modos rápidos**: **`100% Orçamento de gastos`** *(padrão)*, **`100% Investimentos`** e **`Dividir (%)`**.
+    - Quando selecionado **`Dividir (%)`**, exibir dois campos sincronizados em `%` (**`% para gastos`** ↔ **`% para investimento`**, somando sempre `100%`) e preview em tempo real em `R$` de cada destino (usando `extraIncomeSplit`).
+    - Na lista de rendas extras do card *Renda do ciclo*, manter o visual limpo para `100% gastos`, badge `→ Investimento` para `100% investimento` e exibir badge compacta para itens divididos (ex.: `70% gastos · 30% invest.`), preservando `investmentPercent` no *Desfazer*.
+  - **3. Média semanal prevista em *Planejamento* (`src/components/CyclePlanningSection.tsx`):**
+    - No card *Média prevista em Gastos diários* (rodapé do *Resumo do fluxo da renda*), exibir junto ao valor `/ dia` também a média semanal prevista (`roundMoney(dailyAvg * Math.min(7, totalDays))` `/ semana`), com formatação tabular limpa em mobile e desktop.
+- **Consequências:** permite fracionar qualquer renda extra entre orçamento e investimento com precisão no centavo, sem quebrar dados antigos nem sobrecarregar o cadastro rápido de 1 clique, e melhora a previsibilidade semanal no planejamento do ciclo.
+
 ---
 
 ## Pendências Técnicas em Monitoramento (Sem Decisão de Mudança Ainda)
 
-- **Bundle inicial:** `dist/assets/index-*.js` com ~874 kB (agendado em `TASK-FE-002`, após `TASK-FE-013`).
+- **Bundle inicial:** `dist/assets/index-*.js` com ~876 kB (agendado em `TASK-FE-002`, após `TASK-FE-014`).
 - *(Resolvidas em 2026-12-07: 10 erros de `tsconfig.app.json` e prova de `D7` no PR #23; erro de lint em `tailwind.config.ts` resolvido em `TASK-BE-002` / PR #27.)*

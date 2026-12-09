@@ -23,6 +23,19 @@
 
 ## Registro de Entregas
 
+### 2026-12-09 — [Conversa: Arquitetura] — Sincronização pós-PRs #41/#42, registro de `DEC-018` e publicação de `TASK-BE-009` + `TASK-FE-014`
+- **O que foi alterado:**
+  - Validada na `main` (`dc0e772`) a integração completa de `PR #41` (`TASK-BE-008`) e `PR #42` (`TASK-FE-013`), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md` e atualizando `docs/ARCHITECTURE.md` (`144` testes, bundle `~876 kB`).
+  - Registrada `DEC-018` em `docs/DECISIONS.md` e publicadas `TASK-BE-009` (Backend · `ponytail`, `Pronta`) e `TASK-FE-014` (Frontend · `impeccable`, aguardando `TASK-BE-009`) em `docs/TASKS.md`, cobrindo divisão percentual individual por renda extra (`investmentPercent?: number` + `extraIncomeSplit`) e média semanal prevista (`/ semana`) em *Planejamento*.
+- **Arquivos envolvidos:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`, `roadmap.md`.
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas 3 avisos preexistentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` → passou (**144/144 testes**).
+  - `npm run build` → passou (`876.08 kB`).
+- **Pendências / Observações:**
+  - Execução em sequência: 1º **`TASK-BE-009`** (Back-End) → merge em `main` → 2º **`TASK-FE-014`** (Front-End) → depois `TASK-FE-002` (code-splitting).
+
 ### 2026-12-08 — [Conversa: Frontend] — `TASK-FE-013`: toggle opcional e transparência de absorção de estouros em `Gastos diários` (`DEC-017`)
 - **O que foi alterado:**
   - **Preferência local e wiring (`src/pages/Index.tsx`, `src/components/SettingsSection.tsx`):**

@@ -1,13 +1,13 @@
 # DinDin Flow — Arquitetura Atual
 
 > **Mantenedor exclusivo:** conversa **DinDinFlow — Arquitetura**.
-> **Última auditoria verificada no código:** 2026-12-08 (`main`, commit `d2949cb` após PRs #38, #39 e #40).
+> **Última auditoria verificada no código:** 2026-12-09 (`main`, commit `dc0e772` após PRs #41 e #42).
 
 ## 1. Visão Geral
 
 O **DinDin Flow** é uma SPA / PWA em React + TypeScript com arquitetura **local-first híbrida**:
 
-- **Domínio puro (`src/lib/*`):** toda regra matemática financeira, validação Zod, ciclos civis locais, compromissos, importação CSV e backups vivem em funções puras sem dependência de DOM/React, cobertas por 143 testes unitários (`npm test`).
+- **Domínio puro (`src/lib/*`):** toda regra matemática financeira, validação Zod, ciclos civis locais, compromissos, importação CSV e backups vivem em funções puras sem dependência de DOM/React, cobertas por 144 testes unitários (`npm test`).
 - **Camada de estado (`src/hooks/*`):** hooks React finos leem/gravam chaves versionadas no `localStorage` e bloqueiam mutações (`readOnly`) se detectarem corrupção na leitura inicial.
 - **Interface (`src/pages/*`, `src/components/*`):** React 18, Tailwind CSS, shadcn/ui (Radix) e Sonner em uma tela principal (`/` em `src/pages/Index.tsx`) dividida em 3 abas (*Despesas*, *Planejamento*, *Configurações*), responsiva a partir de 320 px.
 - **Nuvem opcional (`Supabase`):** quando `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` estão configuradas, `useCloudAuth` exige autenticação (e-mail/senha ou Google OAuth) e sincroniza os 3 snapshots JSON locais com `public.user_finance_data` (RLS por `auth.uid()`). Sem variáveis de ambiente, o app funciona 100% local.
@@ -68,12 +68,12 @@ Tabela única `public.user_finance_data`:
 ## 5. Validação e Qualidade
 
 - **Tipagem:** `npx tsc -p tsconfig.app.json --noEmit` (**0 erros**; atenção: `npx tsc --noEmit` sem `-p` não verifica `src/` porque `tsconfig.json` tem `"files": []`).
-- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **143 testes passando**).
+- **Testes unitários:** `npm test` (`tsx --test src/lib/*.test.ts`, **144 testes passando**).
 - **Lint:** `npx eslint .` (**0 erros** em todo o repositório; apenas 3 avisos de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
-- **Build:** `npm run build` (bundle JS atual de ~874 kB em chunk único).
+- **Build:** `npm run build` (bundle JS atual de ~876 kB em chunk único).
 
 ## 6. Riscos e Dívidas Técnicas Conhecidos
 
-- **[Performance] Bundle único (~874 kB):** abas e modais pesados (incluindo `CycleCsvImportDialog.tsx`) ainda são importados estaticamente (agendado em `TASK-FE-002`).
+- **[Performance] Bundle único (~876 kB):** abas e modais pesados (incluindo `CycleCsvImportDialog.tsx`) ainda são importados estaticamente (agendado em `TASK-FE-002`).
 - **[Escalabilidade futura]** Documento único em `user_finance_data` envia o snapshot completo a cada sync (adequado para uso pessoal/familiar; exige revisão caso haja alta concorrência multi-dispositivo).
 - **[Manutenibilidade]** `src/lib/expenseDomain.ts` (~1146 linhas) e `src/components/CyclePlanningSection.tsx` (~39 kB) são os maiores arquivos do projeto; modularizar apenas quando houver alteração necessária neles.

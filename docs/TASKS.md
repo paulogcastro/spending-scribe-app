@@ -23,71 +23,70 @@
 
 ## Fila Ativa
 
-### `TASK-BE-008` — Cálculo dinâmico de absorção de estouros em `Gastos diários` (`DEC-017`)
+### `TASK-BE-009` — Divisão percentual individual de rendas extras (`DEC-018`)
 - **Responsável:** Backend *(skill: `ponytail`)*
-- **Status:** `Concluída`
-- **Dependências:** nenhuma (`main` pós PRs #38, #39 e #40)
+- **Status:** `Pronta`
+- **Dependências:** nenhuma (`TASK-BE-008` e `TASK-FE-013` já mergeadas em `main`)
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-014`, `DEC-015`, `DEC-017`
-- **Objetivo:** estender `computeCycleOverview` em `src/lib/cycleOverview.ts` para calcular estouros de outros grupos (`g !== 'diarias'`) e, quando habilitado por opção (`absorbOverrunInDiarias: true`), descontar esse excesso dinamicamente do orçamento efetivo e do ritmo diário/semanal (`pace`) de `Gastos diários`, sem mutar o planejamento salvo nem alterar o comportamento padrão quando a opção estiver desligada.
+- **Decisões aplicáveis:** `DEC-014`, `DEC-015`, `DEC-018`
+- **Objetivo:** permitir que cada renda extra em `CyclePlanning` defina uma porcentagem entre orçamento de gastos e investimento (`investmentPercent?: number`, `0..100`) com fechamento exato no centavo e 100% de retrocompatibilidade com rendas extras antigas (`destination`) e backups v1/v2/v3.
 - **Escopo e contrato:**
-  - **Em `src/lib/cycleOverview.ts`:**
-    - Exportar interface/tipo opcional `CycleOverviewOptions { absorbOverrunInDiarias?: boolean }` e atualizar a assinatura de `computeCycleOverview(plan, domain, today = new Date(), options?: CycleOverviewOptions)` (100% retrocompatível; `absorbOverrunInDiarias` padrão `false`).
-    - Calcular `otherGroupsOverrun = roundMoney(soma de Math.max(0, (groupTotals[id] ?? 0) - (subgoals[id]?.amount ?? 0)) para todo id !== 'diarias')` (incluindo grupos com meta `0%`, sem compensar sobras de outros grupos).
-    - Calcular `diariasOverrunDiscount = options?.absorbOverrunInDiarias && subgoals.diarias.amount > 0 ? otherGroupsOverrun : 0`.
-    - Calcular `effectiveDiariasGoal = roundMoney(Math.max(0, subgoals.diarias.amount - diariasOverrunDiscount))`.
-    - Passar `roundMoney(groupTotals.diarias + diariasOverrunDiscount)` como `spent` para `getCyclePace(plan.cycleId, subgoals.diarias.amount, ..., today)`, garantindo:
-      - `pace.remaining === roundMoney(subgoals.diarias.amount - diariasOverrunDiscount - groupTotals.diarias)`.
-      - `pace.daily` e `pace.weekly` caem proporcionalmente até `0` quando o estouro consome a meta de diários.
-      - `pace.hasGoal` permanece `true` quando `subgoals.diarias.amount > 0`, mesmo se `otherGroupsOverrun >= subgoals.diarias.amount` (`effectiveDiariasGoal === 0`).
-    - Expor `otherGroupsOverrun`, `diariasOverrunDiscount` e `effectiveDiariasGoal` no objeto retornado por `computeCycleOverview`, sem alterar `subgoals`, `income`, `expenses`, `expenseRemaining`, `balanceAfterReserve` nem `expectedClosingBalance`.
-  - **Testes unitários (`src/lib/cycleOverview.test.ts`):**
-    - Cobrir: (a) padrão (`absorbOverrunInDiarias` omitido/`false`) preserva `pace` intacto e `diariasOverrunDiscount === 0` mesmo com estouro em outros grupos (expondo `otherGroupsOverrun`); (b) com `absorbOverrunInDiarias: true`, estouro parcial em outro grupo (e gasto em grupo com meta `0%`) reduz `effectiveDiariasGoal`, `pace.remaining`, `pace.daily` e `pace.weekly` no centavo; (c) sobras em outros grupos **não** aumentam `Gastos diários`; (d) estouro maior que toda a meta de diários zera `effectiveDiariasGoal`, `pace.daily` e `pace.weekly` em `0` mantendo `pace.hasGoal === true` e `pace.remaining` negativo exato; (e) quando `subgoals.diarias.amount === 0`, `diariasOverrunDiscount === 0` e `pace.hasGoal === false`.
-  - **Fora de escopo:** alterações em UI/componentes React, schema/backups ou novas dependências.
+  - **Em `src/types/finance.ts`:**
+    - Adicionar `investmentPercent?: number` (0..100) em `ExtraIncome`.
+  - **Em `src/lib/cyclePlanning.ts`:**
+    - Exportar `extraIncomeSplit(item: Pick<ExtraIncome, 'amount' | 'destination' | 'investmentPercent'>): { balanceAmount: number; investmentAmount: number; investmentPercent: number; balancePercent: number }`:
+      - Se `item.investmentPercent !== undefined`, usa `roundMoney(item.investmentPercent)`; senão, `item.destination === 'investment' ? 100 : 0`.
+      - `investmentAmount = roundMoney((item.amount * investmentPercent) / 100)`.
+      - `balanceAmount = roundMoney(item.amount - investmentAmount)` *(residual exato em centavos)*.
+      - `balancePercent = roundMoney(100 - investmentPercent)`.
+    - Atualizar `extraIncomeToBalanceTotal(plan)` e `investmentIncrement(plan)` para somar `balanceAmount` e `investmentAmount` de `extraIncomeSplit(item)`, propagando automaticamente para `mainExpenseGoal`, `computeSubgoals`, `totalInvestmentGoal`, `computePlanning` e `computeCycleOverview`.
+    - Atualizar `addExtraIncome`, `updateExtraIncome` e `parsePlan`:
+      - Validar `investmentPercent` (quando presente) como número finito entre `0` e `100` (lançando erro em valores inválidos/negativos/`> 100`).
+      - Normalizar extremos ao salvar: `0%` → `destination: 'balance'` sem `investmentPercent`; `100%` → `destination: 'investment'` sem `investmentPercent`; `0 < pct < 100` → grava `investmentPercent: roundMoney(pct)` (e omite `destination`). Se apenas `destination` for informado (sem `investmentPercent`), preservar comportamento atual (`'balance'` / `'investment'`).
+  - **Testes unitários (`src/lib/cyclePlanning.test.ts`, `src/lib/cycleOverview.test.ts` e `src/lib/backup.test.ts`):**
+    - Cobrir: divisão percentual (ex.: `30%` / `70%` e valor com dízima tipo `R$ 100,00` a `33.33%` fechando exatamente `balanceAmount + investmentAmount === amount`), propagação para `mainExpenseGoal`/`subgoals`/`totalInvestmentGoal`/`balanceAfterReserve`/`expenseRemaining`, validação de limites (`< 0`, `> 100`, `NaN`), normalização de `0%`/`100%`, edição trocando entre 100% e dividido, e round-trip de backup v3 (além de backups antigos sem `investmentPercent`).
+  - **Fora de escopo:** alterações em componentes React/UI ou novas dependências.
 - **Critérios de aceitação:**
-  - Fórmula conservadora, pura e determinística, 100% retrocompatível com chamadores/testes existentes.
+  - `balanceAmount + investmentAmount === item.amount` sempre no centavo; fórmulas de `cyclePlanning.ts` e `cycleOverview.ts` fecham sem distorções.
+  - 100% retrocompatível com backups v1/v2/v3 e `localStorage` existente.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/diarias-overrun-absorption-domain` (PR aberto sobre `main`)
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (144/144), `npm run build` (ok, `874.06 kB`). Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-BE-009)*
+- **Validação:** *(a preencher pelo executor de TASK-BE-009 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
-### `TASK-FE-013` — Toggle opcional e transparência de absorção de estouros em `Gastos diários` (`DEC-017`)
+### `TASK-FE-014` — Divisão percentual de renda extra no modal e média semanal em *Planejamento* (`DEC-018`)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Concluída` *(aguardando aprovação do usuário para abrir o PR)*
-- **Dependências:** `TASK-BE-008`
+- **Status:** `Bloqueada` *(aguardando conclusão e merge de `TASK-BE-009` em `main`)*
+- **Dependências:** `TASK-BE-009`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-004`, `DEC-008`, `DEC-014`, `DEC-017`
-- **Objetivo:** adicionar o toggle opcional *"Ajustar Gastos diários com estouros de outros grupos"* em **Configurações → Recursos avançados** (`dindin-feature-diarias-overrun-v1`, desligado por padrão) e exibir o limite/ritmo ajustado de forma transparente e consistente nos cards **Ritmo · Gastos diários** (`CycleOverview.tsx`) e **Gastos diários** (`CycleExpenses.tsx`) quando ativo e houver estouro.
+- **Decisões aplicáveis:** `DEC-010`, `DEC-014`, `DEC-015`, `DEC-018`
+- **Objetivo:** permitir escolher a divisão percentual (`100% Orçamento de gastos` / `100% Investimentos` / `Dividir (%)`) no modal de *Renda extra* e exibir a média semanal prevista ao lado da média diária no card *Média prevista em Gastos diários* na aba *Planejamento*.
 - **Escopo:**
-  - **1. Preferência local e wiring (`src/pages/Index.tsx` e `src/components/SettingsSection.tsx`):**
-    - Em `SettingsSection.tsx` (seção *Recursos avançados*, junto à *Conferência de fechamento*), adicionar `Switch` acessível para *"Ajustar Gastos diários com estouros"* (explicando em 1 frase clara que excessos de outros grupos reduzem o ritmo disponível de *Gastos diários* sem alterar os `%` salvos no Planejamento).
-    - Em `Index.tsx`: persistir a preferência na chave `dindin-feature-diarias-overrun-v1` no `localStorage` (padrão `false`, mesmo padrão seguro de `CLOSING_CHECK_FEATURE_KEY`), exibir toast ao ligar/desligar e passar `{ absorbOverrunInDiarias }` para `computeCycleOverview` (propagando `overview` já pronto para `CycleOverview` e `CycleExpenses`).
-  - **2. Card *Ritmo · Gastos diários* (`src/components/CycleOverview.tsx`):**
-    - Quando `summary.diariasOverrunDiscount > 0`, exibir linha discreta e clara explicando o desconto (ex.: *"− R$ X por estouros em outros grupos"*) junto ao restante em diários, mantendo visual calmo e tokens semânticos (`warning`/`destructive`/`muted-foreground`). Quando `diariasOverrunDiscount === 0`, manter o visual idêntico ao atual.
-  - **3. Card do grupo *Gastos diários* (`src/components/CycleExpenses.tsx`):**
-    - Para o grupo `diarias`, quando `summary.diariasOverrunDiscount > 0`:
-      - Usar `summary.effectiveDiariasGoal` como meta exibida e `summary.pace.remaining` como saldo restante/excedido (garantindo 100% de consistência com o card *Ritmo · Gastos diários* no topo).
-      - Ajustar `BudgetProgressBar` para refletir corretamente o consumo sobre a meta efetiva (incluindo quando `effectiveDiariasGoal === 0` e há estouro absorvido, exibindo barra cheia em estado excedido em vez de ocultá-la).
-      - Exibir nota curta e transparente mantendo a referência do plano original (ex.: *"Planejado R$ X · −R$ Y de estouros em outros grupos"*).
-    - Quando o toggle estiver desligado ou `otherGroupsOverrun === 0`, não alterar em nada a interface da aba *Despesas*.
-  - **Fora de escopo:** alterações em `src/lib/*`, alterações na aba *Planejamento* ou novas dependências.
+  - **1. Modal e lista de rendas extras (`src/components/CyclePlanningSection.tsx`):**
+    - Substituir o seletor binário de destino no modal *Nova / Editar renda extra* por **3 modos rápidos**: **`100% Orçamento de gastos`** *(padrão)*, **`100% Investimentos`** e **`Dividir (%)`**.
+    - Ao selecionar **`Dividir (%)`**, exibir dois campos sincronizados em `%` (**`% para gastos`** ↔ **`% para investimento`**, somando sempre `100%`) e um preview claro em tempo real em `R$` calculado via `extraIncomeSplit` (quanto vai para orçamento de gastos e quanto vai para investimentos).
+    - Ao editar uma renda extra existente, abrir automaticamente no modo correspondente (`100% gastos`, `100% investimentos` ou `Dividir (%)` com os percentuais preenchidos) e preservar `investmentPercent` no *Desfazer* ao excluir.
+    - Na lista de rendas extras do card *Renda do ciclo*, manter sem badge para `100% gastos`, badge `→ Investimento` para `100% investimento` e badge compacta para itens divididos (ex.: `70% gastos · 30% invest.`), mantendo layout limpo em `320px`.
+  - **2. Média semanal prevista em *Gastos diários* (`src/components/CyclePlanningSection.tsx`):**
+    - No bloco *Média prevista em Gastos diários* (rodapé do *Resumo do fluxo da renda*), exibir tanto **`/ dia`** (`formatCurrency(dailyAvg)`) quanto **`/ semana`** (`formatCurrency(roundMoney(dailyAvg * Math.min(7, totalDays)))`), com números tabulares (`tabular-nums`) e boa leitura em mobile (`320px`) e desktop.
+  - **Fora de escopo:** alterações em `src/lib/*`, edição em `R$` dentro do modo *Dividir* ou novas dependências.
 - **Critérios de aceitação:**
-  - Toggle desligado por padrão em **Configurações → Recursos avançados**, persistindo após reload.
-  - Com toggle ligado + estouro parcial e estouro >100% da meta de diários, *Ritmo · Gastos diários* e card *Gastos diários* exibem números idênticos e explicação clara sem quebrar layout em `1440×900`, `390×844` e `320×568` (modos claro e escuro).
-  - Com toggle desligado, nenhum elemento muda na aba *Despesas*.
+  - Os 3 modos funcionam em criação, edição e *Desfazer* de renda extra, atualizando imediatamente *Meta total de investimento*, *Limite principal de despesas* e *Distribuição do orçamento*.
+  - Card *Média prevista em Gastos diários* exibe valores coerentes `/ dia` e `/ semana`.
+  - Verificado no navegador em `1440×900`, `390×844` e `320×568` (modos claro e escuro), zero erros de console e zero overflow horizontal.
   - `npx tsc -p tsconfig.app.json --noEmit`, `npx eslint .`, `npm test` e `npm run build` passando.
-- **Branch/PR:** `feat/diarias-overrun-absorption-ui` *(PR pendente de aprovação do usuário)*
-- **Validação:** `npx tsc -p tsconfig.app.json --noEmit` (0 erros), `npx eslint .` (0 erros, 3 warnings preexistentes), `npm test` (144/144), `npm run build` OK (`876.08 kB`) e verificação visual/funcional no navegador (`1440×900`, `390×844` e `320×568`, claro/escuro) nos 3 cenários. Detalhes em `docs/CHANGELOG-AGENTES.md`.
+- **Branch/PR:** *(a preencher pelo executor de TASK-FE-014)*
+- **Validação:** *(a preencher pelo executor de TASK-FE-014 + detalhar em `docs/CHANGELOG-AGENTES.md`)*
 
 ---
 
-### `TASK-FE-002` — Code-splitting do bundle inicial (~874 kB)
+### `TASK-FE-002` — Code-splitting do bundle inicial (~876 kB)
 - **Responsável:** Frontend *(skill: `impeccable`)*
-- **Status:** `Bloqueada` *(aguardando conclusão de `TASK-FE-013` — `DEC-017`)*
-- **Dependências:** `TASK-FE-013`
+- **Status:** `Bloqueada` *(aguardando conclusão de `TASK-FE-014` — `DEC-018`)*
+- **Dependências:** `TASK-FE-014`
 - **Branch base esperada:** `main`
-- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`, `DEC-017`
+- **Decisões aplicáveis:** `DEC-002`, `DEC-008`, `DEC-009`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`, `DEC-017`, `DEC-018`
 - **Objetivo:** reduzir o tamanho do chunk JS inicial carregado no celular separando abas secundárias (*Planejamento*, *Configurações*) e modais pesados (relatórios, compromissos, importação CSV, onboarding, tour) sob demanda (`React.lazy` / `manualChunks`), preservando fallback suave e funcionamento offline do Service Worker (`public/sw.js`).
 - **Critérios de aceitação:**
   - Chunk principal de entrada significativamente abaixo de 500 kB no `npm run build`.
@@ -115,6 +114,8 @@
 
 ## Histórico de Tarefas Concluídas
 
+- **`TASK-FE-013` — PR #42 (`feat/diarias-overrun-absorption-ui`, mergeado em `main`):** toggle opcional em *Configurações → Recursos avançados* (`dindin-feature-diarias-overrun-v1`, desligado por padrão) e transparência consistente nos cards *Ritmo · Gastos diários* e *Gastos diários* (`forceExceeded` em `BudgetProgressBar`, `DEC-017`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `144/144` testes, `build` ok (`876.08 kB`), inspeção visual 1440/390/320px.
+- **`TASK-BE-008` — PR #41 (`feat/diarias-overrun-absorption-domain`, mergeado em `main`):** cálculo dinâmico conservador de estouros de outros grupos (`otherGroupsOverrun`, `diariasOverrunDiscount`, `effectiveDiariasGoal`) em `computeCycleOverview` + testes em `cycleOverview.test.ts` (`144/144`, `DEC-017`).
 - **Polimento visual ad-hoc da aba *Despesas* — PR #40 (`polish/despesas-main-page`, mergeado em `main`, commit `bd821db`):** ajuste responsivo em `768px`/`320px` na barra de navegação e grade de indicadores (`Index.tsx`, `CycleOverview.tsx`), espaçamento inferior `pb-36` acima do FAB mobile, alinhamento de altura dos cabeçalhos de cards de grupo (`lg:min-h-[6.5rem]`) e reorganização limpa do controle *Paga/Não paga* ao lado das ações em `CycleExpenses.tsx`.
 - **`TASK-FE-012` — PR #39 (`feat/report-nature-paid-recurring-and-installments-ui`, mergeado em `main`):** filtro por natureza no *Relatório do ciclo*, controle acessível *Paga/Não paga* em recorrentes, badge semântica `Última parcela` (`X/X`, `X > 1`) e botão discreto de ícone (`FastForward`) para *Antecipar* (`DEC-016`). Validação: `tsc` 0 erros, `eslint .` 0 erros, `143/143` testes, `build` ok (`873.64 kB`), inspeção visual 1440/390/320px.
 - **`TASK-BE-007` — PR #38 (`feat/report-nature-filter-and-recurring-paid`, mergeado em `main`):** filtro `nature` em `computeCycleReport`, `paid?: boolean` exclusivo para recorrentes em `expenseOccurrenceSchema` + `setRecurringOccurrencePaid` + `paid: true` automático na importação CSV de recorrentes + testes (`143/143`, `DEC-016`).
