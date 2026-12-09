@@ -23,6 +23,24 @@
 
 ## Registro de Entregas
 
+### 2026-12-09 — [Conversa: Frontend] — `TASK-FE-014`: divisão percentual de renda extra e média semanal em *Planejamento* (`DEC-018`)
+- **O que foi alterado:**
+  - No modal *Nova / Editar renda extra* de `src/components/CyclePlanningSection.tsx`, substituído o seletor binário de destino por 3 modos rápidos (**100% Orçamento de gastos**, **100% Investimentos** e **Dividir (%)**), com dois campos sincronizados (`% para gastos` ↔ `% para investimento`, somando 100%) e preview em tempo real em `R$` calculado via `extraIncomeSplit`.
+  - Atualizados edição (abrindo no modo correspondente ao item salvo), exclusão com **Desfazer** (preservando `investmentPercent` no snapshot) e lista de rendas extras com badge compacta para itens divididos (ex.: `70% gastos · 30% invest.`), mantendo sem badge para 100% gastos e `→ Investimento` para 100% investimento.
+  - No rodapé de *Resumo do fluxo da renda*, adicionado o valor semanal previsto (`roundMoney(dailyAvg * Math.min(7, totalDays))` `/ semana`) junto à média diária (`/ dia`) no card *Média prevista em Gastos diários*.
+- **Arquivos envolvidos:**
+  - `src/components/CyclePlanningSection.tsx`
+  - `docs/TASKS.md`
+  - `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit`: 0 erros.
+  - `npx eslint .`: 0 erros (apenas os 3 avisos pré-existentes em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test`: 146/146 testes passando.
+  - `npm run build`: build Vite concluído sem erros.
+  - Validação visual e funcional no navegador em `1440×900`, `390×844` e `320×568` (modos claro e escuro) criando, editando e desfazendo exclusão de renda extra dividida (`70%` / `30%`) e conferindo `/ dia` e `/ semana`, sem erros de console nem overflow horizontal.
+- **Pendências / Observações:**
+  - Aguardando aprovação do usuário para commitar e abrir Pull Request na branch `feat/extra-income-split-and-weekly-avg-ui`.
+
 ### 2026-12-09 — [Conversa: Backend] — `TASK-BE-009`: divisão percentual individual de rendas extras (`DEC-018`)
 - **O que foi alterado:**
   - Adicionado `investmentPercent?: number` (`0..100`) em `ExtraIncome` (`src/types/finance.ts`).

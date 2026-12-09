@@ -40,10 +40,10 @@ import {
   setDistributionPercent,
   computePlanning,
   computeSubgoals,
+  extraIncomeSplit,
   roundMoney,
 } from '@/lib/cyclePlanning';
 import { localExpenseDate, type BudgetGroupRecord } from '@/lib/expenseDomain';
-import type { ExtraIncomeDestination } from '@/types/finance';
 import { getGroupColorStyles } from '@/components/budgetGroupStyles';
 import { useCyclePlanning } from '@/hooks/useCyclePlanning';
 
@@ -220,12 +220,15 @@ function CardSaveFooter({
   );
 }
 
+type ExtraIncomeAllocationMode = 'balance' | 'investment' | 'split';
+
 interface ExtraIncomeEditor {
   id?: string;
   description: string;
   amount: number;
   date: string;
-  destination: ExtraIncomeDestination;
+  allocationMode: ExtraIncomeAllocationMode;
+  investmentPercent: number;
 }
 
 export function CyclePlanningSection({
@@ -378,6 +381,7 @@ export function CyclePlanningSection({
   const incomeInvestPct = baseBalancePool > 0 ? Math.round((planning.investmentBaseGoal / baseBalancePool) * 100) : 0;
   const incomeExpensePct = baseBalancePool > 0 ? Math.max(0, 100 - incomeInvestPct) : 0;
   const dailyAvg = totalDays > 0 ? Math.max(0, subgoals.diarias?.amount ?? 0) / totalDays : 0;
+  const weeklyAvg = roundMoney(dailyAvg * Math.min(7, totalDays));
 
   const sortedExtraIncomes = useMemo(
     () => [...planning.extraIncomes].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')),
@@ -406,20 +410,26 @@ export function CyclePlanningSection({
       toast.error('Informe uma descrição para a renda extra.');
       return;
     }
+    const investmentPercent =
+      extraEditor.allocationMode === 'balance'
+        ? 0
+        : extraEditor.allocationMode === 'investment'
+          ? 100
+          : Math.min(100, Math.max(0, roundMoney(extraEditor.investmentPercent)));
     const ok = mutate(plan => {
       if (extraEditor.id) {
         return updateExtraIncome(plan, extraEditor.id, {
           description: extraEditor.description,
           amount: extraEditor.amount,
           date: extraEditor.date || undefined,
-          destination: extraEditor.destination,
+          investmentPercent,
         });
       }
       return addExtraIncome(plan, {
         description: extraEditor.description,
         amount: extraEditor.amount,
         date: extraEditor.date || undefined,
-        destination: extraEditor.destination,
+        investmentPercent,
       });
     });
     if (ok) {
@@ -576,7 +586,8 @@ export function CyclePlanningSection({
                       description: '',
                       amount: 0,
                       date: localExpenseDate(),
-                      destination: 'balance',
+                      allocationMode: 'balance',
+                      investmentPercent: 0,
                     })
                   }
                   className="h-11 gap-1.5 text-xs sm:h-9"
@@ -592,7 +603,11 @@ export function CyclePlanningSection({
                 </p>
               ) : (
                 <ul className="divide-y divide-border rounded-xl border border-border">
-                  {sortedExtraIncomes.map(item => (
+                  {sortedExtraIncomes.map(item => {
+                    const split = extraIncomeSplit(item);
+                    const isFullInvestment = split.investmentPercent === 100;
+                    const isSplit = split.investmentPercent > 0 && split.investmentPercent < 100;
+                    return (
                     <li
                       key={item.id}
                       className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
@@ -600,9 +615,14 @@ export function CyclePlanningSection({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <p className="break-words text-sm font-medium text-foreground sm:truncate">{item.description}</p>
-                          {item.destination === 'investment' && (
+                          {isFullInvestment && (
                             <span className="inline-flex shrink-0 items-center rounded-full bg-investment/15 px-2 py-0.5 text-xs font-medium text-investment">
                               → Investimento
+                            </span>
+                          )}
+                          {isSplit && (
+                            <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary tabular-nums">
+                              {split.balancePercent}% gastos · {split.investmentPercent}% invest.
                             </span>
                           )}
                         </div>
@@ -624,15 +644,22 @@ export function CyclePlanningSection({
                             title="Editar renda extra"
                             className="h-11 w-11 sm:h-9 sm:w-9"
                             disabled={readOnly}
-                            onClick={() =>
+                            onClick={() => {
+                              const allocationMode: ExtraIncomeAllocationMode =
+                                split.investmentPercent === 0
+                                  ? 'balance'
+                                  : split.investmentPercent === 100
+                                    ? 'investment'
+                                    : 'split';
                               setExtraEditor({
                                 id: item.id,
                                 description: item.description,
                                 amount: item.amount,
                                 date: item.date ?? '',
-                                destination: item.destination ?? 'balance',
-                              })
-                            }
+                                allocationMode,
+                                investmentPercent: allocationMode === 'split' ? split.investmentPercent : 0,
+                              });
+                            }}
                           >
                             <Pencil className="h-4 w-4 text-muted-foreground" />
                           </Button>
@@ -650,6 +677,7 @@ export function CyclePlanningSection({
                                 amount: item.amount,
                                 date: item.date,
                                 destination: item.destination,
+                                investmentPercent: item.investmentPercent,
                               };
                               if (mutate(plan => removeExtraIncome(plan, item.id))) {
                                 let undone = false;
@@ -672,7 +700,8 @@ export function CyclePlanningSection({
                         </div>
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -1083,11 +1112,16 @@ export function CyclePlanningSection({
               </div>
             </div>
 
-            <div className="space-y-1 rounded-xl border border-border bg-card p-3">
+            <div className="space-y-1.5 rounded-xl border border-border bg-card p-3">
               <p className="text-xs text-muted-foreground">Média prevista em Gastos diários ({totalDays} dias)</p>
-              <p className="text-base font-bold tabular-nums">
-                {formatCurrency(dailyAvg)} <span className="text-xs font-normal text-muted-foreground">/ dia</span>
-              </p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p className="text-base font-bold tabular-nums">
+                  {formatCurrency(dailyAvg)} <span className="text-xs font-normal text-muted-foreground">/ dia</span>
+                </p>
+                <p className="text-sm font-semibold text-muted-foreground tabular-nums">
+                  {formatCurrency(weeklyAvg)} <span className="text-xs font-normal">/ semana</span>
+                </p>
+              </div>
             </div>
           </aside>
         </div>
@@ -1239,10 +1273,20 @@ export function CyclePlanningSection({
           <DialogHeader>
             <DialogTitle>{extraEditor?.id ? 'Editar renda extra' : 'Nova renda extra'}</DialogTitle>
             <DialogDescription>
-              Escolha o destino da entrada: compor o saldo e o limite de gastos do ciclo, ou somar apenas à meta de investimentos.
+              Escolha como distribuir a entrada entre o orçamento de gastos do ciclo e a meta de investimentos.
             </DialogDescription>
           </DialogHeader>
-          {extraEditor && (
+          {extraEditor && (() => {
+            const modalSplit = extraIncomeSplit({
+              amount: extraEditor.amount,
+              investmentPercent:
+                extraEditor.allocationMode === 'balance'
+                  ? 0
+                  : extraEditor.allocationMode === 'investment'
+                    ? 100
+                    : extraEditor.investmentPercent,
+            });
+            return (
             <form className="finance-form" onSubmit={handleSaveExtraModal}>
               <div className="form-wide">
                 <Label htmlFor="extra-income-description">Descrição</Label>
@@ -1272,28 +1316,42 @@ export function CyclePlanningSection({
                   onChange={e => setExtraEditor({ ...extraEditor, date: e.target.value })}
                 />
               </div>
-              <div className="form-wide space-y-2">
+              <div className="form-wide space-y-2.5">
                 <Label id="extra-income-destination-label">Destino desta renda extra</Label>
                 <div
                   role="radiogroup"
                   aria-labelledby="extra-income-destination-label"
-                  className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2"
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-3"
                 >
                   {([
-                    ['balance', 'Saldo disponível do ciclo', 'Soma ao saldo e ao limite de gastos'],
-                    ['investment', 'Meta de investimentos', 'Soma só à meta de investimentos'],
-                  ] as const).map(([destKey, title, hint]) => {
-                    const active = extraEditor.destination === destKey;
+                    ['balance', '100% Orçamento de gastos', 'Soma ao saldo e ao limite'],
+                    ['investment', '100% Investimentos', 'Soma só à meta de investimento'],
+                    ['split', 'Dividir (%)', 'Parte para gastos e investir'],
+                  ] as const).map(([modeKey, title, hint]) => {
+                    const active = extraEditor.allocationMode === modeKey;
                     return (
                       <button
-                        key={destKey}
+                        key={modeKey}
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        onClick={() => setExtraEditor({ ...extraEditor, destination: destKey })}
+                        onClick={() =>
+                          setExtraEditor({
+                            ...extraEditor,
+                            allocationMode: modeKey,
+                            investmentPercent:
+                              modeKey === 'balance'
+                                ? 0
+                                : modeKey === 'investment'
+                                  ? 100
+                                  : extraEditor.investmentPercent > 0 && extraEditor.investmentPercent < 100
+                                    ? extraEditor.investmentPercent
+                                    : 30,
+                          })
+                        }
                         className={`min-h-11 rounded-xl border p-2.5 text-left transition-colors ${
                           active
-                            ? destKey === 'investment'
+                            ? modeKey === 'investment'
                               ? 'border-investment bg-investment/10 text-investment'
                               : 'border-primary bg-primary/10 text-primary'
                             : 'border-border bg-secondary/40 text-muted-foreground hover:text-foreground'
@@ -1305,6 +1363,60 @@ export function CyclePlanningSection({
                     );
                   })}
                 </div>
+                {extraEditor.allocationMode === 'split' && (
+                  <div className="space-y-2.5 rounded-xl border border-border bg-secondary/30 p-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="extra-split-balance-pct" className="text-xs">
+                          % para gastos
+                        </Label>
+                        <PercentInput
+                          id="extra-split-balance-pct"
+                          ariaLabel="Porcentagem para orçamento de gastos"
+                          value={roundMoney(100 - extraEditor.investmentPercent)}
+                          onCommit={next => {
+                            const clampedBalance = Math.min(100, Math.max(0, roundMoney(next)));
+                            setExtraEditor(prev =>
+                              prev
+                                ? { ...prev, investmentPercent: roundMoney(100 - clampedBalance) }
+                                : null
+                            );
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="extra-split-invest-pct" className="text-xs">
+                          % para investimento
+                        </Label>
+                        <PercentInput
+                          id="extra-split-invest-pct"
+                          ariaLabel="Porcentagem para meta de investimentos"
+                          value={extraEditor.investmentPercent}
+                          onCommit={next => {
+                            const clampedInvest = Math.min(100, Math.max(0, roundMoney(next)));
+                            setExtraEditor(prev =>
+                              prev ? { ...prev, investmentPercent: clampedInvest } : null
+                            );
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs">
+                      <span className="text-muted-foreground tabular-nums">
+                        Gastos:{' '}
+                        <strong className="font-semibold text-foreground">
+                          {formatCurrency(modalSplit.balanceAmount)}
+                        </strong>
+                      </span>
+                      <span className="text-investment tabular-nums">
+                        Investimentos:{' '}
+                        <strong className="font-semibold">
+                          {formatCurrency(modalSplit.investmentAmount)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
               <DialogFooter className="form-actions">
                 <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setExtraEditor(null)}>
@@ -1315,7 +1427,8 @@ export function CyclePlanningSection({
                 </Button>
               </DialogFooter>
             </form>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </section>
