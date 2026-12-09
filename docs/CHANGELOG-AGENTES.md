@@ -23,6 +23,29 @@
 
 ## Registro de Entregas
 
+### 2026-12-09 — [Conversa: Backend] — `TASK-BE-009`: divisão percentual individual de rendas extras (`DEC-018`)
+- **O que foi alterado:**
+  - Adicionado `investmentPercent?: number` (`0..100`) em `ExtraIncome` (`src/types/finance.ts`).
+  - Exportadas `ExtraIncomeSplit` e `extraIncomeSplit(item)` em `src/lib/cyclePlanning.ts` calculando `investmentPercent` (ou `100`/`0` via `destination` legado), `investmentAmount = roundMoney((amount * investmentPercent) / 100)`, `balanceAmount = roundMoney(amount - investmentAmount)` (residual exato em centavos) e `balancePercent = roundMoney(100 - investmentPercent)`.
+  - Atualizadas `extraIncomeToBalanceTotal(plan)` e `investmentIncrement(plan)` para usar `extraIncomeSplit(item)`, propagando automaticamente para `mainExpenseGoal`, `computeSubgoals`, `totalInvestmentGoal`, `computePlanning` e `computeCycleOverview`.
+  - Atualizados `addExtraIncome`, `updateExtraIncome` e `parsePlan` para validar `investmentPercent` (`0..100`), normalizar extremos (`0%` → `destination: 'balance'` sem `investmentPercent`; `100%` → `destination: 'investment'` sem `investmentPercent`; `0 < pct < 100` → grava `investmentPercent` e omite `destination`) e preservar 100% de retrocompatibilidade com backups v1/v2/v3 antigos.
+  - Adicionados testes unitários em `src/lib/cyclePlanning.test.ts`, `src/lib/cycleOverview.test.ts` e `src/lib/backup.test.ts` (dízimas `33.33%` fechando no centavo, normalização `0%`/`100%`, validação de limites, edição entre 100% e dividido, propagação no overview/pace e round-trip v3).
+- **Arquivos envolvidos:**
+  - `src/types/finance.ts`
+  - `src/lib/cyclePlanning.ts`
+  - `src/lib/cyclePlanning.test.ts`
+  - `src/lib/cycleOverview.test.ts`
+  - `src/lib/backup.test.ts`
+  - `docs/TASKS.md`, `docs/CHANGELOG-AGENTES.md`
+- **Validações executadas:**
+  - `npx tsc -p tsconfig.app.json --noEmit` → passou (0 erros).
+  - `npx eslint .` → passou (0 erros; apenas os 3 avisos preexistentes de `react-refresh` em `src/components/ui/{badge,button,sonner}.tsx`).
+  - `npm test` (`tsx --test src/lib/*.test.ts`) → passou (**146/146 testes**).
+  - `npm run build` → passou (`dist/assets/index-KLh-eETl.js` `876.78 kB`).
+- **Pendências / Observações:**
+  - Zero alterações em componentes React/UI e zero novas dependências.
+  - PR aberto a partir da branch `feat/extra-income-percent-split-domain` sobre `main`; após merge em `main`, `TASK-FE-014` fica desbloqueada.
+
 ### 2026-12-09 — [Conversa: Arquitetura] — Sincronização pós-PRs #41/#42, registro de `DEC-018` e publicação de `TASK-BE-009` + `TASK-FE-014`
 - **O que foi alterado:**
   - Validada na `main` (`dc0e772`) a integração completa de `PR #41` (`TASK-BE-008`) e `PR #42` (`TASK-FE-013`), movendo ambas para o histórico de concluídas em `docs/TASKS.md` e `roadmap.md` e atualizando `docs/ARCHITECTURE.md` (`144` testes, bundle `~876 kB`).

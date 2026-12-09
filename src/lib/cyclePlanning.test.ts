@@ -8,6 +8,7 @@ import {
   copyConfigFrom,
   createEmptyPlanning,
   dailyResidualPercent,
+  extraIncomeSplit,
   extraIncomeToBalanceTotal,
   extraIncomeTotal,
   getCyclePlanning,
@@ -347,5 +348,82 @@ test('setActualClosingBalance grava, limpa e nunca é copiado por copyConfigFrom
   assert.throws(() => parsePlanningState(JSON.stringify({
     version: 1,
     plans: { '2026-11-04': { ...plan, actualClosingBalance: -10 } },
+  })));
+});
+
+test('DEC-018: extraIncomeSplit fecha no centavo (inclusive dízimas), normaliza extremos 0%/100%, valida limites e suporta edição', () => {
+  // Divisão padrão 70/30 e dízimas fechando exatamente no centavo
+  assert.deepEqual(extraIncomeSplit({ amount: 1000, investmentPercent: 30 }), {
+    balanceAmount: 700,
+    investmentAmount: 300,
+    investmentPercent: 30,
+    balancePercent: 70,
+  });
+  const dizima100 = extraIncomeSplit({ amount: 100, investmentPercent: 33.33 });
+  assert.deepEqual(dizima100, {
+    balanceAmount: 66.67,
+    investmentAmount: 33.33,
+    investmentPercent: 33.33,
+    balancePercent: 66.67,
+  });
+  assert.equal(dizima100.balanceAmount + dizima100.investmentAmount, 100);
+
+  const dizima333 = extraIncomeSplit({ amount: 333.33, investmentPercent: 33.33 });
+  assert.equal(dizima333.investmentAmount, 111.1);
+  assert.equal(dizima333.balanceAmount, 222.23);
+  assert.equal(Math.round((dizima333.balanceAmount + dizima333.investmentAmount) * 100) / 100, 333.33);
+
+  // Compatibilidade com itens legados sem investmentPercent
+  assert.equal(extraIncomeSplit({ amount: 250 }).balanceAmount, 250);
+  assert.equal(extraIncomeSplit({ amount: 250, destination: 'investment' }).investmentAmount, 250);
+
+  // Normalização de extremos em addExtraIncome: 0% -> 'balance', 100% -> 'investment', 30% -> investmentPercent
+  let plan = createEmptyPlanning('2026-11-04');
+  plan = setPlannedSalary(plan, 5000);
+  plan = setInvestmentBaseGoal(plan, 1000);
+  plan = addExtraIncome(plan, { description: 'Zero invest', amount: 200, investmentPercent: 0 });
+  plan = addExtraIncome(plan, { description: 'Full invest', amount: 300, investmentPercent: 100 });
+  plan = addExtraIncome(plan, { description: 'Dividido', amount: 1000, investmentPercent: 30 });
+
+  assert.equal(plan.extraIncomes[0].destination, 'balance');
+  assert.equal(plan.extraIncomes[0].investmentPercent, undefined);
+  assert.equal(plan.extraIncomes[1].destination, 'investment');
+  assert.equal(plan.extraIncomes[1].investmentPercent, undefined);
+  assert.equal(plan.extraIncomes[2].destination, undefined);
+  assert.equal(plan.extraIncomes[2].investmentPercent, 30);
+
+  // Soma consolidada: balance = 200 + 700 = 900; investment = 300 + 300 = 600
+  assert.equal(extraIncomeTotal(plan), 1500);
+  assert.equal(extraIncomeToBalanceTotal(plan), 900);
+  assert.equal(investmentIncrement(plan), 600);
+  assert.equal(totalInvestmentGoal(plan), 1600);
+  assert.equal(mainExpenseGoal(plan), 4900); // 5000 + 900 - 1000
+
+  // Edição: apenas amount preserva investmentPercent; trocar para 100% remove investmentPercent; voltar para dividido remove destination
+  const dividedId = plan.extraIncomes[2].id;
+  plan = updateExtraIncome(plan, dividedId, { amount: 500 });
+  assert.equal(plan.extraIncomes[2].investmentPercent, 30);
+  assert.equal(plan.extraIncomes[2].destination, undefined);
+
+  plan = updateExtraIncome(plan, dividedId, { destination: 'investment' });
+  assert.equal(plan.extraIncomes[2].destination, 'investment');
+  assert.equal(plan.extraIncomes[2].investmentPercent, undefined);
+
+  plan = updateExtraIncome(plan, dividedId, { investmentPercent: 40 });
+  assert.equal(plan.extraIncomes[2].investmentPercent, 40);
+  assert.equal(plan.extraIncomes[2].destination, undefined);
+
+  // Persistência e parsePlan normalizam e validam limites
+  const persisted = parsePlanningState(JSON.stringify(upsertPlanning({ version: 1, plans: {} }, plan)));
+  assert.equal(persisted.plans['2026-11-04'].extraIncomes[2].investmentPercent, 40);
+  assert.equal(persisted.plans['2026-11-04'].extraIncomes[2].destination, undefined);
+
+  for (const invalidPct of [-0.01, 100.01, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => addExtraIncome(plan, { description: 'Inválido', amount: 100, investmentPercent: invalidPct }));
+    assert.throws(() => updateExtraIncome(plan, dividedId, { investmentPercent: invalidPct }));
+  }
+  assert.throws(() => parsePlanningState(JSON.stringify({
+    version: 1,
+    plans: { '2026-11-04': { ...plan, extraIncomes: [{ id: 'bad', description: 'Bad', amount: 100, investmentPercent: 120 }] } },
   })));
 });

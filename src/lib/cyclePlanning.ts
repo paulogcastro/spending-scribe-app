@@ -36,21 +36,43 @@ export function createEmptyPlanning(cycleId: string): CyclePlanning {
 
 // === Cálculos centralizados (única fonte das fórmulas financeiras) ===
 
+export interface ExtraIncomeSplit {
+  balanceAmount: number;
+  investmentAmount: number;
+  investmentPercent: number;
+  balancePercent: number;
+}
+
+export function extraIncomeSplit(
+  item: Pick<ExtraIncome, 'amount' | 'destination' | 'investmentPercent'>
+): ExtraIncomeSplit {
+  const investmentPercent =
+    item.investmentPercent !== undefined
+      ? roundMoney(item.investmentPercent)
+      : item.destination === 'investment'
+        ? 100
+        : 0;
+  const investmentAmount = roundMoney((item.amount * investmentPercent) / 100);
+  const balanceAmount = roundMoney(item.amount - investmentAmount);
+  return {
+    balanceAmount,
+    investmentAmount,
+    investmentPercent,
+    balancePercent: roundMoney(100 - investmentPercent),
+  };
+}
+
 export function extraIncomeTotal(plan: CyclePlanning): number {
   return roundMoney(plan.extraIncomes.reduce((sum, item) => sum + item.amount, 0));
 }
 
 export function extraIncomeToBalanceTotal(plan: CyclePlanning): number {
-  return roundMoney(
-    plan.extraIncomes.reduce((sum, item) => sum + ((item.destination ?? 'balance') === 'balance' ? item.amount : 0), 0)
-  );
+  return roundMoney(plan.extraIncomes.reduce((sum, item) => sum + extraIncomeSplit(item).balanceAmount, 0));
 }
 
-// Rendas extras direcionadas a investimentos aumentam a meta de investimento (sem alterar a meta de despesas).
+// Rendas extras direcionadas (total ou parcialmente) a investimentos aumentam a meta de investimento (sem alterar a meta-base).
 export function investmentIncrement(plan: CyclePlanning): number {
-  return roundMoney(
-    plan.extraIncomes.reduce((sum, item) => sum + (item.destination === 'investment' ? item.amount : 0), 0)
-  );
+  return roundMoney(plan.extraIncomes.reduce((sum, item) => sum + extraIncomeSplit(item).investmentAmount, 0));
 }
 
 export function totalInvestmentGoal(plan: CyclePlanning): number {
@@ -184,21 +206,43 @@ function normalizeOptionalDestination(value: unknown): ExtraIncomeDestination | 
   throw new Error('Destino da renda extra inválido.');
 }
 
+function normalizeOptionalInvestmentPercent(value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+    throw new Error('O percentual para investimento deve estar entre 0% e 100%.');
+  }
+  return roundMoney(value);
+}
+
+function normalizeExtraIncomeAllocation(
+  destination: ExtraIncomeDestination | undefined,
+  investmentPercent: number | undefined
+): Pick<ExtraIncome, 'destination' | 'investmentPercent'> {
+  if (investmentPercent !== undefined) {
+    if (investmentPercent === 0) return { destination: 'balance' };
+    if (investmentPercent === 100) return { destination: 'investment' };
+    return { investmentPercent };
+  }
+  return destination ? { destination } : {};
+}
+
 export function addExtraIncome(
   plan: CyclePlanning,
-  item: { description: string; amount: number; date?: string; destination?: ExtraIncomeDestination }
+  item: { description: string; amount: number; date?: string; destination?: ExtraIncomeDestination; investmentPercent?: number }
 ): CyclePlanning {
   const description = item.description.trim();
   if (!description) throw new Error('A renda extra precisa de uma descrição.');
   assertMoney(item.amount, 'O valor da renda extra não pode ser negativo.');
   const date = normalizeOptionalCivilDate(item.date);
   const destination = normalizeOptionalDestination(item.destination);
+  const investmentPercent = normalizeOptionalInvestmentPercent(item.investmentPercent);
+  const allocation = normalizeExtraIncomeAllocation(destination, investmentPercent);
   const entry: ExtraIncome = {
     id: crypto.randomUUID(),
     description,
     amount: roundMoney(item.amount),
     ...(date ? { date } : {}),
-    ...(destination ? { destination } : {}),
+    ...allocation,
   };
   return { ...plan, extraIncomes: [...plan.extraIncomes, entry] };
 }
@@ -210,6 +254,8 @@ export function updateExtraIncome(plan: CyclePlanning, id: string, updates: Part
   const nextDate = hasDateUpdate ? normalizeOptionalCivilDate(updates.date) : undefined;
   const hasDestinationUpdate = Object.prototype.hasOwnProperty.call(updates, 'destination');
   const nextDestination = hasDestinationUpdate ? normalizeOptionalDestination(updates.destination) : undefined;
+  const hasPercentUpdate = Object.prototype.hasOwnProperty.call(updates, 'investmentPercent');
+  const nextPercent = hasPercentUpdate ? normalizeOptionalInvestmentPercent(updates.investmentPercent) : undefined;
   return {
     ...plan,
     extraIncomes: plan.extraIncomes.map(item => {
@@ -223,9 +269,12 @@ export function updateExtraIncome(plan: CyclePlanning, id: string, updates: Part
         if (nextDate) next.date = nextDate;
         else delete next.date;
       }
-      if (hasDestinationUpdate) {
-        if (nextDestination) next.destination = nextDestination;
-        else delete next.destination;
+      if (hasPercentUpdate || hasDestinationUpdate) {
+        delete next.destination;
+        delete next.investmentPercent;
+        const effectiveDestination = hasDestinationUpdate ? nextDestination : item.destination;
+        const effectivePercent = hasPercentUpdate ? nextPercent : undefined;
+        Object.assign(next, normalizeExtraIncomeAllocation(effectiveDestination, effectivePercent));
       }
       return next;
     }),
@@ -280,12 +329,14 @@ function parsePlan(cycleId: string, value: unknown): CyclePlanning {
     if (!entry || typeof entry.id !== 'string' || typeof entry.description !== 'string' || !money(entry.amount)) throw new Error('Renda extra inválida.');
     const date = normalizeOptionalCivilDate(entry.date);
     const destination = normalizeOptionalDestination(entry.destination);
+    const investmentPercent = normalizeOptionalInvestmentPercent(entry.investmentPercent);
+    const allocation = normalizeExtraIncomeAllocation(destination, investmentPercent);
     return {
       id: entry.id,
       description: entry.description,
       amount: entry.amount as number,
       ...(date ? { date } : {}),
-      ...(destination ? { destination } : {}),
+      ...allocation,
     };
   });
   const dist = plan.distribution as Partial<Record<string, number>> | null;
